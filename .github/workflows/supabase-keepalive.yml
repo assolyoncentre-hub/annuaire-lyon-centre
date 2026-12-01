@@ -2,8 +2,10 @@ name: Supabase keep-alive
 
 # Les projets Supabase gratuits sont mis en pause après 7 jours sans activité.
 # Chaque jour, on liste tous les projets du compte (ceux créés plus tard compris)
-# et on exécute une vraie requête sur chacun : SQL via l'API de gestion, puis un
-# appel public (contrôle de santé de l'authentification, avec la clé anon).
+# et on exécute de vraies requêtes sur chacun. Les requêtes SQL de l'API de gestion
+# et le contrôle de santé ne comptent pas comme une activité pour Supabase (projet
+# signalé « inactif » malgré elles) : on lit donc aussi une table par l'API REST
+# (PostgREST), comme le site, ce qui passe par la passerelle publique du projet.
 on:
   schedule:
     - cron: '23 4 * * *' # tous les jours vers 5 h 23 (heure de Paris en hiver)
@@ -47,18 +49,37 @@ jobs:
               sql=échec; failed=1
             fi
 
-            # 2. Appel public avec la clé anon (la racine REST est réservée à la clé de service)
-            key=$(curl -fsS "${retry[@]}" "${auth[@]}" "$API/projects/$ref/api-keys" 2>/dev/null \
-                    | jq -r '[.[] | select(.name == "anon")][0].api_key // empty' || true)
-            if [ -n "$key" ]; then
-              rest=$(curl -sS "${retry[@]}" -o /dev/null -w '%{http_code}' -H "apikey: $key" \
-                       "https://$ref.supabase.co/auth/v1/health" || echo "injoignable")
+            # 2. Appels publics par la passerelle du projet (c'est ce que Supabase compte comme activité)
+            keys=$(curl -fsS "${retry[@]}" "${auth[@]}" "$API/projects/$ref/api-keys" 2>/dev/null || echo '[]')
+            anon=$(echo "$keys" | jq -r '[.[] | select(.name == "anon")][0].api_key // empty')
+            srv=$(echo "$keys" | jq -r '[.[] | select(.name == "service_role")][0].api_key // empty')
+            [ -z "$anon" ] || echo "::add-mask::$anon"
+            [ -z "$srv" ] || echo "::add-mask::$srv"
+
+            # 2a. Lecture d'une ligne d'une table publique par l'API REST (clé de service : ignore la RLS)
+            table=$(curl -fsS "${retry[@]}" "${auth[@]}" -H "Content-Type: application/json" \
+                      -d "$(jq -n '{query: "select table_name from information_schema.tables where table_schema = '"'"'public'"'"' and table_type = '"'"'BASE TABLE'"'"' order by table_name limit 1"}')" \
+                      "$API/projects/$ref/database/query" 2>/dev/null | jq -r '.[0].table_name // empty' || true)
+            if [ -n "$srv" ] && [ -n "$table" ]; then
+              rest=$(curl -sS "${retry[@]}" -o /dev/null -w '%{http_code}' \
+                       -H "apikey: $srv" -H "Authorization: Bearer $srv" \
+                       "https://$ref.supabase.co/rest/v1/$table?select=*&limit=1" || echo "injoignable")
               [ "$rest" = "200" ] || failed=1
+              rest="$rest ($table)"
             else
-              rest="ignoré (pas de clé anon)"
+              rest="ignoré (pas de clé de service ou pas de table publique)"
             fi
 
-            echo "$name ($ref) : SQL $sql, API $rest"
+            # 2b. Contrôle de santé de l'authentification (clé anon)
+            if [ -n "$anon" ]; then
+              authsante=$(curl -sS "${retry[@]}" -o /dev/null -w '%{http_code}' -H "apikey: $anon" \
+                            "https://$ref.supabase.co/auth/v1/health" || echo "injoignable")
+              [ "$authsante" = "200" ] || failed=1
+            else
+              authsante="ignoré (pas de clé anon)"
+            fi
+
+            echo "$name ($ref) : SQL $sql, REST $rest, Auth $authsante"
           done < projects.tsv
 
           exit $failed
