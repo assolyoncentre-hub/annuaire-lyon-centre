@@ -66,9 +66,9 @@ function renderBilletteries() {
     '<span class="bi-m">' + esc(bilDates(b)) + "</span></span>" +
     (b.erreur ? '<span class="bi-n gris">Chiffres indisponibles</span>' :
       '<span class="bi-n"><b>' + (b.billets ? bilPluriel(b.billets, "billet", "billets") : "Aucun billet") + "</b><span>" + esc(bilEuros(b.montant + b.dons)) + "</span></span>") + "</button>";
-  const sec = (k, t, l, p) => l.length ? '<section class="en-sec" id="bi-sec-' + k + '"><div class="en-sec-t"><div><h2>' + t + ' <span class="c">· ' + l.length + "</span></h2>" + (p ? "<p>" + p + "</p>" : "") + "</div></div>" + l.map(ligne).join("") + "</section>" : "";
   el.innerHTML = '<div class="en">' + erreur + bilLu(bil) +
-    (tout.length ? sec("avenir", "À venir et en cours", avenir, "Billets payés ou inscrits à la main ; le montant comprend les options et les dons.") + sec("passees", "Passées", passees, "")
+    // Une seule liste, sans titre : à venir d'abord (la plus proche en tête), puis les passées (la plus récente en tête)
+    (tout.length ? '<section class="en-sec bi-liste" aria-label="Billetteries">' + avenir.concat(passees).map(ligne).join("") + "</section>"
       : '<div class="empty">Aucune billetterie sur HelloAsso.</div>') + "</div>";
 }
 

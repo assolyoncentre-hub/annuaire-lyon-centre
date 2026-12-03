@@ -16,9 +16,9 @@ test("billetteries : liste, détail d'un événement, participants et export @mo
   // Pas de cartes de résumé sur la liste
   await expect(page.locator(".en-cartes")).toHaveCount(0);
   const carte = l => page.locator(".en-carte", { hasText: l }).locator(".n");
-  // À venir par date, passées ensuite
-  await expect(page.locator("#bi-sec-avenir .bi-t b")).toHaveText(["Conférence Lyon Centre 2027 – Dîner des intervenants", "Conférence Lyon Centre 2027 – Pass week-end"]);
-  await expect(page.locator("#bi-sec-passees .bi-t b")).toHaveText(["Conférence Lyon Centre 2026 – Inspire le monde"]);
+  // Une seule liste : à venir par date, passées ensuite
+  await expect(page.locator(".bi-liste .bi-t b")).toHaveText(["Conférence Lyon Centre 2027 – Dîner des intervenants", "Conférence Lyon Centre 2027 – Pass week-end", "Conférence Lyon Centre 2026 – Inspire le monde"]);
+  await expect(page.locator(".bi-liste h2")).toHaveCount(0); // une seule liste, sans titre
   // Autres billetteries de l'association (ici le concert, en brouillon) : jamais affichées
   await expect(page.locator(".bi-l", { hasText: "Concert de Noël" })).toHaveCount(0);
   await expect(page.locator(".bi-l", { hasText: "Dîner des intervenants" }).locator(".bi-n")).toContainText("5 billets");
@@ -58,7 +58,7 @@ test("billetteries : liste, détail d'un événement, participants et export @mo
 
   // Retour à la liste ; lecture seule : seulement des lectures
   await page.locator('[data-bi="retour"]').click();
-  await expect(page.locator("#bi-sec-avenir")).toBeVisible();
+  await expect(page.locator(".bi-liste")).toBeVisible();
   expect((await calls(page, "billetteries")).map(c => c.arg)).toEqual([null, "diner-paroissial"]);
 });
 
@@ -70,7 +70,7 @@ test("billetteries : clés API pas encore enregistrées", async ({ open, page })
   await expect(page.locator(".bi-etapes")).toContainText("HELLOASSO_CLIENT_SECRET");
   await page.evaluate(() => { window.__S.billetteriesNonConfigure = false; });
   await page.locator('[data-bi="actualiser"]').click();
-  await expect(page.locator("#bi-sec-avenir")).toBeVisible();
+  await expect(page.locator(".bi-liste")).toBeVisible();
 });
 
 test("billetteries : réservées aux administrateurs", async ({ open, page }) => {
