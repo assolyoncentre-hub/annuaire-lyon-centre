@@ -20,7 +20,8 @@ function bilDates(b) {
 }
 const BIL_ETATS = { publiee: ["Publiée", "ok"], privee: ["Privée", "bleu"], brouillon: ["Brouillon", "gris"], desactivee: ["Désactivée", "gris"] };
 const bilEtat = e => { const [l, c] = BIL_ETATS[e] || [e, "gris"]; return '<span class="en-why ' + c + '">' + esc(l) + "</span>"; };
-const bilPasse = b => b.fin || b.debut ? new Date(b.fin || b.debut) < new Date(new Date().toDateString()) : false;
+// Passée : terminée avant aujourd'hui ; sans date, une billetterie désactivée est rangée avec les passées
+const bilPasse = b => b.fin || b.debut ? new Date(b.fin || b.debut) < new Date(new Date().toDateString()) : b.etat === "desactivee";
 const bilPluriel = (n, un, plus) => n + " " + (n > 1 ? plus : un);
 const bilQui = l => [l.prenom, l.nom].filter(Boolean).join(" ") || [l.payeur?.prenom, l.payeur?.nom].filter(Boolean).join(" ") || "Sans nom";
 

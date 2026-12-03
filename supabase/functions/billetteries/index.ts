@@ -15,6 +15,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const HA = "https://api.helloasso.com";
+const UA = "AnnuaireLyonCentre-Billetteries/1.0";
 const MAX_PAGES = 50;                        // 5 000 lignes par billetterie au plus
 
 // Jeton HelloAsso gardé tant que la fonction reste chaude (il dure 30 minutes)
@@ -23,10 +24,14 @@ async function jetonHelloAsso(id: string, secret: string) {
   if (jeton && jeton.fin > Date.now()) return jeton.valeur;
   const r = await fetch(HA + "/oauth2/token", {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    headers: { "Content-Type": "application/x-www-form-urlencoded", accept: "application/json", "User-Agent": UA },
     body: new URLSearchParams({ grant_type: "client_credentials", client_id: id, client_secret: secret }),
   });
-  if (!r.ok) throw Object.assign(new Error("HelloAsso refuse les clés API (" + r.status + ")."), { cles: true });
+  if (!r.ok) {
+    // Réponse de HelloAsso dans le journal de la fonction (jamais les clés), pour le diagnostic
+    console.error("jeton HelloAsso :", r.status, (await r.text()).replace(/\s+/g, " ").slice(0, 300));
+    throw Object.assign(new Error("HelloAsso refuse les clés API (" + r.status + ")."), { cles: r.status === 400 || r.status === 401 });
+  }
   const d = await r.json();
   jeton = { valeur: d.access_token, fin: Date.now() + (Number(d.expires_in || 1800) - 60) * 1000 };
   return jeton.valeur;
@@ -34,7 +39,7 @@ async function jetonHelloAsso(id: string, secret: string) {
 
 // Lecture (GET seulement) ; toutes les pages d'une liste
 async function lire(chemin: string, t: string) {
-  const r = await fetch(HA + "/v5" + chemin, { headers: { Authorization: "Bearer " + t, accept: "application/json" } });
+  const r = await fetch(HA + "/v5" + chemin, { headers: { Authorization: "Bearer " + t, accept: "application/json", "User-Agent": UA } });
   if (!r.ok) throw Object.assign(new Error("HelloAsso " + r.status + " sur " + chemin.split("?")[0]), { status: r.status });
   return r.json();
 }
@@ -139,6 +144,6 @@ Deno.serve(async (req) => {
   } catch (e) {
     const err = e as Error & { cles?: boolean; status?: number };
     console.error("billetteries :", err.message);
-    return json({ erreur: err.cles ? "HelloAsso refuse les clés API enregistrées. Vérifiez-les dans les secrets de la fonction." : "HelloAsso ne répond pas comme prévu (" + err.message + ").", nonConfigure: !!err.cles }, 502);
+    return json({ erreur: err.cles ? "HelloAsso refuse les clés API enregistrées. Vérifiez-les dans les secrets de la fonction." : "HelloAsso ne répond pas comme prévu (" + err.message + ")", nonConfigure: !!err.cles }, 502);
   }
 });
