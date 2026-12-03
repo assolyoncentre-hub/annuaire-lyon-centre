@@ -475,8 +475,10 @@ module.exports = function installFakeApi({ data, user, acces, desactives }) {
       };
       const fiche = b => ({ slug: b.slug, titre: b.titre, etat: b.etat, debut: jour(b.debut), fin: jour(b.fin), url: "https://www.helloasso.com/associations/association-lyon-centre/evenements/" + b.slug });
       const lu_le = new Date().toISOString(), organisation = "association-lyon-centre";
-      if (!slug) return { organisation, billetteries: S.billetteries.map(b => ({ ...fiche(b), ...chiffres(lignes(b)) })), lu_le };
-      const b = S.billetteries.find(x => x.slug === slug);
+      // Seules les billetteries de la Conférence Lyon Centre (titre, majuscules et accents ignorés)
+      const retenue = b => /conference lyon centre/.test(String(b.titre).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
+      if (!slug) return { organisation, billetteries: S.billetteries.filter(retenue).map(b => ({ ...fiche(b), ...chiffres(lignes(b)) })), lu_le };
+      const b = S.billetteries.find(x => x.slug === slug && retenue(x));
       if (!b) throw new Error("Billetterie introuvable.");
       const ls = lignes(b);
       return { organisation, billetterie: { ...fiche(b), ...chiffres(ls), lieu: b.lieu || null, vente_debut: jour(b.vente_debut), vente_fin: jour(b.vente_fin),

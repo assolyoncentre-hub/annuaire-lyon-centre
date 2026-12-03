@@ -16,6 +16,8 @@ const json = (body: unknown, status = 200) =>
 
 const HA = "https://api.helloasso.com";
 const UA = "AnnuaireLyonCentre-Billetteries/1.0";
+// Seules les billetteries de la Conférence Lyon Centre sont affichées (titre, majuscules et accents ignorés)
+const RETENUE = (f: any) => /conference lyon centre/.test(String(f.title || f.privateTitle || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
 const MAX_PAGES = 50;                        // 5 000 lignes par billetterie au plus
 
 // Jeton HelloAsso gardé tant que la fonction reste chaude (il dure 30 minutes)
@@ -114,7 +116,7 @@ Deno.serve(async (req) => {
 
     if (!slug) {
       // Liste : toutes les billetteries (formulaires « Event »), avec leurs chiffres
-      const forms = (await toutLire(base + "/forms?formTypes=Event", t)).filter((f: any) => f.state !== "Deleted");
+      const forms = (await toutLire(base + "/forms?formTypes=Event", t)).filter((f: any) => f.state !== "Deleted" && RETENUE(f));
       const billetteries = await Promise.all(forms.map(async (f: any) => {
         const items = await toutLire(base + "/forms/Event/" + encodeURIComponent(f.formSlug) + "/items?withDetails=true", t).catch(() => null);
         return { ...billetterie(f), ...(items ? chiffres(items.map(ligne)) : { erreur: true }) };
@@ -127,7 +129,7 @@ Deno.serve(async (req) => {
     const [pub, items] = await Promise.all([lire(chemin + "/public", t).catch(() => null), toutLire(chemin + "/items?withDetails=true", t)]);
     const forms = pub ? [] : await toutLire(base + "/forms?formTypes=Event", t);
     const f = pub || forms.find((x: any) => x.formSlug === slug);
-    if (!f) return json({ erreur: "Billetterie introuvable." }, 404);
+    if (!f || !RETENUE(f)) return json({ erreur: "Billetterie introuvable." }, 404);
     const lignes = items.map(ligne);
     const p = pub?.place;
     return json({

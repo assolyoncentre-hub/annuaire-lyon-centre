@@ -57,7 +57,7 @@ module.exports = {
   // Billetteries HelloAsso (lues par la fonction « billetteries ») : dates en jours par rapport à aujourd'hui, montants en
   // centimes. Une ligne par billet ou don (etat : paye, inscrit, annule). Noms et adresses fictifs.
   billetteries: [
-    { slug: "diner-paroissial", titre: "Dîner paroissial de rentrée", etat: "publiee", debut: 12, fin: 12, lieu: "Salle Saint-Paul, 3 place Gerson, 69005 Lyon",
+    { slug: "diner-paroissial", titre: "Conférence Lyon Centre 2027 – Dîner des intervenants", etat: "publiee", debut: 12, fin: 12, lieu: "Salle Saint-Paul, 3 place Gerson, 69005 Lyon",
       vente_debut: -20, vente_fin: 10,
       tarifs: [{ id: 1, nom: "Adulte", prix: 1500, type: "billet" }, { id: 2, nom: "Enfant (moins de 12 ans)", prix: 500, type: "billet" }, { id: 3, nom: "Don à la paroisse", prix: 0, libre: true, type: "don" }],
       lignes: [
@@ -70,13 +70,13 @@ module.exports = {
         { id: 106, type: "billet", etat: "inscrit", tarif: "Adulte", prenom: "Bernard", nom: "Michaud", montant: 0, payeur: { prenom: "Bernard", nom: "Michaud", email: "" }, commande: 9003, jours: -2 },
         { id: 107, type: "billet", etat: "annule", tarif: "Adulte", prenom: "Quentin", nom: "Blanc", montant: 1500, payeur: { prenom: "Quentin", nom: "Blanc", email: "quentin@example.org" }, commande: 9004, jours: -3 },
       ] },
-    { slug: "pelerinage-fourviere", titre: "Pèlerinage à Fourvière", etat: "privee", debut: 40, fin: 41, lieu: "Basilique de Fourvière, 69005 Lyon",
+    { slug: "pelerinage-fourviere", titre: "Conférence Lyon Centre 2027 – Pass week-end", etat: "privee", debut: 40, fin: 41, lieu: "Basilique de Fourvière, 69005 Lyon",
       tarifs: [{ id: 4, nom: "Participation", prix: 2500, type: "billet" }],
       lignes: [
         { id: 201, type: "billet", etat: "paye", tarif: "Participation", prenom: "Cyril", nom: "Delorme", montant: 2500, payeur: { prenom: "Cyril", nom: "Delorme", email: "cyril@example.org" }, commande: 9101, jours: -1 },
       ] },
     { slug: "concert-noel", titre: "Concert de Noël", etat: "brouillon", debut: 22, fin: 22, tarifs: [], lignes: [] },
-    { slug: "kermesse", titre: "Kermesse de juin", etat: "publiee", debut: -160, fin: -160, lieu: "Cour de l'école Saint-Jean, 69005 Lyon",
+    { slug: "kermesse", titre: "Conférence Lyon Centre 2026 – Inspire le monde", etat: "publiee", debut: -160, fin: -160, lieu: "Cour de l'école Saint-Jean, 69005 Lyon",
       tarifs: [{ id: 5, nom: "Repas", prix: 1200, type: "billet" }],
       lignes: [
         { id: 301, type: "billet", etat: "paye", tarif: "Repas", prenom: "Julia", nom: "Delorme", montant: 1200, payeur: { prenom: "Julia", nom: "Delorme", email: "julia@example.org" }, commande: 9201, jours: -170 },

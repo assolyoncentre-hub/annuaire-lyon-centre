@@ -15,20 +15,21 @@ test("billetteries : liste, détail d'un événement, participants et export @mo
   await expect(page.locator("#add-btn")).toBeHidden();
   // Résumé : billetteries à venir (brouillon compris), billets valides (ni annulés), montant avec les dons
   const carte = l => page.locator(".en-carte", { hasText: l }).locator(".n");
-  await expect(carte("Événements à venir")).toHaveText("3");
+  await expect(carte("Événements à venir")).toHaveText("2");
   await expect(carte("Billets vendus (à venir)")).toHaveText("6");
   await expect(carte("Encaissé (à venir)")).toHaveText(/^95\s€$/);
   await expect(carte("Encaissé (toutes)")).toHaveText(/^119\s€$/);
   // À venir par date, passées ensuite
-  await expect(page.locator("#bi-sec-avenir .bi-t b")).toHaveText(["Dîner paroissial de rentrée", "Concert de Noël", "Pèlerinage à Fourvière"]);
-  await expect(page.locator("#bi-sec-passees .bi-t b")).toHaveText(["Kermesse de juin"]);
-  await expect(page.locator(".bi-l", { hasText: "Concert de Noël" })).toContainText("Brouillon");
-  await expect(page.locator(".bi-l", { hasText: "Dîner" }).locator(".bi-n")).toContainText("5 billets");
+  await expect(page.locator("#bi-sec-avenir .bi-t b")).toHaveText(["Conférence Lyon Centre 2027 – Dîner des intervenants", "Conférence Lyon Centre 2027 – Pass week-end"]);
+  await expect(page.locator("#bi-sec-passees .bi-t b")).toHaveText(["Conférence Lyon Centre 2026 – Inspire le monde"]);
+  // Autres billetteries de l'association (ici le concert, en brouillon) : jamais affichées
+  await expect(page.locator(".bi-l", { hasText: "Concert de Noël" })).toHaveCount(0);
+  await expect(page.locator(".bi-l", { hasText: "Dîner des intervenants" }).locator(".bi-n")).toContainText("5 billets");
   expect(await audit(page)).toEqual([]);
 
   // Détail : tarifs, participants (annulé en fin de liste), dons à part
-  await page.locator(".bi-l", { hasText: "Dîner" }).click();
-  await expect(page.locator(".bi-tete h2")).toContainText("Dîner paroissial de rentrée");
+  await page.locator(".bi-l", { hasText: "Dîner des intervenants" }).click();
+  await expect(page.locator(".bi-tete h2")).toContainText("Dîner des intervenants");
   await expect(page.locator(".bi-tete")).toContainText("Salle Saint-Paul");
   await expect(carte("Billets vendus")).toHaveText("5");
   await expect(carte("Billets et options")).toHaveText(/^50\s€$/);
