@@ -20,8 +20,6 @@ function bilDates(b) {
 }
 const BIL_ETATS = { publiee: ["Publiée", "ok"], privee: ["Privée", "bleu"], brouillon: ["Brouillon", "gris"], desactivee: ["Désactivée", "gris"] };
 const bilEtat = e => { const [l, c] = BIL_ETATS[e] || [e, "gris"]; return '<span class="en-why ' + c + '">' + esc(l) + "</span>"; };
-// Passée : terminée avant aujourd'hui ; sans date, une billetterie désactivée est rangée avec les passées
-const bilPasse = b => b.fin || b.debut ? new Date(b.fin || b.debut) < new Date(new Date().toDateString()) : b.etat === "desactivee";
 const bilPluriel = (n, un, plus) => n + " " + (n > 1 ? plus : un);
 const bilQui = l => [l.prenom, l.nom].filter(Boolean).join(" ") || [l.payeur?.prenom, l.payeur?.nom].filter(Boolean).join(" ") || "Sans nom";
 
@@ -59,21 +57,137 @@ function renderBilletteries() {
   if (bil === undefined && !bilErreur) return bilCharger();
   if (!bil) { el.innerHTML = '<div class="en">' + (erreur || '<p class="bi-attente" role="status">Lecture des billetteries sur HelloAsso…</p>') + "</div>"; return; }
 
-  const tout = bil.billetteries, avenir = tout.filter(b => !bilPasse(b)), passees = tout.filter(bilPasse);
-  avenir.sort((a, b) => (a.debut || "9").localeCompare(b.debut || "9"));
-  passees.sort((a, b) => (b.debut || "").localeCompare(a.debut || ""));
-  const ligne = b => '<button type="button" class="bi-l" data-bi-ouvrir="' + esc(b.slug) + '"><span class="bi-t"><b>' + esc(b.titre) + "</b> " + bilEtat(b.etat) +
-    '<span class="bi-m">' + esc(bilDates(b)) + "</span></span>" +
-    (b.erreur ? '<span class="bi-n gris">Chiffres indisponibles</span>' :
-      '<span class="bi-n"><b>' + (b.billets ? bilPluriel(b.billets, "billet", "billets") : "Aucun billet") + "</b><span>" + esc(bilEuros(b.montant + b.dons)) + "</span></span>") + "</button>";
-  el.innerHTML = '<div class="en">' + erreur + bilLu(bil) +
-    // Une seule liste, sans titre : à venir d'abord (la plus proche en tête), puis les passées (la plus récente en tête)
-    (tout.length ? '<section class="en-sec bi-liste" aria-label="Billetteries">' + avenir.concat(passees).map(ligne).join("") + "</section>"
-      : '<div class="empty">Aucune billetterie sur HelloAsso.</div>') + "</div>";
+  bilRenderIndicateurs(el, erreur);
 }
 
+// ——— Indicateurs : sélection de 1 à n conférences, chiffres calculés sur la sélection ———
+let bilSel = null;           // slugs cochés (null : toutes, au premier affichage)
+const bilDonnees = {};       // détail de chaque conférence, chargé à la demande : slug → données (null : en cours)
+// Couleur de chaque conférence (ordre fixe, par date, jamais selon la sélection)
+const BIL_COULEURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"];
+const bilCourt = t => t.replace(/^conf[ée]rence lyon centre\s*/i, "").replace(/^[–-]\s*/, "") || t;
+const bilOrdre = () => [...bil.billetteries].sort((a, b) => (b.debut || "9").localeCompare(a.debut || "9")); // la plus récente en tête
+const bilCouleur = slug => { const o = [...bil.billetteries].sort((a, b) => (a.debut || "9").localeCompare(b.debut || "9")).findIndex(b => b.slug === slug); return BIL_COULEURS[o % BIL_COULEURS.length]; };
+
+function bilChargerDonnees(slugs) {
+  for (const slug of slugs) if (!(slug in bilDonnees)) {
+    bilDonnees[slug] = null;
+    api.billetteries(slug).then(d => { bilDonnees[slug] = d; }, e => { delete bilDonnees[slug]; bilErreur = { message: e.message || String(e) }; }).finally(bilAfficher);
+  }
+}
+
+function bilRenderIndicateurs(el, erreur) {
+  const toutes = bilOrdre();
+  if (!toutes.length) { el.innerHTML = '<div class="en">' + erreur + bilLu(bil) + '<div class="empty">Aucune conférence sur HelloAsso.</div></div>'; return; }
+  bilSel ||= new Set(toutes.map(b => b.slug));
+  for (const k of [...bilSel]) if (!toutes.some(b => b.slug === k)) bilSel.delete(k);
+  if (!bilSel.size) bilSel.add(toutes[0].slug);
+  const choisies = toutes.filter(b => bilSel.has(b.slug));
+  bilChargerDonnees(choisies.map(b => b.slug));
+  const pret = choisies.every(b => bilDonnees[b.slug]);
+
+  const puces = '<div class="bi-choix" role="group" aria-label="Conférences à comparer">' + toutes.map(b =>
+    '<button type="button" class="chip" data-bi-sel="' + esc(b.slug) + '" aria-pressed="' + bilSel.has(b.slug) + '" style="--c:' + bilCouleur(b.slug) + '"><span class="dot"></span>' + esc(bilCourt(b.titre)) + "</button>").join("") + "</div>";
+  if (!pret) { el.innerHTML = '<div class="en">' + erreur + bilLu(bil) + puces + '<p class="bi-attente" role="status">Calcul des indicateurs…</p></div>'; return; }
+
+  // Billets valides (payés ou inscrits à la main) de chaque conférence ; invitation = billet à 0 €
+  const stats = choisies.map(b => {
+    const billets = bilDonnees[b.slug].lignes.filter(l => l.type === "billet" && l.etat !== "annule");
+    return { b, billets, payants: billets.filter(l => l.montant > 0).length, invitations: billets.filter(l => !(l.montant > 0)).length };
+  });
+  el.innerHTML = '<div class="en">' + erreur + bilLu(bil) + puces + bilChaine(stats) + bilRythme(stats) + bilTarifs(stats) + "</div>";
+}
+
+const bilNb = n => n.toLocaleString("fr-FR");
+const bilPart = (n, sur) => sur ? Math.round(n * 100 / sur) + " %" : "–";
+
+// La chaîne : billets au total > billets payants > invitations, pour la sélection, puis par conférence
+function bilChaine(stats) {
+  const total = stats.reduce((x, s) => x + s.billets.length, 0), payants = stats.reduce((x, s) => x + s.payants, 0), inv = total - payants;
+  const maillon = (n, l, part, c = "") => '<li><div class="en-carte ' + c + '"><span class="n">' + bilNb(n) + '</span><span class="l">' + l + (part ? " · " + part : "") + "</span></div></li>";
+  const ligne = s => '<button type="button" class="bi-comp" data-bi-ouvrir="' + esc(s.b.slug) + '"><span class="bi-nom"><span class="bi-pt-c" style="--c:' + bilCouleur(s.b.slug) + '"></span><span><b>' + esc(bilCourt(s.b.titre)) + "</b>" +
+    '<span class="bi-m">' + esc(bilDates(s.b)) + "</span></span></span>" +
+    '<span data-l="Total">' + bilNb(s.billets.length) + '</span><span data-l="Payants">' + bilNb(s.payants) + '</span><span data-l="Invitations">' + bilNb(s.invitations) + "</span></button>";
+  return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>Billets</h2><p>Billets payés ou inscrits à la main, sans les annulés ; une invitation est un billet à 0 €.</p></div></div>' +
+    '<ol class="bi-chaine" aria-label="Billets au total, dont payants, dont invitations">' + maillon(total, "Billets au total", "", "vert") + maillon(payants, "Billets payants", bilPart(payants, total)) +
+      maillon(inv, "Invitations", bilPart(inv, total), "bleu") + "</ol>" +
+    (stats.length > 1 ? '<div class="bi-comp bi-th" aria-hidden="true"><span>Conférence</span><span>Total</span><span>Payants</span><span>Invitations</span></div>' + stats.map(ligne).join("")
+      : stats.map(ligne).join("")) + "</section>";
+}
+
+// Récapitulatif par tarif (tarifs de même nom regroupés sur la sélection) : nombre de billets et valeur
+function bilTarifs(stats) {
+  const tarifs = new Map();
+  for (const s of stats) for (const l of s.billets) { const t = tarifs.get(l.tarif) || { nom: l.tarif, n: 0, montant: 0 }; t.n++; t.montant += l.montant; tarifs.set(l.tarif, t); }
+  const liste = [...tarifs.values()].sort((a, b) => b.n - a.n || a.nom.localeCompare(b.nom, "fr"));
+  const n = liste.reduce((x, t) => x + t.n, 0), montant = liste.reduce((x, t) => x + t.montant, 0);
+  const ligne = (t, cls = "") => '<div class="bi-tarif' + cls + '"><span>' + esc(t.nom || "Sans nom") + '</span><span>' + bilPart(t.n, n) + "</span><span><b>" + bilNb(t.n) + "</b></span><span>" + esc(bilEuros(t.montant)) + "</span></div>";
+  return '<section class="en-sec" id="bi-tarifs"><div class="en-sec-t"><div><h2>Par tarif</h2></div></div>' +
+    '<div class="bi-tarif bi-th" aria-hidden="true"><span>Tarif</span><span>Part</span><span>Billets</span><span>Valeur</span></div>' +
+    (liste.length ? liste.map(t => ligne(t)).join("") + ligne({ nom: "Total", n, montant }, " bi-total") : '<div class="empty">Aucun billet vendu.</div>') + "</section>";
+}
+
+// Billets achetés cumulés selon la date d'achat, en jours avant le début de chaque conférence, de 6 mois avant jusqu'au jour J
+// (une courbe par conférence ; les achats plus anciens sont comptés dès le bord gauche)
+const BIL_FENETRE = 182;
+const bilJoursAvant = (l, b) => Math.max(0, Math.floor((new Date(b.debut).getTime() - new Date(l.le || b.debut).getTime()) / 86400000));
+const bilCumul = (s, j) => s.billets.filter(l => bilJoursAvant(l, s.b) >= j).length;
+function bilRythme(stats) {
+  const series = stats.filter(s => s.b.debut).map(s => ({ s, couleur: bilCouleur(s.b.slug), nom: bilCourt(s.b.titre),
+    jours: s.billets.map(l => bilJoursAvant(l, s.b)), auj: Math.ceil((new Date(s.b.debut) - Date.now()) / 86400000) }));
+  const titre = '<section class="en-sec" id="bi-rythme"><div class="en-sec-t"><div><h2>Billets achetés cumulés</h2><p>Par date d\'achat, de 6 mois avant la conférence jusqu\'au jour J.</p></div></div>';
+  if (!series.length) return titre + '<div class="empty">Aucune conférence datée dans la sélection.</div></section>';
+  const maxN = Math.max(1, ...series.map(x => x.jours.length));
+  const W = matchMedia("(max-width: 520px)").matches ? 380 : 720, H = 260, g = 40, d = 14, h = 12, b = 30; // plus étroit sur téléphone : textes lisibles
+  const X = j => g + (BIL_FENETRE - j) / BIL_FENETRE * (W - g - d), Y = n => H - b - n / maxN * (H - b - h);
+  const pas = [1, 2, 5, 10, 20, 50, 100, 200, 250, 500, 1000, 2000].find(p => maxN / p <= 5) || 5000;
+  const grille = Array.from({ length: Math.floor(maxN / pas) + 1 }, (_, i) => i * pas).map(n =>
+    '<line x1="' + g + '" x2="' + (W - d) + '" y1="' + Y(n) + '" y2="' + Y(n) + '" class="bi-grille"/><text x="' + (g - 8) + '" y="' + (Y(n) + 4) + '" text-anchor="end">' + bilNb(n) + "</text>").join("");
+  const axe = (W < 500 ? [6, 4, 2, 0] : [6, 5, 4, 3, 2, 1, 0]).map(m => '<text x="' + X(m * BIL_FENETRE / 6) + '" y="' + (H - 8) + '" text-anchor="' + (m === 6 ? "start" : m ? "middle" : "end") + '">' + (m ? "−" + m + " mois" : "Jour J") + "</text>").join("");
+  // Courbe en escalier ; une conférence à venir s'arrête à aujourd'hui
+  const courbe = x => {
+    const fin = Math.max(0, x.auj);
+    if (fin > BIL_FENETRE) return "";
+    const parJour = new Map();
+    for (const j of x.jours) if (j < BIL_FENETRE && j >= fin) parJour.set(j, (parJour.get(j) || 0) + 1);
+    let n = x.jours.filter(j => j >= BIL_FENETRE).length;
+    const pts = [[X(BIL_FENETRE), Y(n)]];
+    for (const j of [...parJour.keys()].sort((a, c) => c - a)) { pts.push([X(j), Y(n)]); n += parJour.get(j); pts.push([X(j), Y(n)]); }
+    pts.push([X(fin), Y(n)]);
+    return '<polyline points="' + pts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ") + '" style="stroke:' + x.couleur + '"/>';
+  };
+  const legende = '<ul class="bi-legende">' + series.map(x => '<li><span class="bi-pt-c" style="--c:' + x.couleur + '"></span>' + esc(x.nom) + "</li>").join("") + "</ul>";
+  const resume = series.map(x => x.nom + " : " + bilCumul(x.s, BIL_FENETRE) + " billets 6 mois avant, " + bilCumul(x.s, 90) + " 3 mois avant, " + x.jours.length + " au total").join(" ; ");
+  return titre + '<div class="bi-graphe">' + legende +
+    '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("Billets achetés cumulés. " + resume) + '" data-g="' + g + '" data-d="' + d + '">' +
+      grille + axe + series.map(courbe).join("") + '<line class="bi-curseur" x1="0" x2="0" y1="' + h + '" y2="' + (H - b) + '" visibility="hidden"/></svg>' +
+    '<div class="bi-bulle" hidden></div></div></section>';
+}
+// Survol du graphique : ligne verticale et bulle avec le cumul de chaque conférence à ce jour
+function bilSurvol(e) {
+  const zone = $("admin-list").querySelector("#bi-rythme .bi-graphe");
+  if (!zone) return;
+  const svg = e.target.closest?.("#bi-rythme svg"), bulle = zone.querySelector(".bi-bulle"), ligne = zone.querySelector(".bi-curseur");
+  const W = svg?.viewBox.baseVal.width, g = +svg?.dataset.g, d = +svg?.dataset.d;
+  const r = svg?.getBoundingClientRect(), x = svg ? (e.clientX - r.left) / r.width * W : -1;
+  if (x < g || x > W - d) { bulle.hidden = true; ligne?.setAttribute("visibility", "hidden"); return; }
+  const j = Math.round((W - d - x) / (W - g - d) * BIL_FENETRE);
+  ligne.setAttribute("visibility", "visible"); ligne.setAttribute("x1", x); ligne.setAttribute("x2", x);
+  const choisies = bilOrdre().filter(b => bilSel.has(b.slug) && bilDonnees[b.slug] && b.debut);
+  bulle.innerHTML = "<b>" + (j ? "J−" + j : "Jour J") + "</b>" + choisies.map(b => {
+    const s = { b, billets: bilDonnees[b.slug].lignes.filter(l => l.type === "billet" && l.etat !== "annule") };
+    const futur = Math.ceil((new Date(b.debut) - Date.now()) / 86400000) > j;
+    return '<span><span class="bi-pt-c" style="--c:' + bilCouleur(b.slug) + '"></span><span>' + esc(bilCourt(b.titre)) + " : <b>" + (futur ? "–" : bilNb(bilCumul(s, j))) + "</b></span></span>";
+  }).join("");
+  bulle.hidden = false;
+  const zr = zone.getBoundingClientRect(), gauche = e.clientX - zr.left + 12;
+  bulle.style.left = (gauche + bulle.offsetWidth > zr.width ? e.clientX - zr.left - bulle.offsetWidth - 12 : gauche) + "px";
+}
+$("admin-list").addEventListener("pointermove", e => { if (adminTab === "billetteries") bilSurvol(e); });
+$("admin-list").addEventListener("pointerleave", () => { if (adminTab === "billetteries") bilSurvol({ target: document.body }); });
+
 function bilRenderDetail(el, erreur) {
-  const retour = '<button type="button" class="link-btn bi-retour" data-bi="retour">← Toutes les billetteries</button>';
+  const retour = '<button type="button" class="link-btn bi-retour" data-bi="retour">← Indicateurs</button>';
   const d = bilDetail.data;
   if (!d) { el.innerHTML = '<div class="en">' + retour + '<p class="bi-attente" role="status">Lecture de la billetterie sur HelloAsso…</p></div>'; return; }
   const b = d.billetterie, valides = d.lignes.filter(l => l.etat !== "annule");
@@ -132,9 +246,15 @@ $("admin-list").addEventListener("click", e => {
   if (adminTab !== "billetteries") return;
   const o = e.target.closest("[data-bi-ouvrir]");
   if (o) { bilCharger(o.dataset.biOuvrir); window.scrollTo({ top: 0 }); $("admin-list").querySelector(".bi-retour")?.focus(); return; }
+  const c = e.target.closest("[data-bi-sel]");
+  if (c) {
+    const k = c.dataset.biSel;
+    if (bilSel.has(k)) { if (bilSel.size > 1) bilSel.delete(k); } else bilSel.add(k); // au moins une conférence
+    renderBilletteries(); $("admin-list").querySelector('[data-bi-sel="' + CSS.escape(k) + '"]')?.focus(); return;
+  }
   const a = e.target.closest("[data-bi]")?.dataset.bi;
   if (a === "retour") { const s = bilDetail?.slug; bilDetail = null; bilErreur = null; renderBilletteries(); $("admin-list").querySelector('[data-bi-ouvrir="' + CSS.escape(s || "") + '"]')?.focus(); }
-  else if (a === "actualiser") bilCharger(bilDetail?.slug);
+  else if (a === "actualiser") { for (const k in bilDonnees) delete bilDonnees[k]; bilCharger(bilDetail?.slug); }
   else if (a === "csv") bilCsv();
 });
 $("admin-list").addEventListener("input", e => {

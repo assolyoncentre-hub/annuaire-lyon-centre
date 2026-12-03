@@ -8,24 +8,47 @@ const audit = async page => {
   return r.violations.map(v => v.id + " : " + v.help + " (" + v.nodes.map(n => n.target.join(" ")).slice(0, 3).join(", ") + ")");
 };
 
-test("billetteries : liste, détail d'un événement, participants et export @mobile", async ({ open, page }) => {
+test("billetteries : sélection des conférences, indicateurs, détail d'un événement, participants et export @mobile", async ({ open, page }) => {
   await open({ user: ADMIN, hash: "#admin/billetteries" });
   await expect(page.locator("#tab-billetteries")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#admin-tools")).toBeHidden();
   await expect(page.locator("#add-btn")).toBeHidden();
-  // Pas de cartes de résumé sur la liste
-  await expect(page.locator(".en-cartes")).toHaveCount(0);
   const carte = l => page.locator(".en-carte", { hasText: l }).locator(".n");
-  // Une seule liste : à venir par date, passées ensuite
-  await expect(page.locator(".bi-liste .bi-t b")).toHaveText(["Conférence Lyon Centre 2027 – Dîner des intervenants", "Conférence Lyon Centre 2027 – Pass week-end", "Conférence Lyon Centre 2026 – Inspire le monde"]);
-  await expect(page.locator(".bi-liste h2")).toHaveCount(0); // une seule liste, sans titre
-  // Autres billetteries de l'association (ici le concert, en brouillon) : jamais affichées
-  await expect(page.locator(".bi-l", { hasText: "Concert de Noël" })).toHaveCount(0);
-  await expect(page.locator(".bi-l", { hasText: "Dîner des intervenants" }).locator(".bi-n")).toContainText("5 billets");
+  // Sélection multiple : les conférences Lyon Centre seulement (la plus récente en tête), toutes cochées au départ
+  const puce = n => page.locator(".bi-choix .chip", { hasText: n });
+  await expect(page.locator(".bi-choix .chip")).toHaveText(["2027 – Pass week-end", "2027 – Dîner des intervenants", "2026 – Inspire le monde"]);
+  await expect(page.locator('.bi-choix .chip[aria-pressed="true"]')).toHaveCount(3);
+  await expect(page.locator(".bi-choix .chip", { hasText: "Concert" })).toHaveCount(0); // autres billetteries : jamais affichées
+  // La chaîne : total > payants > invitations (billet à 0 €), sans les annulés
+  const maillon = l => page.locator(".bi-chaine .en-carte", { hasText: l }).locator(".n");
+  await expect(maillon("Billets au total")).toHaveText("8");
+  await expect(maillon("Billets payants")).toHaveText("7");
+  await expect(page.locator(".bi-chaine .en-carte", { hasText: "Invitations" })).toContainText("1Invitations · 13 %");
+  await expect(page.locator("#bi-chaine button.bi-comp")).toHaveCount(3);
+  // Billets cumulés : une courbe par conférence, de 6 mois avant au jour J
+  await expect(page.locator("#bi-rythme polyline")).toHaveCount(3);
+  await expect(page.locator("#bi-rythme svg text").first()).toBeAttached();
+  await expect(page.locator("#bi-rythme svg")).toContainText("−6 mois");
+  await expect(page.locator("#bi-rythme svg")).toContainText("Jour J");
+  // Par tarif : regroupé sur la sélection, avec le total
+  const ligneTarif = page.locator("#bi-tarifs .bi-tarif:not(.bi-th)");
+  await expect(ligneTarif.locator("span:first-child")).toHaveText(["Adulte", "Repas", "Enfant (moins de 12 ans)", "Participation", "Total"]);
+  await expect(ligneTarif.filter({ hasText: "Adulte" })).toContainText(/50 %4\s*45\s€/);
+  await expect(ligneTarif.filter({ hasText: "Total" })).toContainText(/8\s*99\s€/);
   expect(await audit(page)).toEqual([]);
 
+  // Une seule conférence : les chiffres suivent la sélection (au moins une reste cochée)
+  await puce("Pass week-end").click();
+  await puce("Inspire le monde").click();
+  await puce("Dîner des intervenants").click();
+  await expect(puce("Dîner des intervenants")).toHaveAttribute("aria-pressed", "true");
+  await expect(maillon("Billets au total")).toHaveText("5");
+  await expect(maillon("Billets payants")).toHaveText("4");
+  await expect(page.locator("#bi-rythme polyline")).toHaveCount(1);
+  await expect(page.locator("#bi-chaine .bi-th")).toHaveCount(0);
+
   // Détail : tarifs, participants (annulé en fin de liste), dons à part
-  await page.locator(".bi-l", { hasText: "Dîner des intervenants" }).click();
+  await page.locator('#bi-chaine [data-bi-ouvrir="diner-paroissial"]').click();
   await expect(page.locator(".bi-tete h2")).toContainText("Dîner des intervenants");
   await expect(page.locator(".bi-tete")).toContainText("Salle Saint-Paul");
   await expect(carte("Billets vendus")).toHaveText("5");
@@ -58,8 +81,9 @@ test("billetteries : liste, détail d'un événement, participants et export @mo
 
   // Retour à la liste ; lecture seule : seulement des lectures
   await page.locator('[data-bi="retour"]').click();
-  await expect(page.locator(".bi-liste")).toBeVisible();
-  expect((await calls(page, "billetteries")).map(c => c.arg)).toEqual([null, "diner-paroissial"]);
+  await expect(page.locator(".bi-chaine")).toBeVisible();
+  // Lecture seule : uniquement des lectures de la fonction
+  expect(new Set((await calls(page, "billetteries")).map(c => c.arg))).toEqual(new Set([null, "diner-paroissial", "pelerinage-fourviere", "kermesse"]));
 });
 
 test("billetteries : clés API pas encore enregistrées", async ({ open, page }) => {
@@ -70,7 +94,7 @@ test("billetteries : clés API pas encore enregistrées", async ({ open, page })
   await expect(page.locator(".bi-etapes")).toContainText("HELLOASSO_CLIENT_SECRET");
   await page.evaluate(() => { window.__S.billetteriesNonConfigure = false; });
   await page.locator('[data-bi="actualiser"]').click();
-  await expect(page.locator(".bi-liste")).toBeVisible();
+  await expect(page.locator(".bi-chaine")).toBeVisible();
 });
 
 test("billetteries : réservées aux administrateurs", async ({ open, page }) => {
