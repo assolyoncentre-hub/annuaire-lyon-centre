@@ -459,6 +459,29 @@ module.exports = function installFakeApi({ data, user, acces, desactives }) {
       (S.importsEnoria ||= []).push({ le: new Date().toISOString(), par: session.user.email.toLowerCase(), export_du: exportDu, lignes, verifies: nb });
       return nb;
     },
+    // Comme la fonction « billetteries » (HelloAsso, lecture seule, administrateurs) : liste des billetteries avec leurs
+    // chiffres, ou détail d'une billetterie (slug) avec ses tarifs et une ligne par billet ou don.
+    // S.billetteriesNonConfigure : clés API pas encore enregistrées
+    async billetteries(slug) {
+      guard(); log("billetteries", slug || null);
+      if (S.billetteriesNonConfigure) throw Object.assign(new Error("Les clés API HelloAsso ne sont pas encore enregistrées."), { nonConfigure: true });
+      const jour = j => j == null ? null : new Date(Date.now() + j * 86400000).toISOString();
+      const lignes = b => (b.lignes || []).map(l => ({ options: [], champs: [], code: null, ...clone(l), le: jour(l.jours), jours: undefined }));
+      const chiffres = ls => {
+        const v = ls.filter(l => l.etat === "paye" || l.etat === "inscrit"), billets = v.filter(l => l.type === "billet");
+        return { billets: billets.length, commandes: new Set(v.map(l => l.commande)).size, montant: billets.reduce((s, l) => s + l.montant, 0),
+          dons: v.filter(l => l.type === "don").reduce((s, l) => s + l.montant, 0), annules: ls.filter(l => l.etat === "annule").length,
+          derniere: v.reduce((m, l) => l.le && (!m || l.le > m) ? l.le : m, null) };
+      };
+      const fiche = b => ({ slug: b.slug, titre: b.titre, etat: b.etat, debut: jour(b.debut), fin: jour(b.fin), url: "https://www.helloasso.com/associations/association-lyon-centre/evenements/" + b.slug });
+      const lu_le = new Date().toISOString(), organisation = "association-lyon-centre";
+      if (!slug) return { organisation, billetteries: S.billetteries.map(b => ({ ...fiche(b), ...chiffres(lignes(b)) })), lu_le };
+      const b = S.billetteries.find(x => x.slug === slug);
+      if (!b) throw new Error("Billetterie introuvable.");
+      const ls = lignes(b);
+      return { organisation, billetterie: { ...fiche(b), ...chiffres(ls), lieu: b.lieu || null, vente_debut: jour(b.vente_debut), vente_fin: jour(b.vente_fin),
+        tarifs: clone(b.tarifs || []).map(t => ({ libre: false, ...t })) }, lignes: ls, lu_le };
+    },
     // Comme admin_dernier_import_enoria
     async dernierImportEnoria() {
       guard();

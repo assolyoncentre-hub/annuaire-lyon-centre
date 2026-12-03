@@ -1,0 +1,82 @@
+// Onglet « Billetteries » de l'administration : tableau de bord des événements HelloAsso, en lecture seule
+// (fonction « billetteries », imitée par le faux serveur avec les données de tests/data.js).
+const { test, expect, ADMIN, calls } = require("./helpers");
+const axePath = require.resolve("axe-core/axe.min.js");
+const audit = async page => {
+  await page.addScriptTag({ path: axePath });
+  const r = await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] }));
+  return r.violations.map(v => v.id + " : " + v.help + " (" + v.nodes.map(n => n.target.join(" ")).slice(0, 3).join(", ") + ")");
+};
+
+test("billetteries : liste, détail d'un événement, participants et export @mobile", async ({ open, page }) => {
+  await open({ user: ADMIN, hash: "#admin/billetteries" });
+  await expect(page.locator("#tab-billetteries")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#admin-tools")).toBeHidden();
+  await expect(page.locator("#add-btn")).toBeHidden();
+  // Résumé : billetteries à venir (brouillon compris), billets valides (ni annulés), montant avec les dons
+  const carte = l => page.locator(".en-carte", { hasText: l }).locator(".n");
+  await expect(carte("Événements à venir")).toHaveText("3");
+  await expect(carte("Billets vendus (à venir)")).toHaveText("6");
+  await expect(carte("Encaissé (à venir)")).toHaveText(/^95\s€$/);
+  await expect(carte("Encaissé (toutes)")).toHaveText(/^119\s€$/);
+  // À venir par date, passées ensuite
+  await expect(page.locator("#bi-sec-avenir .bi-t b")).toHaveText(["Dîner paroissial de rentrée", "Concert de Noël", "Pèlerinage à Fourvière"]);
+  await expect(page.locator("#bi-sec-passees .bi-t b")).toHaveText(["Kermesse de juin"]);
+  await expect(page.locator(".bi-l", { hasText: "Concert de Noël" })).toContainText("Brouillon");
+  await expect(page.locator(".bi-l", { hasText: "Dîner" }).locator(".bi-n")).toContainText("5 billets");
+  expect(await audit(page)).toEqual([]);
+
+  // Détail : tarifs, participants (annulé en fin de liste), dons à part
+  await page.locator(".bi-l", { hasText: "Dîner" }).click();
+  await expect(page.locator(".bi-tete h2")).toContainText("Dîner paroissial de rentrée");
+  await expect(page.locator(".bi-tete")).toContainText("Salle Saint-Paul");
+  await expect(carte("Billets vendus")).toHaveText("5");
+  await expect(carte("Billets et options")).toHaveText(/^50\s€$/);
+  await expect(carte("Dons")).toHaveText(/^20\s€$/);
+  await expect(carte("Commandes")).toHaveText("3");
+  const tarif = n => page.locator(".bi-tarif:not(.bi-th)", { hasText: n });
+  await expect(tarif("Adulte")).toContainText("4");
+  await expect(tarif("Enfant")).toContainText("5 €");
+  await expect(page.locator("#bi-participants h2")).toHaveText("Participants · 5");
+  await expect(page.locator("#bi-liste .bi-p b")).toHaveText(["Antoine Garnier", "Bernard Michaud", "Claire Roux", "Léa Garnier", "Magali de Laforêt", "Quentin Blanc"]);
+  await expect(page.locator(".bi-p", { hasText: "Claire Roux" })).toContainText("Payé par Antoine Garnier");
+  await expect(page.locator(".bi-p", { hasText: "Antoine Garnier" }).first()).toContainText("Régime alimentaire : Végétarien");
+  await expect(page.locator(".bi-p", { hasText: "Quentin Blanc" })).toContainText("Annulé");
+  await expect(page.locator(".bi-p", { hasText: "Bernard Michaud" })).toContainText("Inscrit à la main");
+  expect(await audit(page)).toEqual([]);
+
+  // Recherche dans les participants (payeur compris)
+  await page.locator("#bi-q").fill("garnier");
+  await expect(page.locator("#bi-liste .bi-p b")).toHaveText(["Antoine Garnier", "Claire Roux", "Léa Garnier"]);
+  await expect(page.locator("#bi-q")).toBeFocused();
+  await page.locator("#bi-q").fill("");
+
+  // Export CSV : une ligne par billet ou don
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.locator('[data-bi="csv"]').click()]);
+  expect(dl.suggestedFilename()).toBe("billetterie-diner-paroissial.csv");
+  const csv = require("fs").readFileSync(await dl.path(), "utf8");
+  expect(csv.split("\r\n")).toHaveLength(8);
+  expect(csv).toContain('"Garnier";"Léa";"Enfant (moins de 12 ans)";"5,00";"Payé"');
+
+  // Retour à la liste ; lecture seule : seulement des lectures
+  await page.locator('[data-bi="retour"]').click();
+  await expect(page.locator("#bi-sec-avenir")).toBeVisible();
+  expect((await calls(page, "billetteries")).map(c => c.arg)).toEqual([null, "diner-paroissial"]);
+});
+
+test("billetteries : clés API pas encore enregistrées", async ({ open, page }) => {
+  await open({ user: ADMIN, hash: "#admin/contacts" });
+  await page.evaluate(() => { window.__S.billetteriesNonConfigure = true; });
+  await page.locator("#tab-billetteries").click();
+  await expect(page.locator(".en-depot h2")).toHaveText("Connecter HelloAsso");
+  await expect(page.locator(".bi-etapes")).toContainText("HELLOASSO_CLIENT_SECRET");
+  await page.evaluate(() => { window.__S.billetteriesNonConfigure = false; });
+  await page.locator('[data-bi="actualiser"]').click();
+  await expect(page.locator("#bi-sec-avenir")).toBeVisible();
+});
+
+test("billetteries : réservées aux administrateurs", async ({ open, page }) => {
+  await open({ user: { email: "damien@example.org" }, hash: "#admin/billetteries" });
+  await expect(page.locator("#tab-billetteries")).toBeHidden();
+  expect(await calls(page, "billetteries")).toEqual([]);
+});

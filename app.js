@@ -372,9 +372,9 @@ async function refresh() {
 // Vues : annuaire des propositions (public), annuaire des leaders (droit « leaders » ou « admin » : sinon écran de connexion)
 // et administration
 // Chaque onglet a son adresse, pour qu'un rechargement rouvre le même onglet
-const HASH_OF = { services: "#admin", poles: "#admin/poles", contacts: "#admin/contacts", messages: "#admin/messages", enoria: "#admin/enoria" };
-const TAB_OF = { staffs: "services", poles: "poles", contacts: "contacts", messages: "messages", enoria: "enoria" };
-const ADMIN_ONGLETS = ["services", "poles", "contacts", "enoria", "messages"];
+const HASH_OF = { services: "#admin", poles: "#admin/poles", contacts: "#admin/contacts", messages: "#admin/messages", enoria: "#admin/enoria", billetteries: "#admin/billetteries" };
+const TAB_OF = { staffs: "services", poles: "poles", contacts: "contacts", messages: "messages", enoria: "enoria", billetteries: "billetteries" };
+const ADMIN_ONGLETS = ["services", "poles", "contacts", "billetteries", "enoria", "messages"];
 function route() {
   // Ancienne adresse de la page (« serviteurs ») : redirigée
   if (location.hash === "#serviteurs") history.replaceState(null, "", "#leaders");
@@ -384,7 +384,7 @@ function route() {
   // sinon connexion ou refus
   const entrMod = h === "#entraide/moderation", entrHash = h === "#entraide" || h === "#entraide/mes-demandes" || entrMod;
   const entr = (entrHash && !entrMod && canEntraide) || (entrMod && isReferent);
-  // Administration : « #admin » (staffs), « #admin/poles », « #admin/contacts », « #admin/messages », « #admin/enoria »
+  // Administration : « #admin » (staffs), « #admin/poles », « #admin/contacts », « #admin/messages », « #admin/enoria », « #admin/billetteries »
   const adminHash = h === "#admin" || h.startsWith("#admin/");
   if (adminHash) { const t = TAB_OF[h.slice(7)] || "services"; if (t !== adminTab) showTab(t); }
   // Mon profil (#profil) : toute personne connectée ; sinon connexion
@@ -545,9 +545,9 @@ function showTab(t) {
   $("sw-admin").setAttribute("href", HASH_OF[t]); // retour sur le même onglet depuis Propositions ou Leaders
   for (const k of ADMIN_ONGLETS) $("tab-" + k).setAttribute("aria-selected", String(t === k));
   $("admin-nav-sel").value = t;
-  $("add-btn").hidden = t === "messages" || t === "enoria";
-  $("admin-tools").hidden = t === "enoria";
-  $("admin-list").classList.toggle("en-vue", t === "enoria");
+  $("add-btn").hidden = t === "messages" || t === "enoria" || t === "billetteries";
+  $("admin-tools").hidden = t === "enoria" || t === "billetteries";
+  $("admin-list").classList.toggle("en-vue", t === "enoria" || t === "billetteries");
   $("add-btn").textContent = { services: "Ajouter un staff", poles: "Ajouter un pôle", contacts: "Ajouter un contact" }[t] || "";
 }
 function setTab(t) {
@@ -560,6 +560,7 @@ $("tab-poles").onclick = () => setTab("poles");
 $("tab-contacts").onclick = () => setTab("contacts");
 $("tab-messages").onclick = async () => { messages = await api.messages().catch(() => messages); setTab("messages"); };
 $("tab-enoria").onclick = () => setTab("enoria");
+$("tab-billetteries").onclick = () => setTab("billetteries");
 // Téléphone : les onglets deviennent une liste déroulante (mêmes libellés, compteurs compris)
 function adminNavSel() {
   const sel = $("admin-nav-sel");
@@ -593,6 +594,7 @@ function renderAdmin() {
   $("tab-contacts").querySelector(".tab-lbl").textContent = "Contacts (" + fiches().length + ")"; // l'icône reste
   adminNavSel();
   if (adminTab === "enoria") { if (typeof renderEnoria === "function") renderEnoria(); return; } // enoria.js, chargé après
+  if (adminTab === "billetteries") { if (typeof renderBilletteries === "function") renderBilletteries(); return; } // billetteries.js, chargé après
   if (adminTab === "contacts") {
     const all = fiches();
     // Filtres par droit (choix multiple) : un contact s'affiche s'il correspond à l'un des droits cochés

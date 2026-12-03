@@ -54,6 +54,35 @@ module.exports = {
     { id: "e7", auteur: "admin@example.org", prenom: "Colette", telephone: "+33639980007", quartier: "Guillotière", besoin: "Réparer un robinet qui fuit dans la salle de bains.", quand: "Avant vendredi", statut: "a_valider", jours: 1 },
     { id: "e8", auteur: "admin@example.org", prenom: "Gérard", telephone: "+33639980008", quartier: "Ainay", besoin: "Transporter des cartons de livres jusqu'à la bibliothèque paroissiale.", quand: "Mardi", statut: "pourvue", jours: 8 },
   ],
+  // Billetteries HelloAsso (lues par la fonction « billetteries ») : dates en jours par rapport à aujourd'hui, montants en
+  // centimes. Une ligne par billet ou don (etat : paye, inscrit, annule). Noms et adresses fictifs.
+  billetteries: [
+    { slug: "diner-paroissial", titre: "Dîner paroissial de rentrée", etat: "publiee", debut: 12, fin: 12, lieu: "Salle Saint-Paul, 3 place Gerson, 69005 Lyon",
+      vente_debut: -20, vente_fin: 10,
+      tarifs: [{ id: 1, nom: "Adulte", prix: 1500, type: "billet" }, { id: 2, nom: "Enfant (moins de 12 ans)", prix: 500, type: "billet" }, { id: 3, nom: "Don à la paroisse", prix: 0, libre: true, type: "don" }],
+      lignes: [
+        { id: 101, type: "billet", etat: "paye", tarif: "Adulte", prenom: "Antoine", nom: "Garnier", montant: 1500, payeur: { prenom: "Antoine", nom: "Garnier", email: "antoine@example.org" }, commande: 9001, jours: -9,
+          options: [{ nom: "Covoiturage", montant: 0 }], champs: [{ nom: "Régime alimentaire", reponse: "Végétarien" }] },
+        { id: 102, type: "billet", etat: "paye", tarif: "Adulte", prenom: "Claire", nom: "Roux", montant: 1500, payeur: { prenom: "Antoine", nom: "Garnier", email: "antoine@example.org" }, commande: 9001, jours: -9 },
+        { id: 103, type: "billet", etat: "paye", tarif: "Enfant (moins de 12 ans)", prenom: "Léa", nom: "Garnier", montant: 500, payeur: { prenom: "Antoine", nom: "Garnier", email: "antoine@example.org" }, commande: 9001, jours: -9 },
+        { id: 104, type: "don", etat: "paye", tarif: "Don à la paroisse", prenom: "Antoine", nom: "Garnier", montant: 2000, payeur: { prenom: "Antoine", nom: "Garnier", email: "antoine@example.org" }, commande: 9001, jours: -9 },
+        { id: 105, type: "billet", etat: "paye", tarif: "Adulte", prenom: "Magali", nom: "de Laforêt", montant: 1500, payeur: { prenom: "Magali", nom: "de Laforêt", email: "magali@example.org" }, commande: 9002, jours: -4 },
+        { id: 106, type: "billet", etat: "inscrit", tarif: "Adulte", prenom: "Bernard", nom: "Michaud", montant: 0, payeur: { prenom: "Bernard", nom: "Michaud", email: "" }, commande: 9003, jours: -2 },
+        { id: 107, type: "billet", etat: "annule", tarif: "Adulte", prenom: "Quentin", nom: "Blanc", montant: 1500, payeur: { prenom: "Quentin", nom: "Blanc", email: "quentin@example.org" }, commande: 9004, jours: -3 },
+      ] },
+    { slug: "pelerinage-fourviere", titre: "Pèlerinage à Fourvière", etat: "privee", debut: 40, fin: 41, lieu: "Basilique de Fourvière, 69005 Lyon",
+      tarifs: [{ id: 4, nom: "Participation", prix: 2500, type: "billet" }],
+      lignes: [
+        { id: 201, type: "billet", etat: "paye", tarif: "Participation", prenom: "Cyril", nom: "Delorme", montant: 2500, payeur: { prenom: "Cyril", nom: "Delorme", email: "cyril@example.org" }, commande: 9101, jours: -1 },
+      ] },
+    { slug: "concert-noel", titre: "Concert de Noël", etat: "brouillon", debut: 22, fin: 22, tarifs: [], lignes: [] },
+    { slug: "kermesse", titre: "Kermesse de juin", etat: "publiee", debut: -160, fin: -160, lieu: "Cour de l'école Saint-Jean, 69005 Lyon",
+      tarifs: [{ id: 5, nom: "Repas", prix: 1200, type: "billet" }],
+      lignes: [
+        { id: 301, type: "billet", etat: "paye", tarif: "Repas", prenom: "Julia", nom: "Delorme", montant: 1200, payeur: { prenom: "Julia", nom: "Delorme", email: "julia@example.org" }, commande: 9201, jours: -170 },
+        { id: 302, type: "billet", etat: "paye", tarif: "Repas", prenom: "Jean", nom: "Brunet", montant: 1200, payeur: { prenom: "Jean", nom: "Brunet", email: "jean@example.org" }, commande: 9202, jours: -165 },
+      ] },
+  ],
   // Paroissiens vérifiés (comme la table paroissiens_verifies) : badge à côté de leur prénom dans l'entraide
   verifies: ["marie@example.org", "damien@example.org"],
   // Messagerie : une conversation par personne qui propose son aide (aidant : son e-mail), messages datés en heures
