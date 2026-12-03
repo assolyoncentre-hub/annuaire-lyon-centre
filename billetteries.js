@@ -127,6 +127,19 @@ function bilTarifs(stats) {
     (liste.length ? liste.map(t => ligne(t)).join("") + ligne({ nom: "Total", n, montant }, " bi-total") : '<div class="empty">Aucun billet vendu.</div>') + "</section>";
 }
 
+// Chemin SVG lissé (interpolation cubique monotone de Fritsch et Carlson) : passe par chaque point sans créer de bosse
+function bilLisse(p) {
+  const n = p.length, f = v => v.toFixed(1);
+  if (n < 3) return "M" + p.map(q => f(q[0]) + "," + f(q[1])).join("L");
+  const dx = [], pente = [], t = [];
+  for (let i = 0; i < n - 1; i++) { dx[i] = p[i + 1][0] - p[i][0]; pente[i] = (p[i + 1][1] - p[i][1]) / dx[i]; }
+  t[0] = pente[0]; t[n - 1] = pente[n - 2];
+  for (let i = 1; i < n - 1; i++) t[i] = pente[i - 1] * pente[i] <= 0 ? 0 : 3 * (dx[i - 1] + dx[i]) / ((2 * dx[i] + dx[i - 1]) / pente[i - 1] + (dx[i] + 2 * dx[i - 1]) / pente[i]);
+  let d = "M" + f(p[0][0]) + "," + f(p[0][1]);
+  for (let i = 0; i < n - 1; i++) d += "C" + f(p[i][0] + dx[i] / 3) + "," + f(p[i][1] + t[i] * dx[i] / 3) + " " + f(p[i + 1][0] - dx[i] / 3) + "," + f(p[i + 1][1] - t[i + 1] * dx[i] / 3) + " " + f(p[i + 1][0]) + "," + f(p[i + 1][1]);
+  return d;
+}
+
 // Billets achetés cumulés selon la date d'achat, en jours avant le début de chaque conférence, de 6 mois avant jusqu'au jour J
 // (une courbe par conférence ; les achats plus anciens sont comptés dès le bord gauche)
 const BIL_FENETRE = 182;
@@ -144,17 +157,16 @@ function bilRythme(stats) {
   const grille = Array.from({ length: Math.floor(maxN / pas) + 1 }, (_, i) => i * pas).map(n =>
     '<line x1="' + g + '" x2="' + (W - d) + '" y1="' + Y(n) + '" y2="' + Y(n) + '" class="bi-grille"/><text x="' + (g - 8) + '" y="' + (Y(n) + 4) + '" text-anchor="end">' + bilNb(n) + "</text>").join("");
   const axe = (W < 500 ? [6, 4, 2, 0] : [6, 5, 4, 3, 2, 1, 0]).map(m => '<text x="' + X(m * BIL_FENETRE / 6) + '" y="' + (H - 8) + '" text-anchor="' + (m === 6 ? "start" : m ? "middle" : "end") + '">' + (m ? "−" + m + " mois" : "Jour J") + "</text>").join("");
-  // Courbe en escalier ; une conférence à venir s'arrête à aujourd'hui
+  // Courbe lissée : cumul relevé chaque semaine (et au dernier jour), reliée par une courbe monotone qui ne dépasse jamais
+  // les valeurs réelles ; une conférence à venir s'arrête à aujourd'hui
   const courbe = x => {
     const fin = Math.max(0, x.auj);
     if (fin > BIL_FENETRE) return "";
-    const parJour = new Map();
-    for (const j of x.jours) if (j < BIL_FENETRE && j >= fin) parJour.set(j, (parJour.get(j) || 0) + 1);
-    let n = x.jours.filter(j => j >= BIL_FENETRE).length;
-    const pts = [[X(BIL_FENETRE), Y(n)]];
-    for (const j of [...parJour.keys()].sort((a, c) => c - a)) { pts.push([X(j), Y(n)]); n += parJour.get(j); pts.push([X(j), Y(n)]); }
-    pts.push([X(fin), Y(n)]);
-    return '<polyline points="' + pts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ") + '" style="stroke:' + x.couleur + '"/>';
+    const jours = [];
+    for (let j = BIL_FENETRE; j > fin; j -= 7) jours.push(j);
+    jours.push(fin);
+    const pts = jours.map(j => [X(j), Y(x.jours.filter(k => k >= j).length)]);
+    return '<path d="' + bilLisse(pts) + '" style="stroke:' + x.couleur + '"/>';
   };
   const legende = '<ul class="bi-legende">' + series.map(x => '<li><span class="bi-pt-c" style="--c:' + x.couleur + '"></span>' + esc(x.nom) + "</li>").join("") + "</ul>";
   const resume = series.map(x => x.nom + " : " + bilCumul(x.s, BIL_FENETRE) + " billets 6 mois avant, " + bilCumul(x.s, 90) + " 3 mois avant, " + x.jours.length + " au total").join(" ; ");

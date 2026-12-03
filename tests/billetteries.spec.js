@@ -26,7 +26,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(page.locator(".bi-chaine .en-carte", { hasText: "Invitations" })).toContainText("1Invitations · 13 %");
   await expect(page.locator("#bi-chaine button.bi-comp")).toHaveCount(3);
   // Billets cumulés : une courbe par conférence, de 6 mois avant au jour J
-  await expect(page.locator("#bi-rythme polyline")).toHaveCount(3);
+  await expect(page.locator("#bi-rythme path")).toHaveCount(3);
   await expect(page.locator("#bi-rythme svg text").first()).toBeAttached();
   await expect(page.locator("#bi-rythme svg")).toContainText("−6 mois");
   await expect(page.locator("#bi-rythme svg")).toContainText("Jour J");
@@ -44,7 +44,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(puce("Dîner des intervenants")).toHaveAttribute("aria-pressed", "true");
   await expect(maillon("Billets au total")).toHaveText("5");
   await expect(maillon("Billets payants")).toHaveText("4");
-  await expect(page.locator("#bi-rythme polyline")).toHaveCount(1);
+  await expect(page.locator("#bi-rythme path")).toHaveCount(1);
   await expect(page.locator("#bi-chaine .bi-th")).toHaveCount(0);
 
   // Détail : tarifs, participants (annulé en fin de liste), dons à part
