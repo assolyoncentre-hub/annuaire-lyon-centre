@@ -13,12 +13,9 @@ test("billetteries : liste, détail d'un événement, participants et export @mo
   await expect(page.locator("#tab-billetteries")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#admin-tools")).toBeHidden();
   await expect(page.locator("#add-btn")).toBeHidden();
-  // Résumé : billetteries à venir (brouillon compris), billets valides (ni annulés), montant avec les dons
+  // Pas de cartes de résumé sur la liste
+  await expect(page.locator(".en-cartes")).toHaveCount(0);
   const carte = l => page.locator(".en-carte", { hasText: l }).locator(".n");
-  await expect(carte("Événements à venir")).toHaveText("2");
-  await expect(carte("Billets vendus (à venir)")).toHaveText("6");
-  await expect(carte("Encaissé (à venir)")).toHaveText(/^95\s€$/);
-  await expect(carte("Encaissé (toutes)")).toHaveText(/^119\s€$/);
   // À venir par date, passées ensuite
   await expect(page.locator("#bi-sec-avenir .bi-t b")).toHaveText(["Conférence Lyon Centre 2027 – Dîner des intervenants", "Conférence Lyon Centre 2027 – Pass week-end"]);
   await expect(page.locator("#bi-sec-passees .bi-t b")).toHaveText(["Conférence Lyon Centre 2026 – Inspire le monde"]);

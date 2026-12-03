@@ -62,18 +62,12 @@ function renderBilletteries() {
   const tout = bil.billetteries, avenir = tout.filter(b => !bilPasse(b)), passees = tout.filter(bilPasse);
   avenir.sort((a, b) => (a.debut || "9").localeCompare(b.debut || "9"));
   passees.sort((a, b) => (b.debut || "").localeCompare(a.debut || ""));
-  const somme = (l, k) => l.reduce((s, b) => s + (b[k] || 0), 0);
   const ligne = b => '<button type="button" class="bi-l" data-bi-ouvrir="' + esc(b.slug) + '"><span class="bi-t"><b>' + esc(b.titre) + "</b> " + bilEtat(b.etat) +
     '<span class="bi-m">' + esc(bilDates(b)) + "</span></span>" +
     (b.erreur ? '<span class="bi-n gris">Chiffres indisponibles</span>' :
       '<span class="bi-n"><b>' + (b.billets ? bilPluriel(b.billets, "billet", "billets") : "Aucun billet") + "</b><span>" + esc(bilEuros(b.montant + b.dons)) + "</span></span>") + "</button>";
   const sec = (k, t, l, p) => l.length ? '<section class="en-sec" id="bi-sec-' + k + '"><div class="en-sec-t"><div><h2>' + t + ' <span class="c">· ' + l.length + "</span></h2>" + (p ? "<p>" + p + "</p>" : "") + "</div></div>" + l.map(ligne).join("") + "</section>" : "";
   el.innerHTML = '<div class="en">' + erreur + bilLu(bil) +
-    '<ul class="en-cartes" aria-label="Résumé des billetteries à venir">' +
-      bilCarte(avenir.length, avenir.length > 1 ? "Événements à venir" : "Événement à venir", "bleu") +
-      bilCarte(somme(avenir, "billets"), "Billets vendus (à venir)", "vert") +
-      bilCarte(esc(bilEuros(somme(avenir, "montant") + somme(avenir, "dons"))), "Encaissé (à venir)") +
-      bilCarte(esc(bilEuros(somme(tout, "montant") + somme(tout, "dons"))), "Encaissé (toutes)", "gris") + "</ul>" +
     (tout.length ? sec("avenir", "À venir et en cours", avenir, "Billets payés ou inscrits à la main ; le montant comprend les options et les dons.") + sec("passees", "Passées", passees, "")
       : '<div class="empty">Aucune billetterie sur HelloAsso.</div>') + "</div>";
 }
