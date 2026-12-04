@@ -39,12 +39,24 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await vue.click();
   await expect(vue).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#bi-chaine h2")).toHaveText("Billetterie");
-  await expect(maillon("Dîner", "Recettes HelloAsso")).toHaveText(/^50\s€$/);
+  // En revenu, les dons s'ajoutent : le total est le « collecté » de HelloAsso (45 + 5 + 0 + 20 = 70 €)
+  await expect(maillon("Dîner", "Recettes HelloAsso")).toHaveText(/^70\s€$/);
+  await expect(maillon("Dîner", "Dons")).toHaveText(/^20\s€$/);
+  await chaine("Dîner").locator(".en-carte", { hasText: "Dons" }).click();
+  const popDons = page.getByRole("dialog", { name: "Dons" });
+  await expect(popDons.locator("thead th")).toHaveText(["Nom", "Prénom", "E-mail du payeur", "Don", "Montant"]);
+  await expect(popDons.locator("tbody tr")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await chaine("Dîner").locator(".en-carte.conf").click();
+  await expect(page.getByRole("dialog", { name: "Billets et dons" }).locator("tbody tr")).toHaveCount(6);
+  await expect(page.locator("#bi-m-resume")).toHaveText(/^5 billets et 1 don · 70\s€ payés/);
+  await page.keyboard.press("Escape");
   await expect(maillon("Dîner", "Payants")).toHaveText(/^45\s€$/);
   await expect(maillon("Dîner", "Avec réduction")).toHaveText(/^5\s€$/);
   await expect(maillon("Dîner", "Invitations")).toHaveText(/^0\s€$/);
   await vue.click();
   await expect(maillon("Dîner", "Billets HelloAsso")).toHaveText("5");
+  await expect(chaine("Dîner").locator(".en-carte", { hasText: "Dons" })).toHaveCount(0); // les dons : en revenu seulement
   await expect(page.locator(".bi-chaine .bi-ecart")).toHaveCount(0); // pas de variation avec l'édition précédente
   // Un clic sur une carte ouvre le tableau des billets qu'elle compte : participant, payeur, tarif, prix payé, commande
   await chaine("Dîner").locator(".en-carte", { hasText: "Avec réduction" }).click();
