@@ -377,6 +377,11 @@ function bilOuvrirCarte(slug, cle) {
   // Billets de chaque commande (une commande peut inscrire plusieurs participants)
   const parCommande = new Map();
   for (const l of s.billets) if (l.commande) parCommande.set(l.commande, (parCommande.get(l.commande) || 0) + 1);
+  // Don fait dans la même commande que le billet (rappelé sur chaque billet de la commande, compté une fois au total)
+  const donCommande = new Map();
+  for (const l of s.dons) if (l.commande) donCommande.set(l.commande, (donCommande.get(l.commande) || 0) + (l.montant > 0 ? l.montant : 0));
+  const donDe = l => l.type === "billet" && l.commande ? donCommande.get(l.commande) || 0 : 0;
+  const totalDons = [...new Set(ls.filter(l => l.type === "billet" && l.commande).map(l => l.commande))].reduce((t, c) => t + (donCommande.get(c) || 0), 0);
   const somme = ls.reduce((t, l) => t + (l.montant > 0 ? l.montant : 0), 0);
   const raison = l => l.type === "don" ? "" : !(l.montant > 0) ? "Billet à 0 €" : l.code ? "Code " + l.code : s.part(l) === "reductions" ? "Moins cher que le plein tarif" : "";
   const nbBillets = ls.filter(l => l.type === "billet").length, nbDons = ls.length - nbBillets, sansCommande = cle === "dons";
@@ -396,13 +401,15 @@ function bilOuvrirCarte(slug, cle) {
     { t: sansCommande ? "Don" : "Tarif", v: l => l.tarif },
     ...(cle === "reductions" ? [{ t: "Réduction", v: raison }] : []),
     ...(options ? [{ t: "Options", v: l => (l.options || []).map(o => o.nom + (o.montant ? " (" + bilEuros(o.montant) + ")" : "")).join(", ") }] : []),
-    { t: sansCommande ? "Montant" : "Prix payé", v: l => bilEuros(l.montant > 0 ? l.montant : 0), num: true, euros: l => l.montant > 0 ? l.montant : 0 },
-    ...(sansCommande ? [] : [{ t: "Billets de la commande", v: l => l.type === "don" ? "–" : String(l.commande ? parCommande.get(l.commande) : 1), num: true }]),
+    { t: sansCommande ? "Montant" : "Prix payé", v: l => bilEuros(l.montant > 0 ? l.montant : 0), num: true, euros: l => l.montant > 0 ? l.montant : 0, pied: bilEuros(somme) },
+    ...(sansCommande ? [] : [
+      { t: "Don de la commande", v: l => l.type === "don" ? "–" : donDe(l) ? bilEuros(donDe(l)) : "", num: true, euros: l => donDe(l), pied: bilEuros(totalDons) },
+      { t: "Billets de la commande", v: l => l.type === "don" ? "–" : String(l.commande ? parCommande.get(l.commande) : 1), num: true, pied: bilNb(nbBillets) }]),
     { t: "Date d'achat", v: l => l.le ? new Date(l.le).toLocaleDateString("fr-FR") : "" },
     ...questions.map(q => ({ t: q, v: l => (l.champs || []).find(c => c.nom === q)?.reponse || "", question: true })),
   ];
   const vues = cols.filter(c => !c.csv); // le payeur s'affiche sous son e-mail, en colonne dans le CSV
-  const iPrix = vues.findIndex(c => c.euros);
+  const iPrix = vues.findIndex(c => c.pied);
   const cellule = (c, l) => {
     if (c.mail) {
       const e = c.v(l), p = cols.find(x => x.csv).v(l);
@@ -413,8 +420,7 @@ function bilOuvrirCarte(slug, cle) {
   $("bi-m-corps").innerHTML = ls.length ? '<div class="bi-m-table"><table><thead><tr>' +
       vues.map(c => '<th scope="col"' + (c.num ? ' class="num"' : "") + ">" + esc(c.t) + "</th>").join("") + "</tr></thead><tbody>" +
       ls.map(l => "<tr>" + vues.map(c => cellule(c, l)).join("") + "</tr>").join("") +
-      '</tbody><tfoot><tr><th scope="row" colspan="' + iPrix + '">Total</th><td class="num">' + esc(bilEuros(somme)) + "</td>" +
-      (sansCommande ? "" : '<td class="num">' + bilNb(nbBillets) + "</td>") + '<td colspan="' + (vues.length - iPrix - (sansCommande ? 1 : 2)) + '"></td></tr></tfoot></table></div>'
+      '</tbody><tfoot><tr><th scope="row" colspan="' + iPrix + '">Total</th>' + vues.slice(iPrix).map(c => c.pied ? '<td class="num">' + esc(c.pied) + "</td>" : "<td></td>").join("") + "</tr></tfoot></table></div>"
     : '<div class="empty">' + (sansCommande ? "Aucun don." : "Aucun billet.") + "</div>";
   bilModalCsv = { nom: s.b.slug + "-" + cle, colonnes: cols.map(c => c.t), lignes: ls.map(l => cols.map(c => c.euros ? (c.euros(l) / 100).toFixed(2).replace(".", ",") : c.v(l))) };
   $("bi-m-csv").disabled = !ls.length;
