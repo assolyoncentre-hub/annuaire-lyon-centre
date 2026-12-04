@@ -62,8 +62,7 @@ function renderBilletteries() {
 let bilSel = null;           // slugs cochés (null : toutes, au premier affichage)
 const bilDonnees = {};       // détail de chaque conférence, chargé à la demande : slug → données (null : en cours)
 // Couleur de chaque conférence (ordre fixe, par date, jamais selon la sélection)
-// Couleurs foncées : le texte blanc des puces cochées reste lisible (contraste 4,5:1), et les courbes, pastilles et contours suivent
-const BIL_COULEURS = ["#164b86", "#92441d", "#006e59", "#916400", "#8f4c67", "#00530e", "#402e88"];
+const BIL_COULEURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"];
 const bilCourt = t => t.replace(/^conf[ée]rence lyon centre\s*/i, "").replace(/^[–-]\s*/, "") || t;
 // Année de l'édition (titre de chaque chaîne), à défaut le nom court
 const bilAnnee = t => (t.match(/\b(19|20)\d\d\b/) || [bilCourt(t)])[0];

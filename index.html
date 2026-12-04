@@ -312,6 +312,7 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 }
 /* Indicateurs des conférences : sélection, comparatif, graphique du rythme des ventes */
 .bi-choix { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Texte blanc sur la couleur de la conférence, choix assumé même si le contraste est faible sur les couleurs claires */
 .bi-choix .chip[aria-pressed="true"] { background: var(--c); border-color: var(--c); color: #fff; }
 .bi-choix .chip[aria-pressed="true"] .dot { background: #fff; box-shadow: none; }
 /* Une chaîne par conférence : son nom (qui ouvre son détail), puis trois cartes reliées par « › » */
