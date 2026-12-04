@@ -136,10 +136,11 @@ function bilChaine(stats) {
   // Interrupteur : à gauche Billets, à droite Recettes (activé)
   const bascule = '<button type="button" class="bi-switch" role="switch" aria-checked="' + recettes + '" aria-label="Afficher les recettes plutôt que les billets" data-bi-vue>' +
     '<span class="g">Billets</span><span class="piste" aria-hidden="true"><span class="pouce"></span></span><span class="d">Recettes</span></button>';
-  return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>' + (recettes ? "Recettes" : "Billets") + "</h2><p>" +
-    (recettes ? "Montants payés pour les billets (options comprises), sans les annulés ni les dons. " : "Billets payés ou inscrits à la main, sans les annulés. ") +
-    "Payant : au plein tarif ; avec réduction : code promo ou tarif moins cher ; invitation : billet à 0 €.</p></div>" + bascule + "</div>" +
-    stats.map(chaine).join("") + "</section>";
+  return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>' + (recettes ? "Recettes" : "Billets") + "</h2></div>" + bascule + "</div>" +
+    stats.map(chaine).join("") +
+    // Explications en pied de section, sous un séparateur
+    '<p class="bi-pied">' + (recettes ? "Montants payés pour les billets (options comprises), sans les annulés ni les dons. " : "Billets payés ou inscrits à la main, sans les annulés. ") +
+    "Payant : au plein tarif ; avec réduction : code promo ou tarif moins cher ; invitation : billet à 0 €.</p></section>";
 }
 
 // Fidélité : d'une édition à la précédente (la conférence datée juste avant), combien reviennent. Une même personne est
@@ -218,7 +219,7 @@ function bilFidelite(stats) {
     '<li><span class="bi-pt-c" style="--c:var(--muted);opacity:.3"></span>Nouveaux</li></ul>';
   return titre + '<div class="bi-graphe">' + legende + '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("Fidélité des " + mot + ". " + resume) + '">' +
     '<line x1="' + g + '" x2="' + (W - g) + '" y1="' + (H - b) + '" y2="' + (H - b) + '" class="bi-grille"/>' + barres + taux + "</svg></div>" +
-    '<p class="bi-fid-note">Pourcentage : part des ' + mot + " de l'édition précédente revenus.</p></section>";
+    '<p class="bi-pied">Pourcentage : part des ' + mot + " de l'édition précédente revenus.</p></section>";
 }
 
 // Récapitulatif par tarif (tarifs de même nom regroupés sur la sélection) : nombre de billets et valeur
