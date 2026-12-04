@@ -29,8 +29,8 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(chaine("Dîner").locator(".en-carte.conf")).toHaveCSS("border-top-color", "rgb(244, 114, 48)"); // contour à la couleur de la conférence
   await expect(maillon("Dîner", "Billets HelloAsso")).toHaveText("5");
   // Payants (plein tarif) + avec réduction (tarif Enfant, moins cher) + invitations = total
-  await expect(maillon("Dîner", "Billets payants")).toHaveText("3");
-  await expect(chaine("Dîner").locator(".en-carte", { hasText: "Billets avec réduction" })).toContainText("1Billets avec réduction");
+  await expect(maillon("Dîner", "Payants")).toHaveText("3");
+  await expect(chaine("Dîner").locator(".en-carte", { hasText: "Avec réduction" })).toContainText("1Avec réduction");
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Invitations" })).toContainText("1Invitations · 20 %");
   await expect(maillon("Inspire", "Billets HelloAsso")).toHaveText("2");
   await expect(page.locator(".bi-chaine .bi-ecart")).toHaveCount(0); // pas de variation avec l'édition précédente
