@@ -34,6 +34,17 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Invitations" })).toContainText("1Invitations · 20 %");
   await expect(maillon("Inspire", "Billets HelloAsso")).toHaveText("2");
   await expect(chaine("Pass week-end").locator(".en-carte", { hasText: "Invitations" }).locator(".l")).toHaveText("Invitations"); // 0 % : pas affiché
+  // Interrupteur Billets / Recettes : les mêmes parts en euros (options comprises), l'égalité tient toujours
+  const vue = page.getByRole("switch", { name: "Afficher les recettes plutôt que les billets" });
+  await vue.click();
+  await expect(vue).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#bi-chaine h2")).toHaveText("Recettes");
+  await expect(maillon("Dîner", "Recettes HelloAsso")).toHaveText(/^50\s€$/);
+  await expect(maillon("Dîner", "Payants")).toHaveText(/^45\s€$/);
+  await expect(maillon("Dîner", "Avec réduction")).toHaveText(/^5\s€$/);
+  await expect(maillon("Dîner", "Invitations")).toHaveText(/^0\s€$/);
+  await vue.click();
+  await expect(maillon("Dîner", "Billets HelloAsso")).toHaveText("5");
   await expect(page.locator(".bi-chaine .bi-ecart")).toHaveCount(0); // pas de variation avec l'édition précédente
   // Fidélité : une barre par édition (la plus ancienne à gauche), revenus de l'édition précédente et nouveaux
   const fid = page.locator("#bi-fidelite svg");

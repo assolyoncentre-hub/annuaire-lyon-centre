@@ -60,6 +60,7 @@ function renderBilletteries() {
 
 // ——— Indicateurs : sélection de 1 à n conférences, chiffres calculés sur la sélection ———
 let bilSel = null;           // slugs cochés (null : toutes, au premier affichage)
+let bilVue = "billets";     // indicateurs en nombre de billets ou en recettes (euros)
 let bilMode = "participants"; // fidélité comptée par participant (prénom et nom) ou par payeur (e-mail)
 const bilDonnees = {};       // détail de chaque conférence, chargé à la demande : slug → données (null : en cours)
 // Couleur de chaque conférence (ordre fixe, par date, jamais selon la sélection)
@@ -106,7 +107,11 @@ function bilRenderIndicateurs(el, erreur) {
     const plein = [...nb].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? 0; // à égalité, le plus cher
     const reduit = l => l.montant > 0 && (!!l.code || prix(l) < plein);
     const invitations = billets.filter(l => !(l.montant > 0)).length, reductions = billets.filter(reduit).length;
-    return { b, billets, payants: billets.length - invitations - reductions, reductions, invitations };
+    // Recettes (centimes, options comprises) des mêmes parts ; une invitation ne rapporte rien
+    const somme = ls => ls.reduce((t, l) => t + (l.montant > 0 ? l.montant : 0), 0);
+    const euros = { total: somme(billets), reductions: somme(billets.filter(reduit)) };
+    euros.payants = euros.total - euros.reductions; euros.invitations = 0;
+    return { b, billets, payants: billets.length - invitations - reductions, reductions, invitations, euros };
   };
   const stats = choisies.map(b => { const p = precedente(b); return { ...chiffres(b), prec: p ? chiffres(p) : null }; });
   el.innerHTML = '<div class="en">' + erreur + puces + bilChaine(stats) + bilFidelite(stats) + bilRythme(stats) + bilTarifs(stats) + "</div>";
@@ -115,18 +120,25 @@ function bilRenderIndicateurs(el, erreur) {
 const bilNb = n => n.toLocaleString("fr-FR");
 const bilPart = (n, sur) => sur ? Math.round(n * 100 / sur) + " %" : "–";
 
-// La chaîne : billets HelloAsso > billets payants > billets avec réduction > invitations, pour la sélection, puis par conférence
+// La chaîne : billets HelloAsso = payants + avec réduction + invitations, par conférence cochée ; en billets ou en recettes
 function bilChaine(stats) {
-  const maillon = (n, l, part, c = "", couleur) => '<li><div class="en-carte ' + c + '"' + (couleur ? ' style="--c:' + couleur + '"' : "") + '><span class="n">' + bilNb(n) + '</span><span class="l">' + l + (part ? " · " + part : "") + "</span></div></li>";
+  const recettes = bilVue === "recettes", val = n => recettes ? bilEuros(n) : bilNb(n);
+  const maillon = (n, l, part, c = "", couleur) => '<li><div class="en-carte ' + c + '"' + (couleur ? ' style="--c:' + couleur + '"' : "") + '><span class="n">' + esc(val(n)) + '</span><span class="l">' + l + (part ? " · " + part : "") + "</span></div></li>";
   // Une chaîne par conférence cochée, la plus récente en tête ; son nom ouvre son détail (tarifs, participants, export)
   const chaine = s => {
-    const total = s.billets.length;
+    const v = recettes ? s.euros : s, total = recettes ? s.euros.total : s.billets.length;
     return '<div class="bi-conf"><button type="button" class="bi-conf-t" data-bi-ouvrir="' + esc(s.b.slug) + '"><span class="bi-pt-c" style="--c:' + bilCouleur(s.b.slug) + '"></span><b title="' + esc(bilCourt(s.b.titre)) + '">' + esc(bilAnnee(s.b.titre)) + "</b></button>" +
-      '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : billets HelloAsso, dont payants, dont avec réduction, dont invitations">' + maillon(total, "Billets HelloAsso", "", "conf", bilCouleur(s.b.slug)) +
-      maillon(s.payants, "Payants", s.payants ? bilPart(s.payants, total) : "") +
-      maillon(s.reductions, "Avec réduction", "", "orange") + maillon(s.invitations, "Invitations", s.invitations ? bilPart(s.invitations, total) : "", "bleu") + "</ol></div>";
+      '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : ' + (recettes ? "recettes" : "billets") + ' HelloAsso, dont payants, dont avec réduction, dont invitations">' +
+      maillon(total, recettes ? "Recettes HelloAsso" : "Billets HelloAsso", "", "conf", bilCouleur(s.b.slug)) +
+      maillon(v.payants, "Payants", v.payants ? bilPart(v.payants, total) : "") +
+      maillon(v.reductions, "Avec réduction", "", "orange") + maillon(v.invitations, "Invitations", v.invitations ? bilPart(v.invitations, total) : "", "bleu") + "</ol></div>";
   };
-  return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>Billets</h2><p>Billets payés ou inscrits à la main, sans les annulés. Payant : au plein tarif ; avec réduction : code promo ou tarif moins cher ; invitation : billet à 0 €.</p></div></div>' +
+  // Interrupteur : à gauche Billets, à droite Recettes (activé)
+  const bascule = '<button type="button" class="bi-switch" role="switch" aria-checked="' + recettes + '" aria-label="Afficher les recettes plutôt que les billets" data-bi-vue>' +
+    '<span class="g">Billets</span><span class="piste" aria-hidden="true"><span class="pouce"></span></span><span class="d">Recettes</span></button>';
+  return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>' + (recettes ? "Recettes" : "Billets") + "</h2><p>" +
+    (recettes ? "Montants payés pour les billets (options comprises), sans les annulés ni les dons. " : "Billets payés ou inscrits à la main, sans les annulés. ") +
+    "Payant : au plein tarif ; avec réduction : code promo ou tarif moins cher ; invitation : billet à 0 €.</p></div>" + bascule + "</div>" +
     stats.map(chaine).join("") + "</section>";
 }
 
@@ -350,6 +362,7 @@ $("admin-list").addEventListener("click", e => {
     if (bilSel.has(k)) { if (bilSel.size > 1) bilSel.delete(k); } else bilSel.add(k); // au moins une conférence
     renderBilletteries(); $("admin-list").querySelector('[data-bi-sel="' + CSS.escape(k) + '"]')?.focus(); return;
   }
+  if (e.target.closest("[data-bi-vue]")) { bilVue = bilVue === "recettes" ? "billets" : "recettes"; renderBilletteries(); $("admin-list").querySelector("[data-bi-vue]")?.focus(); return; }
   const m = e.target.closest("[data-bi-mode]");
   if (m) { bilMode = bilMode === "payeurs" ? "participants" : "payeurs"; renderBilletteries(); $("admin-list").querySelector("[data-bi-mode]")?.focus(); return; }
   const a = e.target.closest("[data-bi]")?.dataset.bi;
