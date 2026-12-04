@@ -50,10 +50,12 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await fid.hover();
   await expect(page.locator("#bi-rythme .bi-bulle")).toBeHidden();
   // Payeurs reconnus par e-mail (majuscules ignorées) ou par nom ; un payeur compte une fois pour plusieurs billets
-  await page.locator('[data-bi-mode="payeurs"]').click();
-  await expect(page.locator('[data-bi-mode="payeurs"]')).toHaveAttribute("aria-pressed", "true");
+  const inter = page.getByRole("switch", { name: "Compter par payeur plutôt que par participant" });
+  await expect(inter).toHaveAttribute("aria-checked", "false");
+  await inter.click();
+  await expect(inter).toHaveAttribute("aria-checked", "true");
   await expect(fid).toHaveAttribute("aria-label", /Dîner des intervenants : 3 payeurs, dont 2 revenus \(100 % des 2 de l'édition précédente\) et 1 nouveaux/);
-  await page.locator('[data-bi-mode="participants"]').click();
+  await inter.click();
   // Billets cumulés : une courbe par conférence, de 6 mois avant au jour J
   await expect(page.locator("#bi-rythme path")).toHaveCount(3);
   await expect(page.locator("#bi-rythme svg text").first()).toBeAttached();

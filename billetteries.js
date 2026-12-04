@@ -174,8 +174,9 @@ function bilPersonnes(billets) {
 function bilFidelite(stats) {
   if (stats.length < 2) return ""; // une comparaison : au moins deux conférences cochées
   const mot = bilMode === "payeurs" ? "payeurs" : "participants";
-  const bascule = '<div class="hi-filtres" role="group" aria-label="Compter les personnes">' + [["participants", "Participants"], ["payeurs", "Payeurs"]].map(([k, l]) =>
-    '<button type="button" data-bi-mode="' + k + '" aria-pressed="' + (bilMode === k) + '">' + l + "</button>").join("") + "</div>";
+  // Interrupteur : à gauche Participants, à droite Payeurs (activé)
+  const bascule = '<button type="button" class="bi-switch" role="switch" aria-checked="' + (bilMode === "payeurs") + '" aria-label="Compter par payeur plutôt que par participant" data-bi-mode>' +
+    '<span class="g">Participants</span><span class="piste" aria-hidden="true"><span class="pouce"></span></span><span class="d">Payeurs</span></button>';
   const titre = '<section class="en-sec" id="bi-fidelite"><div class="en-sec-t"><div><h2>Fidélité</h2><p>' +
     (bilMode === "payeurs" ? "Payeurs (par e-mail ou nom) déjà venus à l'édition précédente, et nouveaux." : "Participants (par prénom et nom, fautes de frappe comprises) déjà venus à l'édition précédente, et nouveaux.") + "</p></div>" + bascule + "</div>";
   // Éditions de la sélection, de la plus ancienne à la plus récente
@@ -354,7 +355,7 @@ $("admin-list").addEventListener("click", e => {
     renderBilletteries(); $("admin-list").querySelector('[data-bi-sel="' + CSS.escape(k) + '"]')?.focus(); return;
   }
   const m = e.target.closest("[data-bi-mode]");
-  if (m) { bilMode = m.dataset.biMode; renderBilletteries(); $("admin-list").querySelector('[data-bi-mode="' + bilMode + '"]')?.focus(); return; }
+  if (m) { bilMode = bilMode === "payeurs" ? "participants" : "payeurs"; renderBilletteries(); $("admin-list").querySelector("[data-bi-mode]")?.focus(); return; }
   const a = e.target.closest("[data-bi]")?.dataset.bi;
   if (a === "retour") { const s = bilDetail?.slug; bilDetail = null; bilErreur = null; renderBilletteries(); $("admin-list").querySelector('[data-bi-ouvrir="' + CSS.escape(s || "") + '"]')?.focus(); }
   else if (a === "actualiser") { for (const k in bilDonnees) delete bilDonnees[k]; bilCharger(bilDetail?.slug); }
