@@ -11,7 +11,6 @@ const BIL_CLES = "https://admin.helloasso.com/association-lyon-centre/integratio
 
 const bilEuros = c => ((c || 0) / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: (c || 0) % 100 ? 2 : 0 });
 const bilJour = d => d ? new Date(d).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long", year: "numeric" }) : "";
-const bilHeure = d => new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
 // Du … au … (un seul jour : la date seule)
 function bilDates(b) {
   if (!b.debut) return "Date non précisée";
@@ -38,7 +37,6 @@ function bilEchec(e) { bilErreur = { message: e.message || String(e), nonConfigu
 function bilAfficher() { if (adminTab === "billetteries" && !$("admin-body").hidden) renderBilletteries(); }
 
 const bilCarte = (n, l, c = "") => '<li><div class="en-carte ' + c + '"><span class="n">' + n + '</span><span class="l">' + esc(l) + "</span></div></li>";
-const bilLu = d => '<p class="bi-lu"><span>Lu sur HelloAsso à ' + esc(bilHeure(d.lu_le)) + '</span><button type="button" class="link-btn" data-bi="actualiser">Actualiser</button></p>';
 
 function renderBilletteries() {
   const el = $("admin-list");
@@ -83,7 +81,7 @@ function bilChargerDonnees(slugs) {
 
 function bilRenderIndicateurs(el, erreur) {
   const toutes = bilOrdre();
-  if (!toutes.length) { el.innerHTML = '<div class="en">' + erreur + bilLu(bil) + '<div class="empty">Aucune conférence sur HelloAsso.</div></div>'; return; }
+  if (!toutes.length) { el.innerHTML = '<div class="en">' + erreur + '<div class="empty">Aucune conférence sur HelloAsso.</div></div>'; return; }
   bilSel ||= new Set(toutes.map(b => b.slug));
   for (const k of [...bilSel]) if (!toutes.some(b => b.slug === k)) bilSel.delete(k);
   if (!bilSel.size) bilSel.add(toutes[0].slug);
@@ -96,7 +94,7 @@ function bilRenderIndicateurs(el, erreur) {
 
   const puces = '<div class="bi-choix" role="group" aria-label="Conférences à comparer">' + toutes.map(b =>
     '<button type="button" class="chip" data-bi-sel="' + esc(b.slug) + '" aria-pressed="' + bilSel.has(b.slug) + '" style="--c:' + bilCouleur(b.slug) + ";--ci:" + bilEncre(bilCouleur(b.slug)) + '"><span class="dot"></span>' + esc(bilCourt(b.titre)) + "</button>").join("") + "</div>";
-  if (!pret) { el.innerHTML = '<div class="en">' + erreur + bilLu(bil) + puces + '<p class="bi-attente" role="status">Calcul des indicateurs…</p></div>'; return; }
+  if (!pret) { el.innerHTML = '<div class="en">' + erreur + puces + '<p class="bi-attente" role="status">Calcul des indicateurs…</p></div>'; return; }
 
   // Billets valides (payés ou inscrits à la main) de chaque conférence ; invitation = billet à 0 €
   const chiffres = b => {
@@ -104,7 +102,7 @@ function bilRenderIndicateurs(el, erreur) {
     return { b, billets, payants: billets.filter(l => l.montant > 0).length, invitations: billets.filter(l => !(l.montant > 0)).length };
   };
   const stats = choisies.map(b => { const p = precedente(b); return { ...chiffres(b), prec: p ? chiffres(p) : null }; });
-  el.innerHTML = '<div class="en">' + erreur + bilLu(bil) + puces + bilChaine(stats) + bilRythme(stats) + bilTarifs(stats) + "</div>";
+  el.innerHTML = '<div class="en">' + erreur + puces + bilChaine(stats) + bilRythme(stats) + bilTarifs(stats) + "</div>";
 }
 
 const bilNb = n => n.toLocaleString("fr-FR");
@@ -243,7 +241,7 @@ function bilRenderDetail(el, erreur) {
     '<div class="bi-tete"><h2>' + esc(b.titre) + " " + bilEtat(b.etat) + "</h2>" +
       '<p class="bi-m">' + esc(bilDates(b)) + (b.lieu ? " · " + esc(b.lieu) : "") + "</p>" +
       (b.vente_fin ? '<p class="bi-m">Ventes ' + (new Date(b.vente_fin) < new Date() ? "closes depuis le " : "ouvertes jusqu'au ") + esc(bilJour(b.vente_fin)) + "</p>" : "") +
-      (b.url ? '<p class="bi-m"><a href="' + esc(b.url) + '" target="_blank" rel="noopener">Voir la page sur HelloAsso</a></p>' : "") + bilLu(d) + "</div>" +
+      (b.url ? '<p class="bi-m"><a href="' + esc(b.url) + '" target="_blank" rel="noopener">Voir la page sur HelloAsso</a></p>' : "") + "</div>" +
     '<ul class="en-cartes" aria-label="Chiffres de la billetterie">' + bilCarte(b.billets, b.billets > 1 ? "Billets vendus" : "Billet vendu", "vert") +
       bilCarte(esc(bilEuros(b.montant)), "Billets et options") + bilCarte(esc(bilEuros(b.dons)), "Dons", "bleu") + bilCarte(b.commandes, b.commandes > 1 ? "Commandes" : "Commande", "gris") + "</ul>" +
     '<section class="en-sec"><div class="en-sec-t"><div><h2>Par tarif</h2></div></div>' +
