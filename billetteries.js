@@ -384,7 +384,7 @@ function bilOuvrirCarte(slug, cle) {
   $("bi-m-kicker").textContent = bilCourt(s.b.titre);
   $("bi-m-title").textContent = titre;
   $("bi-m-resume").textContent = [nbBillets || !nbDons ? bilPluriel(nbBillets, "billet", "billets") : "", nbDons ? bilPluriel(nbDons, "don", "dons") : ""].filter(Boolean).join(" et ") +
-    " · " + bilEuros(somme) + " payés" + (s.plein && !sansCommande ? " · plein tarif : " + bilEuros(s.plein) : "");
+    " · " + bilEuros(somme) + " payés";
   // Colonnes : les informations de base, puis les questions de la billetterie (champs remplis par au moins une ligne)
   const questions = [...new Set(ls.flatMap(l => (l.champs || []).map(c => c.nom)))];
   const options = ls.some(l => l.options?.length);
