@@ -1082,6 +1082,8 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   #admin-body .admin-tools { grid-column: 2; grid-row: 2; margin-top: 0; }
   #admin-body #add-btn:not([hidden]) ~ .admin-tools { margin-top: 12px; }
   #admin-body #admin-list { grid-column: 2; grid-row: 3; }
+  /* Import Enoria, Billetteries : ni bouton ni filtres au-dessus, le contenu commence à hauteur du menu */
+  #admin-body #admin-list.en-vue { margin-top: 0; }
 }
 /* Filtre « À valider » de la modération : pastille rouge s'il reste au moins une demande */
 #entr-filters .afilter { display: inline-flex; align-items: center; }
