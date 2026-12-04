@@ -11,7 +11,8 @@ for f in "$src"/*.html "$src"/*.js "$src"/*.svg "$src"/*.png; do
   cp "$f" "$dest"/
 done
 # Numéro de version dans les liens des scripts : le navigateur recharge les fichiers à chaque déploiement
-sed -i "s/__VERSION__/$version/g" "$dest"/*.html
+# (perl plutôt que sed -i, dont la syntaxe diffère entre Linux et macOS : le script tourne aussi sur un Mac)
+perl -pi -e "s/__VERSION__/$version/g" "$dest"/*.html
 
 if [ "$demo" = demo ]; then
   {
@@ -24,6 +25,6 @@ if [ "$demo" = demo ]; then
     echo "})();"
   } > "$dest/demo.js"
   # Le faux serveur doit exister avant api.js et app.js
-  sed -i "s|<script src=\"api.js|<script src=\"demo.js?v=$version\"></script>\n<script src=\"api.js|" "$dest/index.html"
+  perl -pi -e "s|<script src=\"api.js|<script src=\"demo.js?v=$version\"></script>\n<script src=\"api.js|" "$dest/index.html"
   grep -q 'src="demo.js' "$dest/index.html"
 fi

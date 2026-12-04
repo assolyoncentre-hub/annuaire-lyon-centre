@@ -3,7 +3,9 @@
   "private": true,
   "description": "Annuaire des propositions de l'Église Lyon Centre",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "local": "bash scripts/local.sh demo",
+    "local:prod": "bash scripts/local.sh prod"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
