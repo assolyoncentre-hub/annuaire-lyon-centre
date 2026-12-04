@@ -121,8 +121,8 @@ function bilChaine(stats) {
     const total = s.billets.length;
     return '<div class="bi-conf"><button type="button" class="bi-conf-t" data-bi-ouvrir="' + esc(s.b.slug) + '"><span class="bi-pt-c" style="--c:' + bilCouleur(s.b.slug) + '"></span><b title="' + esc(bilCourt(s.b.titre)) + '">' + esc(bilAnnee(s.b.titre)) + "</b></button>" +
       '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : billets HelloAsso, dont payants, dont avec réduction, dont invitations">' + maillon(total, "Billets HelloAsso", "", "conf", bilCouleur(s.b.slug)) +
-      maillon(s.payants, "Payants", bilPart(s.payants, total)) +
-      maillon(s.reductions, "Avec réduction", "", "orange") + maillon(s.invitations, "Invitations", bilPart(s.invitations, total), "bleu") + "</ol></div>";
+      maillon(s.payants, "Payants", s.payants ? bilPart(s.payants, total) : "") +
+      maillon(s.reductions, "Avec réduction", "", "orange") + maillon(s.invitations, "Invitations", s.invitations ? bilPart(s.invitations, total) : "", "bleu") + "</ol></div>";
   };
   return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>Billets</h2><p>Billets payés ou inscrits à la main, sans les annulés. Payant : au plein tarif ; avec réduction : code promo ou tarif moins cher ; invitation : billet à 0 €.</p></div></div>' +
     stats.map(chaine).join("") + "</section>";

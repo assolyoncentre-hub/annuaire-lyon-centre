@@ -33,6 +33,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Avec réduction" })).toContainText("1Avec réduction");
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Invitations" })).toContainText("1Invitations · 20 %");
   await expect(maillon("Inspire", "Billets HelloAsso")).toHaveText("2");
+  await expect(chaine("Pass week-end").locator(".en-carte", { hasText: "Invitations" }).locator(".l")).toHaveText("Invitations"); // 0 % : pas affiché
   await expect(page.locator(".bi-chaine .bi-ecart")).toHaveCount(0); // pas de variation avec l'édition précédente
   // Fidélité : une barre par édition (la plus ancienne à gauche), revenus de l'édition précédente et nouveaux
   const fid = page.locator("#bi-fidelite svg");
