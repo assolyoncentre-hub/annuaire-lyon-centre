@@ -312,6 +312,9 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 }
 /* Indicateurs des conférences : sélection, comparatif, graphique du rythme des ventes */
 .bi-choix { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Sélecteur de conférences fixe en haut quand on fait défiler, comme le menu de gauche (fond de page dessous) */
+.bi-choix { position: sticky; top: 16px; z-index: 3; padding-bottom: 8px; background: var(--bg); box-shadow: 0 -16px 0 var(--bg); }
+@media (max-width: 860px) { .bi-choix { top: 0; } }
 /* Texte blanc sur la couleur de la conférence, choix assumé même si le contraste est faible sur les couleurs claires */
 .bi-choix .chip[aria-pressed="true"] { background: var(--c); border-color: var(--c); color: #fff; }
 .bi-choix .chip[aria-pressed="true"] .dot { background: #fff; box-shadow: none; }
