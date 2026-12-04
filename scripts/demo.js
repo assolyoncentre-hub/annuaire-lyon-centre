@@ -54,8 +54,11 @@ const save = () => {
     if (json !== localStorage.getItem(KEY)) localStorage.setItem(KEY, json);
   } catch { /* stockage indisponible */ }
 };
+// Connexion gardée d'une visite précédente : un responsable du site est reconnu avant toute lecture (sinon, après une
+// remise à zéro des données de démo, il perdait ses droits d'administrateur)
+const pret = moi ? reconnaitre(moi).catch(() => {}) : null;
 for (const [name, fn] of Object.entries(window.__api)) {
-  if (typeof fn === "function") window.__api[name] = async (...args) => { try { return await fn(...args); } finally { save(); } };
+  if (typeof fn === "function") window.__api[name] = async (...args) => { await pret; try { return await fn(...args); } finally { save(); } };
 }
 // Plusieurs onglets ouverts (par exemple connectés avec deux comptes) : une demande ou un message enregistré dans l'un
 // apparaît en direct dans les autres
