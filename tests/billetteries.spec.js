@@ -46,6 +46,9 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   // (« Magalie Delaforet » = « Magali de Laforêt ») : les 2 de 2026 reviennent au Dîner
   await expect(fid).toHaveAttribute("aria-label", /Dîner des intervenants : 5 participants, dont 2 revenus \(100 % des 2 de l'édition précédente\) et 3 nouveaux/);
   await expect(fid).toContainText("1re édition");
+  // Survoler la fidélité n'affiche pas la bulle du graphique des billets cumulés
+  await fid.hover();
+  await expect(page.locator("#bi-rythme .bi-bulle")).toBeHidden();
   // Payeurs reconnus par e-mail (majuscules ignorées) ou par nom ; un payeur compte une fois pour plusieurs billets
   await page.locator('[data-bi-mode="payeurs"]').click();
   await expect(page.locator('[data-bi-mode="payeurs"]')).toHaveAttribute("aria-pressed", "true");

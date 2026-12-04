@@ -270,7 +270,7 @@ function bilSurvol(e) {
   const svg = e.target.closest?.("#bi-rythme svg"), bulle = zone.querySelector(".bi-bulle"), ligne = zone.querySelector(".bi-curseur");
   const W = svg?.viewBox.baseVal.width, g = +svg?.dataset.g, d = +svg?.dataset.d;
   const r = svg?.getBoundingClientRect(), x = svg ? (e.clientX - r.left) / r.width * W : -1;
-  if (x < g || x > W - d) { bulle.hidden = true; ligne?.setAttribute("visibility", "hidden"); return; }
+  if (!svg || x < g || x > W - d) { bulle.hidden = true; ligne?.setAttribute("visibility", "hidden"); return; }
   const j = Math.round((W - d - x) / (W - g - d) * BIL_FENETRE);
   ligne.setAttribute("visibility", "visible"); ligne.setAttribute("x1", x); ligne.setAttribute("x2", x);
   const choisies = bilOrdre().filter(b => bilSel.has(b.slug) && bilDonnees[b.slug] && b.debut);
