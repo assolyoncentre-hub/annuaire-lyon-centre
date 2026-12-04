@@ -127,7 +127,7 @@ function bilChaine(stats) {
     return '<div class="bi-conf"><button type="button" class="bi-conf-t" data-bi-ouvrir="' + esc(s.b.slug) + '"><span class="bi-pt-c" style="--c:' + bilCouleur(s.b.slug) + '"></span><b title="' + esc(bilCourt(s.b.titre)) + '">' + esc(bilAnnee(s.b.titre)) + "</b></button>" +
       '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : billets au total, dont payants, dont avec réduction, dont invitations">' + maillon(total, "Billets au total", "", "conf", s.prec?.billets.length, s.prec, bilCouleur(s.b.slug)) +
       maillon(s.payants, "Billets payants", bilPart(s.payants, total), "", s.prec?.payants, s.prec) +
-      maillon(s.reductions, "Billets avec réduction", bilPart(s.reductions, total), "orange", s.prec?.reductions, s.prec) + maillon(s.invitations, "Invitations", bilPart(s.invitations, total), "bleu", s.prec?.invitations, s.prec) + "</ol></div>";
+      maillon(s.reductions, "Billets avec réduction", "", "orange", s.prec?.reductions, s.prec) + maillon(s.invitations, "Invitations", bilPart(s.invitations, total), "bleu", s.prec?.invitations, s.prec) + "</ol></div>";
   };
   return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>Billets</h2><p>Billets payés ou inscrits à la main, sans les annulés. Payant : au plein tarif ; avec réduction : code promo ou tarif moins cher ; invitation : billet à 0 €.</p></div></div>' +
     stats.map(chaine).join("") + "</section>";

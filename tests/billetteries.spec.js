@@ -30,7 +30,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(maillon("Dîner", "Billets au total")).toHaveText("5");
   // Payants (plein tarif) + avec réduction (tarif Enfant, moins cher) + invitations = total
   await expect(maillon("Dîner", "Billets payants")).toHaveText("3");
-  await expect(chaine("Dîner").locator(".en-carte", { hasText: "Billets avec réduction" })).toContainText("1Billets avec réduction · 20 %");
+  await expect(chaine("Dîner").locator(".en-carte", { hasText: "Billets avec réduction" })).toContainText("1Billets avec réduction");
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Invitations" })).toContainText("1Invitations · 20 %");
   await expect(maillon("Inspire", "Billets au total")).toHaveText("2");
   // Écart discret avec l'édition précédente (cochée ou non) ; aucun pour la plus ancienne
