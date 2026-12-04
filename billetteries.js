@@ -136,21 +136,22 @@ function bilChaine(stats) {
   const chaine = s => {
     const v = recettes ? s.euros : s, total = recettes ? s.euros.total : s.billets.length;
     return '<div class="bi-conf"><button type="button" class="bi-conf-t" data-bi-ouvrir="' + esc(s.b.slug) + '"><span class="bi-pt-c" style="--c:' + bilCouleur(s.b.slug) + '"></span><b title="' + esc(bilCourt(s.b.titre)) + '">' + esc(bilAnnee(s.b.titre)) + "</b></button>" +
-      '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : ' + (recettes ? "recettes" : "billets") + ' HelloAsso, dont payants, dont avec réduction, dont invitations' + (recettes ? ", dont dons" : "") + '">' +
+      '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : ' + (recettes ? "recettes" : "billets") + ' HelloAsso, dont payants, dont avec réduction, ' + (recettes ? "dont dons" : "dont invitations") + '">' +
       maillon(s.b.slug, "total", total, recettes ? "Recettes HelloAsso" : "Billets HelloAsso", "", "conf", bilCouleur(s.b.slug)) +
       maillon(s.b.slug, "payants", v.payants, "Payants", v.payants ? bilPart(v.payants, total) : "") +
       maillon(s.b.slug, "reductions", v.reductions, "Avec réduction", "") +
-      maillon(s.b.slug, "invitations", v.invitations, "Invitations", v.invitations ? bilPart(v.invitations, total) : "") +
-      (recettes ? maillon(s.b.slug, "dons", v.dons, "Dons", v.dons ? bilPart(v.dons, total) : "") : "") + "</ol></div>";
+      // Les invitations ne rapportent rien : en revenu, la carte des dons les remplace
+      (recettes ? maillon(s.b.slug, "dons", v.dons, "Dons", v.dons ? bilPart(v.dons, total) : "")
+        : maillon(s.b.slug, "invitations", v.invitations, "Invitations", v.invitations ? bilPart(v.invitations, total) : "")) + "</ol></div>";
   };
   // Interrupteur : à gauche Billets, à droite Recettes (activé)
   const bascule = '<button type="button" class="bi-switch" role="switch" aria-checked="' + recettes + '" aria-label="Afficher le revenu plutôt que le nombre de billets" data-bi-vue>' +
     '<span class="g">Nombre</span><span class="piste" aria-hidden="true"><span class="pouce"></span></span><span class="d">Revenu</span></button>';
-  return '<section class="en-sec' + (recettes ? " bi-recettes" : "") + '" id="bi-chaine"><div class="en-sec-t"><div><h2>' + "Billetterie" + "</h2></div>" + bascule + "</div>" +
+  return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>' + "Billetterie" + "</h2></div>" + bascule + "</div>" +
     stats.map(chaine).join("") +
     // Explications en pied de section, sous un séparateur
     '<p class="bi-pied">' + (recettes ? "Montants payés pour les billets (options comprises) et les dons, sans les annulés : le total est le montant collecté annoncé par HelloAsso. " : "Billets payés ou inscrits à la main, sans les annulés. ") +
-    "Payant : au plein tarif ; avec réduction : code promo ou tarif moins cher ; invitation : billet à 0 €.</p></section>";
+    "Payant : au plein tarif ; avec réduction : code promo ou tarif moins cher" + (recettes ? "." : " ; invitation : billet à 0 €.") + "</p></section>";
 }
 
 // Fidélité : d'une édition à la précédente (la conférence datée juste avant), combien reviennent. Une même personne est

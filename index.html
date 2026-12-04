@@ -334,10 +334,6 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 /* Billets HelloAsso = payants + avec réduction + invitations */
 .bi-chaine > li + li::before { content: "+"; position: absolute; left: -14px; top: 50%; transform: translate(-50%, -50%); color: var(--muted); font: 700 22px/1 Montserrat, sans-serif; }
 .bi-chaine > li:nth-child(2)::before { content: "="; }
-/* Revenu : une cinquième carte, les dons (le total est le « collecté » de HelloAsso) */
-.bi-recettes .bi-chaine { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; }
-.bi-recettes .bi-chaine > li + li::before { left: -12px; }
-@media (max-width: 520px) { .bi-recettes .bi-chaine { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 22px; } .bi-recettes .bi-chaine > li + li::before { left: -11px; } .bi-recettes .bi-chaine > li:nth-child(5)::before { content: none; } }
 @media (max-width: 520px) { .bi-chaine { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 22px; padding: 0 16px 14px; } .bi-chaine > li + li::before { left: -11px; font-size: 18px; } .bi-chaine > li:nth-child(3)::before { content: none; } .bi-chaine .en-carte { padding: 10px; } .bi-chaine .en-carte .n { font-size: 20px; } }
 .bi-total { font-weight: 700; background: var(--bg); }
 .bi-pt-c { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 8px; vertical-align: 0; }
