@@ -9,7 +9,7 @@ const audit = async page => {
   return r.violations.map(v => v.id + " : " + v.help + " (" + v.nodes.map(n => n.target.join(" ")).slice(0, 3).join(", ") + ")");
 };
 
-test("billetteries : sélection des conférences, indicateurs, détail d'un événement, participants et export @mobile", async ({ open, page }) => {
+test("billetteries : sélection des conférences, indicateurs, pop-in des cartes et export @mobile", async ({ open, page }) => {
   await open({ user: ADMIN, hash: "#admin/billetteries" });
   await expect(page.locator("#tab-billetteries")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#admin-tools")).toBeHidden();
@@ -22,7 +22,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(page.locator(".bi-choix .chip", { hasText: "Concert" })).toHaveCount(0); // autres billetteries : jamais affichées
   // La chaîne total › payants › avec réduction › invitations (billet à 0 €, sans les annulés) : une par conférence cochée
   const SLUG = { "Pass week-end": "pelerinage-fourviere", "Dîner": "diner-paroissial", "Inspire": "kermesse" };
-  const chaine = n => page.locator(".bi-conf", { has: page.locator('[data-bi-ouvrir="' + SLUG[n] + '"]') });
+  const chaine = n => page.locator('.bi-conf[data-bi-conf="' + SLUG[n] + '"]');
   const maillon = (n, l) => chaine(n).locator(".bi-chaine .en-carte", { hasText: l }).locator(".n");
   await expect(page.locator(".bi-conf")).toHaveCount(3);
   await expect(page.locator(".bi-conf-t b")).toHaveText(["2027", "2027", "2026"]); // juste l'année
@@ -138,41 +138,6 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(page.locator("#bi-rythme path")).toHaveCount(1);
   await expect(page.locator("#bi-fidelite")).toHaveCount(0); // fidélité : seulement à partir de deux conférences cochées
 
-  // Détail : tarifs, participants (annulé en fin de liste), dons à part
-  await page.locator('.bi-conf-t[data-bi-ouvrir="diner-paroissial"]').click();
-  await expect(page.locator(".bi-tete h2")).toContainText("Dîner des intervenants");
-  await expect(page.locator(".bi-tete")).toContainText("Salle Saint-Paul");
-  await expect(carte("Billets vendus")).toHaveText("5");
-  await expect(carte("Billets et options")).toHaveText(/^50\s€$/);
-  await expect(carte("Dons")).toHaveText(/^20\s€$/);
-  await expect(carte("Commandes")).toHaveText("3");
-  const tarif = n => page.locator(".bi-tarif:not(.bi-th)", { hasText: n });
-  await expect(tarif("Adulte")).toContainText("4");
-  await expect(tarif("Enfant")).toContainText("5 €");
-  await expect(page.locator("#bi-participants h2")).toHaveText("Participants · 5");
-  await expect(page.locator("#bi-liste .bi-p b")).toHaveText(["Antoine Garnier", "Bernard Michaud", "Claire Roux", "Léa Garnier", "Magali de Laforêt", "Quentin Blanc"]);
-  await expect(page.locator(".bi-p", { hasText: "Claire Roux" })).toContainText("Payé par Antoine Garnier");
-  await expect(page.locator(".bi-p", { hasText: "Antoine Garnier" }).first()).toContainText("Régime alimentaire : Végétarien");
-  await expect(page.locator(".bi-p", { hasText: "Quentin Blanc" })).toContainText("Annulé");
-  await expect(page.locator(".bi-p", { hasText: "Bernard Michaud" })).toContainText("Inscrit à la main");
-  expect(await audit(page)).toEqual([]);
-
-  // Recherche dans les participants (payeur compris)
-  await page.locator("#bi-q").fill("garnier");
-  await expect(page.locator("#bi-liste .bi-p b")).toHaveText(["Antoine Garnier", "Claire Roux", "Léa Garnier"]);
-  await expect(page.locator("#bi-q")).toBeFocused();
-  await page.locator("#bi-q").fill("");
-
-  // Export CSV : une ligne par billet ou don
-  const [dl] = await Promise.all([page.waitForEvent("download"), page.locator('[data-bi="csv"]').click()]);
-  expect(dl.suggestedFilename()).toBe("billetterie-diner-paroissial.csv");
-  const csv = require("fs").readFileSync(await dl.path(), "utf8");
-  expect(csv.split("\r\n")).toHaveLength(8);
-  expect(csv).toContain('"Garnier";"Léa";"Enfant (moins de 12 ans)";"5,00";"Payé"');
-
-  // Retour à la liste ; lecture seule : seulement des lectures
-  await page.locator('[data-bi="retour"]').click();
-  await expect(page.locator("#bi-chaine")).toBeVisible();
   // Lecture seule : uniquement des lectures de la fonction
   expect(new Set((await calls(page, "billetteries")).map(c => c.arg))).toEqual(new Set([null, "diner-paroissial", "pelerinage-fourviere", "kermesse"]));
 });

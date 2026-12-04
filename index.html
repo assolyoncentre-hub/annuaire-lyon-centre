@@ -292,23 +292,12 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 .bi-m { display: block; margin: 2px 0 0; color: var(--muted); font-size: 13.5px; overflow-wrap: anywhere; }
 .bi-n { display: grid; justify-items: end; font-size: 14px; color: var(--muted); white-space: nowrap; } .bi-n b { color: var(--text); font-size: 15px; }
 .bi-n.gris { font-size: 13px; }
-.bi-retour { justify-self: start; }
-.bi-tete h2 { margin: 0; font: 700 20px/1.3 Phudu, Montserrat, sans-serif; color: var(--text); text-transform: none; letter-spacing: 0; }
-.bi-tete h2 .en-why { vertical-align: 3px; }
-.bi-tete a { color: var(--brand); font-weight: 600; }
 .bi-tarif { display: grid; grid-template-columns: minmax(0, 1fr) 100px 70px 100px; gap: 6px 16px; align-items: center; padding: 10px 18px; border-top: 1px solid var(--border); font-size: 14.5px; }
 .bi-tarif > span:nth-child(n+2) { text-align: right; }
 .bi-th { padding-top: 0; border-top: 0; color: var(--muted); font: 600 12px/1.3 Montserrat, sans-serif; text-transform: uppercase; letter-spacing: .03em; }
-.bi-cherche { padding: 0 18px 12px; }
-.bi-cherche .search { width: 100%; max-width: 360px; }
-.bi-p { display: grid; grid-template-columns: minmax(0, 1fr) auto 90px; gap: 6px 16px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--border); }
-.bi-p.is-off b, .bi-p.is-off .bi-pm { color: var(--muted); text-decoration: line-through; }
-.bi-pt { font-size: 14px; color: var(--muted); text-align: right; } .bi-pm { text-align: right; font-weight: 600; }
 @media (max-width: 720px) {
-  .bi-l, .bi-p, .bi-tarif { padding-left: 16px; padding-right: 16px; }
-  .bi-p { grid-template-columns: minmax(0, 1fr) auto; } .bi-pt { grid-column: 1; text-align: left; } .bi-pm { grid-row: 1; grid-column: 2; }
+  .bi-l, .bi-tarif { padding-left: 16px; padding-right: 16px; }
   .bi-tarif { grid-template-columns: minmax(0, 1fr) 44px 80px; } .bi-tarif > span:nth-child(2) { display: none; }
-  .bi-cherche { padding: 0 16px 12px; }
 }
 /* Indicateurs des conférences : sélection, comparatif, graphique du rythme des ventes */
 .bi-choix { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -320,7 +309,7 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 .bi-choix .chip[aria-pressed="true"] .dot { background: #fff; box-shadow: none; }
 /* Une chaîne par conférence : son nom (qui ouvre son détail), puis trois cartes reliées par « › » */
 .bi-conf { border-top: 1px solid var(--border); }
-.bi-conf-t { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; width: 100%; margin: 0; padding: 12px 18px 10px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.bi-conf-t { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; width: 100%; margin: 0; padding: 12px 18px 10px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; }
 .bi-conf-t .bi-pt-c { margin-right: 0; }
 .bi-chaine .en-carte.conf { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); } .bi-chaine .en-carte.conf .n { color: var(--c); }
 /* Cartes des billets toutes de la même hauteur, d'une conférence à l'autre : libellé sur deux lignes au plus, place réservée */
@@ -329,8 +318,6 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 .bi-chaine .en-carte.conf { position: relative; }
 .bi-chaine .en-carte.conf::after { content: ""; position: absolute; top: 50%; right: -14px; box-sizing: border-box; width: 26px; height: 26px; margin-top: -13px;
   border: 2px solid var(--c); border-radius: 50%; background: var(--surface); clip-path: inset(0 50% 0 0); }
-@media (hover: hover) { .bi-conf-t:hover b { color: var(--brand); text-decoration: underline; } }
-.bi-conf-t:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 @media (max-width: 520px) { .bi-conf-t { padding: 12px 16px 8px; } }
 .bi-chaine { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; margin: 0; padding: 0 18px 16px; list-style: none; counter-reset: none; }
 .bi-chaine > li { position: relative; display: grid; }
