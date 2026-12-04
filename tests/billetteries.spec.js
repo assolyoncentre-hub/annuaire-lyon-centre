@@ -19,7 +19,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(page.locator(".bi-choix .chip")).toHaveText(["2027 – Pass week-end", "2027 – Dîner des intervenants", "2026 – Inspire le monde"]);
   await expect(page.locator('.bi-choix .chip[aria-pressed="true"]')).toHaveCount(3);
   await expect(page.locator(".bi-choix .chip", { hasText: "Concert" })).toHaveCount(0); // autres billetteries : jamais affichées
-  // La chaîne total › payants › invitations (billet à 0 €, sans les annulés) : une par conférence cochée
+  // La chaîne total › payants › avec réduction › invitations (billet à 0 €, sans les annulés) : une par conférence cochée
   const SLUG = { "Pass week-end": "pelerinage-fourviere", "Dîner": "diner-paroissial", "Inspire": "kermesse" };
   const chaine = n => page.locator(".bi-conf", { has: page.locator('[data-bi-ouvrir="' + SLUG[n] + '"]') });
   const maillon = (n, l) => chaine(n).locator(".bi-chaine .en-carte", { hasText: l }).locator(".n");
@@ -27,7 +27,9 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(page.locator(".bi-conf-t b")).toHaveText(["2027", "2027", "2026"]); // juste l'année
   await expect(chaine("Dîner").locator(".en-carte.conf")).toHaveCSS("border-top-color", "rgb(244, 114, 48)"); // contour à la couleur de la conférence
   await expect(maillon("Dîner", "Billets au total")).toHaveText("5");
-  await expect(maillon("Dîner", "Billets payants")).toHaveText("4");
+  // Payants (plein tarif) + avec réduction (tarif Enfant, moins cher) + invitations = total
+  await expect(maillon("Dîner", "Billets payants")).toHaveText("3");
+  await expect(chaine("Dîner").locator(".en-carte", { hasText: "Billets avec réduction" })).toContainText("1Billets avec réduction · 20 %");
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Invitations" })).toContainText("1Invitations · 20 %");
   await expect(maillon("Inspire", "Billets au total")).toHaveText("2");
   // Écart discret avec l'édition précédente (cochée ou non) ; aucun pour la plus ancienne

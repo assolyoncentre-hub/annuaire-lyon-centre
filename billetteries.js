@@ -93,10 +93,17 @@ function bilRenderIndicateurs(el, erreur) {
     '<button type="button" class="chip" data-bi-sel="' + esc(b.slug) + '" aria-pressed="' + bilSel.has(b.slug) + '" style="--c:' + bilCouleur(b.slug) + '"><span class="dot"></span>' + esc(bilCourt(b.titre)) + "</button>").join("") + "</div>";
   if (!pret) { el.innerHTML = '<div class="en">' + erreur + puces + '<p class="bi-attente" role="status">Calcul des indicateurs…</p></div>'; return; }
 
-  // Billets valides (payés ou inscrits à la main) de chaque conférence ; invitation = billet à 0 €
+  // Billets valides (payés ou inscrits à la main) de chaque conférence, en trois parts dont la somme fait le total :
+  // invitation = billet à 0 € ; réduction = billet payant avec un code promo ou un prix (hors options) inférieur au plein tarif
+  // (le prix le plus élevé des tarifs de billet à prix fixe) ; payant = le reste, au plein tarif
   const chiffres = b => {
-    const billets = bilDonnees[b.slug].lignes.filter(l => l.type === "billet" && l.etat !== "annule");
-    return { b, billets, payants: billets.filter(l => l.montant > 0).length, invitations: billets.filter(l => !(l.montant > 0)).length };
+    const d = bilDonnees[b.slug], billets = d.lignes.filter(l => l.type === "billet" && l.etat !== "annule");
+    const prix = l => l.montant - (l.options || []).reduce((s, o) => s + (o.montant || 0), 0);
+    const fixes = (d.billetterie?.tarifs || []).filter(t => t.type === "billet" && !t.libre).map(t => t.prix);
+    const plein = fixes.length ? Math.max(...fixes) : Math.max(0, ...billets.map(prix));
+    const reduit = l => l.montant > 0 && (!!l.code || prix(l) < plein);
+    const invitations = billets.filter(l => !(l.montant > 0)).length, reductions = billets.filter(reduit).length;
+    return { b, billets, payants: billets.length - invitations - reductions, reductions, invitations };
   };
   const stats = choisies.map(b => { const p = precedente(b); return { ...chiffres(b), prec: p ? chiffres(p) : null }; });
   el.innerHTML = '<div class="en">' + erreur + puces + bilChaine(stats) + bilRythme(stats) + bilTarifs(stats) + "</div>";
@@ -105,7 +112,7 @@ function bilRenderIndicateurs(el, erreur) {
 const bilNb = n => n.toLocaleString("fr-FR");
 const bilPart = (n, sur) => sur ? Math.round(n * 100 / sur) + " %" : "–";
 
-// La chaîne : billets au total > billets payants > invitations, pour la sélection, puis par conférence
+// La chaîne : billets au total > billets payants > billets avec réduction > invitations, pour la sélection, puis par conférence
 function bilChaine(stats) {
   // Écart discret avec l'édition précédente : « +125 vs 2026 » (année tirée du titre, sinon son nom court)
   const ecart = (n, avant, p) => {
@@ -119,10 +126,11 @@ function bilChaine(stats) {
     const total = s.billets.length;
     return '<div class="bi-conf"><button type="button" class="bi-conf-t" data-bi-ouvrir="' + esc(s.b.slug) + '"><span class="bi-pt-c" style="--c:' + bilCouleur(s.b.slug) + '"></span><b title="' + esc(bilCourt(s.b.titre)) + '">' + esc(bilAnnee(s.b.titre)) + "</b>" +
       '<span class="bi-m">' + esc(bilDates(s.b)) + "</span></button>" +
-      '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : billets au total, dont payants, dont invitations">' + maillon(total, "Billets au total", "", "conf", s.prec?.billets.length, s.prec, bilCouleur(s.b.slug)) +
-      maillon(s.payants, "Billets payants", bilPart(s.payants, total), "", s.prec?.payants, s.prec) + maillon(s.invitations, "Invitations", bilPart(s.invitations, total), "bleu", s.prec?.invitations, s.prec) + "</ol></div>";
+      '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : billets au total, dont payants, dont avec réduction, dont invitations">' + maillon(total, "Billets au total", "", "conf", s.prec?.billets.length, s.prec, bilCouleur(s.b.slug)) +
+      maillon(s.payants, "Billets payants", bilPart(s.payants, total), "", s.prec?.payants, s.prec) +
+      maillon(s.reductions, "Billets avec réduction", bilPart(s.reductions, total), "orange", s.prec?.reductions, s.prec) + maillon(s.invitations, "Invitations", bilPart(s.invitations, total), "bleu", s.prec?.invitations, s.prec) + "</ol></div>";
   };
-  return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>Billets</h2><p>Billets payés ou inscrits à la main, sans les annulés ; une invitation est un billet à 0 €.</p></div></div>' +
+  return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>Billets</h2><p>Billets payés ou inscrits à la main, sans les annulés. Payant : au plein tarif ; avec réduction : code promo ou tarif moins cher ; invitation : billet à 0 €.</p></div></div>' +
     stats.map(chaine).join("") + "</section>";
 }
 
