@@ -35,7 +35,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(maillon("Inspire", "Billets HelloAsso")).toHaveText("2");
   await expect(chaine("Pass week-end").locator(".en-carte", { hasText: "Invitations" }).locator(".l")).toHaveText("Invitations"); // 0 % : pas affiché
   // Interrupteur Billets / Recettes : les mêmes parts en euros (options comprises), l'égalité tient toujours
-  const vue = page.getByRole("switch", { name: "Afficher les recettes plutôt que les billets" });
+  const vue = page.getByRole("switch", { name: "Afficher le revenu plutôt que le nombre de billets" });
   await vue.click();
   await expect(vue).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#bi-chaine h2")).toHaveText("Recettes");
