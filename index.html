@@ -312,8 +312,9 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 }
 /* Indicateurs des conférences : sélection, comparatif, graphique du rythme des ventes */
 .bi-choix { display: flex; flex-wrap: wrap; gap: 8px; }
-.bi-choix .chip[aria-pressed="true"] { background: var(--c); border-color: var(--c); color: var(--ci); }
-.bi-choix .chip[aria-pressed="true"] .dot { background: var(--ci); box-shadow: none; }
+/* Texte blanc : couleur de la conférence assombrie pour un contraste suffisant (4,5:1) */
+.bi-choix .chip[aria-pressed="true"] { --fond: color-mix(in srgb, var(--c) 60%, #000); background: var(--fond); border-color: var(--fond); color: #fff; }
+.bi-choix .chip[aria-pressed="true"] .dot { background: #fff; box-shadow: none; }
 /* Une chaîne par conférence : son nom (qui ouvre son détail), puis trois cartes reliées par « › » */
 .bi-conf { border-top: 1px solid var(--border); }
 .bi-ecart { margin-top: 4px; color: var(--muted); font: 500 12px/1.3 "DM Sans", system-ui, sans-serif; }
