@@ -196,6 +196,7 @@ function bilFidelite(stats) {
   const maxN = Math.max(1, ...ed.map(e => e.total));
   const W = matchMedia("(max-width: 520px)").matches ? 380 : 720, H = 260, g = 10, h = 26, b = 44;
   const slot = (W - 2 * g) / ed.length, larg = Math.min(80, slot * .5), Y = n => (H - b - h) * n / maxN;
+  const entre = (e, i) => e.taux && i > 0 && e.s.prec?.b?.slug === ed[i - 1].s.b.slug;
   const barres = ed.map((e, i) => {
     const x = g + slot * i + (slot - larg) / 2, c = bilCouleur(e.s.b.slug), cx = x + larg / 2, bas = H - b;
     const hr = Y(e.revenus), hn = Y(e.nouveaux), nb = (n, y, hh, cl) => hh >= 16 && e.revenus && e.nouveaux ? '<text x="' + cx + '" y="' + (y + hh / 2 + 4) + '" text-anchor="middle" class="' + cl + '">' + bilNb(n) + "</text>" : "";
@@ -203,13 +204,20 @@ function bilFidelite(stats) {
       '<rect x="' + x + '" y="' + (bas - hr - hn) + '" width="' + larg + '" height="' + hn + '" style="fill:' + c + '" fill-opacity=".3"/>' + nb(e.nouveaux, bas - hr - hn, hn, "bi-haut") +
       '<text x="' + cx + '" y="' + (bas - hr - hn - 8) + '" text-anchor="middle" class="bi-haut">' + bilNb(e.total) + "</text>" +
       '<text x="' + cx + '" y="' + (bas + 16) + '" text-anchor="middle" class="bi-haut">' + esc(bilAnnee(e.s.b.titre)) + "</text>" +
-      '<text x="' + cx + '" y="' + (bas + 32) + '" text-anchor="middle">' + (e.taux ? esc(e.taux + " reviennent") : "1re édition") + "</text>";
+      (entre(e, i) ? "" : '<text x="' + cx + '" y="' + (bas + 32) + '" text-anchor="middle">' + (e.taux ? esc(e.taux + " reviennent") : "1re édition") + "</text>");
+  }).join("");
+  // Taux de retour entre deux barres quand l'édition précédente est la barre de gauche ; sinon (édition précédente
+  // non cochée), sous la barre
+  const taux = ed.map((e, i) => {
+    if (!entre(e, i)) return "";
+    const x = g + slot * i, y = (H - b) / 2;
+    return '<text x="' + x + '" y="' + y + '" text-anchor="middle" class="bi-taux"><tspan x="' + x + '" class="bi-haut">' + esc(e.taux) + '</tspan><tspan x="' + x + '" dy="1.25em">reviennent</tspan></text>';
   }).join("");
   const resume = ed.map(e => bilCourt(e.s.b.titre) + " : " + e.total + " " + mot + (e.taux ? ", dont " + e.revenus + " revenus (" + e.taux + " des " + e.avant + " de l'édition précédente) et " + e.nouveaux + " nouveaux" : "")).join(" ; ");
   const legende = '<ul class="bi-legende"><li><span class="bi-pt-c" style="--c:var(--muted)"></span>Revenus de l\'édition précédente</li>' +
     '<li><span class="bi-pt-c" style="--c:var(--muted);opacity:.3"></span>Nouveaux</li></ul>';
   return titre + '<div class="bi-graphe">' + legende + '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("Fidélité des " + mot + ". " + resume) + '">' +
-    '<line x1="' + g + '" x2="' + (W - g) + '" y1="' + (H - b) + '" y2="' + (H - b) + '" class="bi-grille"/>' + barres + "</svg></div>" +
+    '<line x1="' + g + '" x2="' + (W - g) + '" y1="' + (H - b) + '" y2="' + (H - b) + '" class="bi-grille"/>' + barres + taux + "</svg></div>" +
     '<p class="bi-fid-note">Pourcentage : part des ' + mot + " de l'édition précédente revenus.</p></section>";
 }
 

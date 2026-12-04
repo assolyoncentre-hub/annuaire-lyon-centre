@@ -352,6 +352,9 @@ button.bi-comp:focus-visible { outline: 2px solid var(--brand); outline-offset: 
 .bi-grille { stroke: var(--border); stroke-width: 1; }
 .bi-graphe svg text.bi-haut { font-weight: 700; fill: var(--text); font-size: 12px; }
 .bi-graphe svg text.bi-dans { font-weight: 700; fill: #fff; }
+.bi-graphe svg text.bi-taux { font-size: 12px; }
+.bi-graphe svg text.bi-taux .bi-haut { font-weight: 700; fill: var(--text); }
+@media (max-width: 520px) { .bi-graphe svg text.bi-taux { font-size: 10px; } }
 /* Fidélité : la bascule Participants / Payeurs en haut à droite, le texte à gauche (l'un sous l'autre sur téléphone) */
 @media (min-width: 521px) { #bi-fidelite .en-sec-t, #bi-chaine .en-sec-t { flex-wrap: nowrap; align-items: flex-start; } }
 .bi-switch { flex: none; display: inline-flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; background: none; cursor: pointer; font: 600 13px/1 Montserrat, sans-serif; color: var(--muted); }
