@@ -44,7 +44,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(maillon("Dîner", "Dons")).toHaveText(/^20\s€$/);
   await chaine("Dîner").locator(".en-carte", { hasText: "Dons" }).click();
   const popDons = page.getByRole("dialog", { name: "Dons" });
-  await expect(popDons.locator("thead th")).toHaveText(["Nom", "Prénom", "E-mail du payeur", "Don", "Montant"]);
+  await expect(popDons.locator("thead th")).toHaveText(["Nom", "Prénom", "E-mail du payeur", "Don", "Montant", "Date d'achat"]);
   await expect(popDons.locator("tbody tr")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await chaine("Dîner").locator(".en-carte.conf").click();
@@ -63,7 +63,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   const pop = page.getByRole("dialog", { name: "Avec réduction" });
   await expect(pop).toBeVisible();
   await expect(pop.locator("#bi-m-title")).toBeFocused();
-  await expect(pop.locator("thead th")).toHaveText(["Nom", "Prénom", "E-mail du payeur", "Tarif", "Réduction", "Prix payé", "Billets de la commande"]);
+  await expect(pop.locator("thead th")).toHaveText(["Nom", "Prénom", "E-mail du payeur", "Tarif", "Réduction", "Prix payé", "Billets de la commande", "Date d'achat"]);
   await expect(pop.locator("tbody tr")).toHaveCount(1);
   await expect(pop.locator("tbody tr").first()).toContainText("Garnier");
   await expect(pop.locator("tbody tr").first()).toContainText("antoine@example.org");
@@ -74,6 +74,16 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Avec réduction" })).toBeFocused();
   await chaine("Dîner").locator(".en-carte.conf").click();
   await expect(page.getByRole("dialog", { name: "Tous les billets" }).locator("tbody tr")).toHaveCount(5);
+  // Les questions de la billetterie deviennent des colonnes, et le tableau se télécharge en CSV
+  await expect(page.locator("#bi-modal thead th").last()).toHaveText("Régime alimentaire");
+  await expect(page.locator("#bi-modal tbody")).toContainText("Végétarien");
+  const [dlCarte] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Télécharger (CSV)" }).click()]);
+  expect(dlCarte.suggestedFilename()).toBe("billetterie-diner-paroissial-total.csv");
+  const csvCarte = require("fs").readFileSync(await dlCarte.path(), "utf8").split("\r\n");
+  expect(csvCarte).toHaveLength(6); // titres + 5 billets
+  expect(csvCarte[0]).toContain('"Payeur"');
+  expect(csvCarte[0]).toContain('"Régime alimentaire"');
+  expect(csvCarte.join("\n")).toContain('"Roux";"Claire";"antoine@example.org";"Antoine Garnier";"Adulte"');
   expect(await audit(page)).toEqual([]);
   await page.getByRole("button", { name: "Fermer" }).click();
   await expect(page.locator("#bi-modal")).toBeHidden();
