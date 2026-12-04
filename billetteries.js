@@ -61,7 +61,8 @@ function renderBilletteries() {
 // ——— Indicateurs : sélection de 1 à n conférences, chiffres calculés sur la sélection ———
 let bilSel = null;           // slugs cochés (null : toutes, au premier affichage)
 let bilVue = "billets";     // indicateurs en nombre de billets ou en recettes (euros)
-let bilMode = "participants"; // fidélité comptée par participant (prénom et nom) ou par payeur (e-mail)
+let bilMode = "participants";
+let bilStats = new Map();    // chiffres des conférences affichées : slug → stats (tableau d'une carte) // fidélité comptée par participant (prénom et nom) ou par payeur (e-mail)
 const bilDonnees = {};       // détail de chaque conférence, chargé à la demande : slug → données (null : en cours)
 // Couleur de chaque conférence (ordre fixe, par date, jamais selon la sélection)
 const BIL_COULEURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"];
@@ -111,9 +112,12 @@ function bilRenderIndicateurs(el, erreur) {
     const somme = ls => ls.reduce((t, l) => t + (l.montant > 0 ? l.montant : 0), 0);
     const euros = { total: somme(billets), reductions: somme(billets.filter(reduit)) };
     euros.payants = euros.total - euros.reductions; euros.invitations = 0;
-    return { b, billets, payants: billets.length - invitations - reductions, reductions, invitations, euros };
+    // Part de chaque billet, pour le tableau qui explique une carte
+    const part = l => !(l.montant > 0) ? "invitations" : reduit(l) ? "reductions" : "payants";
+    return { b, billets, payants: billets.length - invitations - reductions, reductions, invitations, euros, part, plein };
   };
   const stats = choisies.map(b => { const p = precedente(b); return { ...chiffres(b), prec: p ? chiffres(p) : null }; });
+  bilStats = new Map(stats.map(s => [s.b.slug, s]));
   el.innerHTML = '<div class="en">' + erreur + puces + bilChaine(stats) + bilFidelite(stats) + bilRythme(stats) + bilTarifs(stats) + "</div>";
 }
 
@@ -123,15 +127,18 @@ const bilPart = (n, sur) => sur ? Math.round(n * 100 / sur) + " %" : "–";
 // La chaîne : billets HelloAsso = payants + avec réduction + invitations, par conférence cochée ; en billets ou en recettes
 function bilChaine(stats) {
   const recettes = bilVue === "recettes", val = n => recettes ? bilEuros(n) : bilNb(n);
-  const maillon = (n, l, part, c = "", couleur) => '<li><div class="en-carte ' + c + '"' + (couleur ? ' style="--c:' + couleur + '"' : "") + '><span class="n">' + esc(val(n)) + '</span><span class="l">' + l + (part ? " · " + part : "") + "</span></div></li>";
+  // Chaque carte ouvre le tableau des billets qu'elle compte
+  const maillon = (slug, cle, n, l, part, c = "", couleur) => '<li><button type="button" class="en-carte ' + c + '" data-bi-carte="' + esc(slug) + '" data-bi-part="' + cle + '" aria-haspopup="dialog"' +
+    (couleur ? ' style="--c:' + couleur + '"' : "") + '><span class="n">' + esc(val(n)) + '</span><span class="l">' + l + (part ? " · " + part : "") + "</span></button></li>";
   // Une chaîne par conférence cochée, la plus récente en tête ; son nom ouvre son détail (tarifs, participants, export)
   const chaine = s => {
     const v = recettes ? s.euros : s, total = recettes ? s.euros.total : s.billets.length;
     return '<div class="bi-conf"><button type="button" class="bi-conf-t" data-bi-ouvrir="' + esc(s.b.slug) + '"><span class="bi-pt-c" style="--c:' + bilCouleur(s.b.slug) + '"></span><b title="' + esc(bilCourt(s.b.titre)) + '">' + esc(bilAnnee(s.b.titre)) + "</b></button>" +
       '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : ' + (recettes ? "recettes" : "billets") + ' HelloAsso, dont payants, dont avec réduction, dont invitations">' +
-      maillon(total, recettes ? "Recettes HelloAsso" : "Billets HelloAsso", "", "conf", bilCouleur(s.b.slug)) +
-      maillon(v.payants, "Payants", v.payants ? bilPart(v.payants, total) : "") +
-      maillon(v.reductions, "Avec réduction", "", "orange") + maillon(v.invitations, "Invitations", v.invitations ? bilPart(v.invitations, total) : "", "bleu") + "</ol></div>";
+      maillon(s.b.slug, "total", total, recettes ? "Recettes HelloAsso" : "Billets HelloAsso", "", "conf", bilCouleur(s.b.slug)) +
+      maillon(s.b.slug, "payants", v.payants, "Payants", v.payants ? bilPart(v.payants, total) : "") +
+      maillon(s.b.slug, "reductions", v.reductions, "Avec réduction", "", "orange") +
+      maillon(s.b.slug, "invitations", v.invitations, "Invitations", v.invitations ? bilPart(v.invitations, total) : "", "bleu") + "</ol></div>";
   };
   // Interrupteur : à gauche Billets, à droite Recettes (activé)
   const bascule = '<button type="button" class="bi-switch" role="switch" aria-checked="' + recettes + '" aria-label="Afficher le revenu plutôt que le nombre de billets" data-bi-vue>' +
@@ -348,6 +355,50 @@ function bilRenderDetail(el, erreur) {
     (dons.length ? '<section class="en-sec"><div class="en-sec-t"><div><h2>Dons <span class="c">· ' + dons.length + "</span></h2></div></div>" + dons.map(participant).join("") + "</section>" : "") + "</div>";
 }
 
+// Tableau qui explique une carte : les billets qu'elle compte (participant, payeur, tarif, prix payé, commande)
+const BIL_PARTS = { total: "Tous les billets", payants: "Payants", reductions: "Avec réduction", invitations: "Invitations" };
+let bilModalRetour = null;
+function bilOuvrirCarte(slug, cle) {
+  const s = bilStats.get(slug); if (!s) return;
+  const ls = s.billets.filter(l => cle === "total" || s.part(l) === cle)
+    .sort((a, b) => (a.nom || "").localeCompare(b.nom || "", "fr", { sensitivity: "base" }) || (a.prenom || "").localeCompare(b.prenom || "", "fr", { sensitivity: "base" }));
+  // Billets de chaque commande (une commande peut inscrire plusieurs participants)
+  const parCommande = new Map();
+  for (const l of s.billets) if (l.commande) parCommande.set(l.commande, (parCommande.get(l.commande) || 0) + 1);
+  const options = ls.some(l => l.options?.length);
+  const somme = ls.reduce((t, l) => t + (l.montant > 0 ? l.montant : 0), 0);
+  const raison = l => !(l.montant > 0) ? "Billet à 0 €" : l.code ? "Code " + l.code : s.part(l) === "reductions" ? "Moins cher que le plein tarif" : "";
+  $("bi-m-kicker").textContent = bilCourt(s.b.titre);
+  $("bi-m-title").textContent = BIL_PARTS[cle];
+  $("bi-m-resume").textContent = bilPluriel(ls.length, "billet", "billets") + " · " + bilEuros(somme) + " payés" +
+    (s.plein ? " · plein tarif : " + bilEuros(s.plein) : "");
+  const th = ["Nom", "Prénom", "E-mail du payeur", "Tarif", ...(cle === "reductions" ? ["Réduction"] : []), ...(options ? ["Options"] : []), "Prix payé", "Billets de la commande"];
+  const num = new Set(["Prix payé", "Billets de la commande"]);
+  $("bi-m-corps").innerHTML = ls.length ? '<div class="bi-m-table"><table><thead><tr>' + th.map(t => '<th scope="col"' + (num.has(t) ? ' class="num"' : "") + ">" + esc(t) + "</th>").join("") + "</tr></thead><tbody>" +
+    ls.map(l => "<tr><td>" + esc(l.nom) + "</td><td>" + esc(l.prenom) + "</td><td>" + (l.payeur?.email ? '<a href="mailto:' + esc(l.payeur.email) + '">' + esc(l.payeur.email) + "</a>" : "") +
+      (l.payeur && (l.payeur.nom !== l.nom || l.payeur.prenom !== l.prenom) && (l.payeur.nom || l.payeur.prenom) ? '<span class="bi-m">' + esc([l.payeur.prenom, l.payeur.nom].filter(Boolean).join(" ")) + "</span>" : "") +
+      "</td><td>" + esc(l.tarif) + "</td>" + (cle === "reductions" ? "<td>" + esc(raison(l)) + "</td>" : "") +
+      (options ? "<td>" + esc((l.options || []).map(o => o.nom + (o.montant ? " (" + bilEuros(o.montant) + ")" : "")).join(", ")) + "</td>" : "") +
+      '<td class="num">' + esc(bilEuros(l.montant > 0 ? l.montant : 0)) + '</td><td class="num">' + (l.commande ? parCommande.get(l.commande) : 1) + "</td></tr>").join("") +
+    '</tbody><tfoot><tr><th scope="row" colspan="' + (th.length - 2) + '">Total</th><td class="num">' + esc(bilEuros(somme)) + '</td><td class="num">' + bilNb(ls.length) + "</td></tr></tfoot></table></div>"
+    : '<div class="empty">Aucun billet.</div>';
+  bilModalRetour = document.activeElement;
+  $("bi-modal").hidden = false;
+  document.body.classList.add("locked");
+  setPageInert(true);
+  $("bi-m-title").focus();
+}
+function bilFermerCarte() {
+  if ($("bi-modal").hidden) return;
+  setPageInert(false);
+  $("bi-modal").hidden = true;
+  document.body.classList.remove("locked");
+  bilModalRetour?.focus?.();
+}
+$("bi-m-fermer").addEventListener("click", bilFermerCarte);
+$("bi-modal").addEventListener("click", e => { if (e.target === e.currentTarget) bilFermerCarte(); });
+$("bi-modal").addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); bilFermerCarte(); } });
+
 // Export CSV des billets (« ; », marque UTF-8 : s'ouvre directement dans Excel)
 function bilCsv() {
   const d = bilDetail?.data; if (!d) return;
@@ -365,6 +416,8 @@ $("admin-list").addEventListener("click", e => {
   if (adminTab !== "billetteries") return;
   const o = e.target.closest("[data-bi-ouvrir]");
   if (o) { bilCharger(o.dataset.biOuvrir); window.scrollTo({ top: 0 }); $("admin-list").querySelector(".bi-retour")?.focus(); return; }
+  const k = e.target.closest("[data-bi-carte]");
+  if (k) { bilOuvrirCarte(k.dataset.biCarte, k.dataset.biPart); return; }
   const c = e.target.closest("[data-bi-sel]");
   if (c) {
     const k = c.dataset.biSel;

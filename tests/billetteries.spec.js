@@ -46,6 +46,25 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await vue.click();
   await expect(maillon("Dîner", "Billets HelloAsso")).toHaveText("5");
   await expect(page.locator(".bi-chaine .bi-ecart")).toHaveCount(0); // pas de variation avec l'édition précédente
+  // Un clic sur une carte ouvre le tableau des billets qu'elle compte : participant, payeur, tarif, prix payé, commande
+  await chaine("Dîner").locator(".en-carte", { hasText: "Avec réduction" }).click();
+  const pop = page.getByRole("dialog", { name: "Avec réduction" });
+  await expect(pop).toBeVisible();
+  await expect(pop.locator("#bi-m-title")).toBeFocused();
+  await expect(pop.locator("thead th")).toHaveText(["Nom", "Prénom", "E-mail du payeur", "Tarif", "Réduction", "Prix payé", "Billets de la commande"]);
+  await expect(pop.locator("tbody tr")).toHaveCount(1);
+  await expect(pop.locator("tbody tr").first()).toContainText("Garnier");
+  await expect(pop.locator("tbody tr").first()).toContainText("antoine@example.org");
+  await expect(pop.locator("tbody tr").first()).toContainText("Enfant");
+  await expect(pop.locator("tbody tr td.num").last()).toHaveText("3"); // commande de 3 billets
+  await page.keyboard.press("Escape");
+  await expect(pop).toBeHidden();
+  await expect(chaine("Dîner").locator(".en-carte", { hasText: "Avec réduction" })).toBeFocused();
+  await chaine("Dîner").locator(".en-carte.conf").click();
+  await expect(page.getByRole("dialog", { name: "Tous les billets" }).locator("tbody tr")).toHaveCount(5);
+  expect(await audit(page)).toEqual([]);
+  await page.getByRole("button", { name: "Fermer" }).click();
+  await expect(page.locator("#bi-modal")).toBeHidden();
   // Fidélité : une barre par édition (la plus ancienne à gauche), revenus de l'édition précédente et nouveaux
   const fid = page.locator("#bi-fidelite svg");
   await expect(fid.locator("rect")).toHaveCount(6);
