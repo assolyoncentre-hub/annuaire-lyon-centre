@@ -95,13 +95,15 @@ function bilRenderIndicateurs(el, erreur) {
   if (!pret) { el.innerHTML = '<div class="en">' + erreur + puces + '<p class="bi-attente" role="status">Calcul des indicateurs…</p></div>'; return; }
 
   // Billets valides (payés ou inscrits à la main) de chaque conférence, en trois parts dont la somme fait le total :
-  // invitation = billet à 0 € ; réduction = billet payant avec un code promo ou un prix (hors options) inférieur au plein tarif
-  // (le prix le plus élevé des tarifs de billet à prix fixe) ; payant = le reste, au plein tarif
+  // invitation = billet à 0 € ; réduction = billet payant avec un code promo ou un prix (hors options) inférieur au plein tarif ;
+  // payant = le reste. Plein tarif = le prix payé par le plus grand nombre de billets (la plupart des billets sont au plein
+  // tarif) : un tarif plus cher et rare (soutien, pass complet) ne fait pas passer tous les autres pour des réductions
   const chiffres = b => {
     const d = bilDonnees[b.slug], billets = d.lignes.filter(l => l.type === "billet" && l.etat !== "annule");
     const prix = l => l.montant - (l.options || []).reduce((s, o) => s + (o.montant || 0), 0);
-    const fixes = (d.billetterie?.tarifs || []).filter(t => t.type === "billet" && !t.libre).map(t => t.prix);
-    const plein = fixes.length ? Math.max(...fixes) : Math.max(0, ...billets.map(prix));
+    const nb = new Map();
+    for (const l of billets) if (l.montant > 0) nb.set(prix(l), (nb.get(prix(l)) || 0) + 1);
+    const plein = [...nb].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? 0; // à égalité, le plus cher
     const reduit = l => l.montant > 0 && (!!l.code || prix(l) < plein);
     const invitations = billets.filter(l => !(l.montant > 0)).length, reductions = billets.filter(reduit).length;
     return { b, billets, payants: billets.length - invitations - reductions, reductions, invitations };
