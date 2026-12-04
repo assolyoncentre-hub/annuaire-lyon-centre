@@ -60,6 +60,7 @@ function renderBilletteries() {
 
 // ——— Indicateurs : sélection de 1 à n conférences, chiffres calculés sur la sélection ———
 let bilSel = null;           // slugs cochés (null : toutes, au premier affichage)
+let bilMode = "participants"; // fidélité comptée par participant (prénom et nom) ou par payeur (e-mail)
 const bilDonnees = {};       // détail de chaque conférence, chargé à la demande : slug → données (null : en cours)
 // Couleur de chaque conférence (ordre fixe, par date, jamais selon la sélection)
 const BIL_COULEURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"];
@@ -106,7 +107,7 @@ function bilRenderIndicateurs(el, erreur) {
     return { b, billets, payants: billets.length - invitations - reductions, reductions, invitations };
   };
   const stats = choisies.map(b => { const p = precedente(b); return { ...chiffres(b), prec: p ? chiffres(p) : null }; });
-  el.innerHTML = '<div class="en">' + erreur + puces + bilChaine(stats) + bilRythme(stats) + bilTarifs(stats) + "</div>";
+  el.innerHTML = '<div class="en">' + erreur + puces + bilChaine(stats) + bilFidelite(stats) + bilRythme(stats) + bilTarifs(stats) + "</div>";
 }
 
 const bilNb = n => n.toLocaleString("fr-FR");
@@ -131,6 +132,45 @@ function bilChaine(stats) {
   };
   return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>Billets</h2><p>Billets payés ou inscrits à la main, sans les annulés. Payant : au plein tarif ; avec réduction : code promo ou tarif moins cher ; invitation : billet à 0 €.</p></div></div>' +
     stats.map(chaine).join("") + "</section>";
+}
+
+// Fidélité : d'une édition à la précédente (la conférence datée juste avant), combien reviennent. Une personne est
+// reconnue par son prénom et son nom (majuscules, accents, tirets et espaces ignorés) ou, en mode payeur, par l'e-mail
+// du payeur (à défaut son nom) : un payeur compte une fois, quel que soit le nombre de billets qu'il a pris
+const bilCle = (prenom, nom) => { const n = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return n(prenom) || n(nom) ? n(prenom) + "|" + n(nom) : ""; };
+const bilPersonnes = billets => new Set(billets.map(l => bilMode === "payeurs"
+  ? (String(l.payeur?.email || "").trim().toLowerCase() || bilCle(l.payeur?.prenom, l.payeur?.nom)) : bilCle(l.prenom, l.nom)).filter(Boolean));
+function bilFidelite(stats) {
+  const mot = bilMode === "payeurs" ? "payeurs" : "participants";
+  const bascule = '<div class="hi-filtres" role="group" aria-label="Compter les personnes">' + [["participants", "Participants"], ["payeurs", "Payeurs"]].map(([k, l]) =>
+    '<button type="button" data-bi-mode="' + k + '" aria-pressed="' + (bilMode === k) + '">' + l + "</button>").join("") + "</div>";
+  const titre = '<section class="en-sec" id="bi-fidelite"><div class="en-sec-t"><div><h2>Fidélité</h2><p>' +
+    (bilMode === "payeurs" ? "Payeurs (par e-mail) déjà venus à l'édition précédente, et nouveaux." : "Participants (par prénom et nom) déjà venus à l'édition précédente, et nouveaux.") + "</p></div>" + bascule + "</div>";
+  // Éditions de la sélection, de la plus ancienne à la plus récente
+  const ed = [...stats].reverse().map(s => {
+    const ici = bilPersonnes(s.billets), avant = s.prec ? bilPersonnes(s.prec.billets) : null;
+    const revenus = avant ? [...ici].filter(k => avant.has(k)).length : 0;
+    return { s, total: ici.size, revenus, nouveaux: ici.size - revenus, avant: avant?.size, taux: avant ? bilPart(revenus, avant.size) : null };
+  });
+  const maxN = Math.max(1, ...ed.map(e => e.total));
+  const W = matchMedia("(max-width: 520px)").matches ? 380 : 720, H = 260, g = 10, h = 26, b = 44;
+  const slot = (W - 2 * g) / ed.length, larg = Math.min(80, slot * .5), Y = n => (H - b - h) * n / maxN;
+  const barres = ed.map((e, i) => {
+    const x = g + slot * i + (slot - larg) / 2, c = bilCouleur(e.s.b.slug), cx = x + larg / 2, bas = H - b;
+    const hr = Y(e.revenus), hn = Y(e.nouveaux), nb = (n, y, hh, cl) => hh >= 16 && e.revenus && e.nouveaux ? '<text x="' + cx + '" y="' + (y + hh / 2 + 4) + '" text-anchor="middle" class="' + cl + '">' + bilNb(n) + "</text>" : "";
+    return '<rect x="' + x + '" y="' + (bas - hr) + '" width="' + larg + '" height="' + hr + '" style="fill:' + c + '"/>' + nb(e.revenus, bas - hr, hr, "bi-dans") +
+      '<rect x="' + x + '" y="' + (bas - hr - hn) + '" width="' + larg + '" height="' + hn + '" style="fill:' + c + '" fill-opacity=".3"/>' + nb(e.nouveaux, bas - hr - hn, hn, "bi-haut") +
+      '<text x="' + cx + '" y="' + (bas - hr - hn - 8) + '" text-anchor="middle" class="bi-haut">' + bilNb(e.total) + "</text>" +
+      '<text x="' + cx + '" y="' + (bas + 16) + '" text-anchor="middle" class="bi-haut">' + esc(bilAnnee(e.s.b.titre)) + "</text>" +
+      '<text x="' + cx + '" y="' + (bas + 32) + '" text-anchor="middle">' + (e.taux ? esc(e.taux + " reviennent") : "1re édition") + "</text>";
+  }).join("");
+  const resume = ed.map(e => bilCourt(e.s.b.titre) + " : " + e.total + " " + mot + (e.taux ? ", dont " + e.revenus + " revenus (" + e.taux + " des " + e.avant + " de l'édition précédente) et " + e.nouveaux + " nouveaux" : "")).join(" ; ");
+  const legende = '<ul class="bi-legende"><li><span class="bi-pt-c" style="--c:var(--muted)"></span>Revenus de l\'édition précédente</li>' +
+    '<li><span class="bi-pt-c" style="--c:var(--muted);opacity:.3"></span>Nouveaux</li></ul>';
+  return titre + '<div class="bi-graphe">' + legende + '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("Fidélité des " + mot + ". " + resume) + '">' +
+    '<line x1="' + g + '" x2="' + (W - g) + '" y1="' + (H - b) + '" y2="' + (H - b) + '" class="bi-grille"/>' + barres + "</svg></div>" +
+    '<p class="bi-fid-note">Pourcentage : part des ' + mot + " de l'édition précédente revenus.</p></section>";
 }
 
 // Récapitulatif par tarif (tarifs de même nom regroupés sur la sélection) : nombre de billets et valeur
@@ -282,6 +322,8 @@ $("admin-list").addEventListener("click", e => {
     if (bilSel.has(k)) { if (bilSel.size > 1) bilSel.delete(k); } else bilSel.add(k); // au moins une conférence
     renderBilletteries(); $("admin-list").querySelector('[data-bi-sel="' + CSS.escape(k) + '"]')?.focus(); return;
   }
+  const m = e.target.closest("[data-bi-mode]");
+  if (m) { bilMode = m.dataset.biMode; renderBilletteries(); $("admin-list").querySelector('[data-bi-mode="' + bilMode + '"]')?.focus(); return; }
   const a = e.target.closest("[data-bi]")?.dataset.bi;
   if (a === "retour") { const s = bilDetail?.slug; bilDetail = null; bilErreur = null; renderBilletteries(); $("admin-list").querySelector('[data-bi-ouvrir="' + CSS.escape(s || "") + '"]')?.focus(); }
   else if (a === "actualiser") { for (const k in bilDonnees) delete bilDonnees[k]; bilCharger(bilDetail?.slug); }

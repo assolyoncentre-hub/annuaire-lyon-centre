@@ -80,7 +80,7 @@ module.exports = {
       tarifs: [{ id: 5, nom: "Repas", prix: 1200, type: "billet" }],
       lignes: [
         { id: 301, type: "billet", etat: "paye", tarif: "Repas", prenom: "Julia", nom: "Delorme", montant: 1200, payeur: { prenom: "Julia", nom: "Delorme", email: "julia@example.org" }, commande: 9201, jours: -170 },
-        { id: 302, type: "billet", etat: "paye", tarif: "Repas", prenom: "Jean", nom: "Brunet", montant: 1200, payeur: { prenom: "Jean", nom: "Brunet", email: "jean@example.org" }, commande: 9202, jours: -165 },
+        { id: 302, type: "billet", etat: "paye", tarif: "Repas", prenom: "CLAIRE", nom: "Roux", montant: 1200, payeur: { prenom: "Antoine", nom: "Garnier", email: "Antoine@example.org" }, commande: 9202, jours: -165 },
       ] },
   ],
   // Paroissiens vérifiés (comme la table paroissiens_verifies) : badge à côté de leur prénom dans l'entraide
