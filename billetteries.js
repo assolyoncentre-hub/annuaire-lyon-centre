@@ -259,36 +259,41 @@ function bilLisse(p) {
 
 // Billets achetés cumulés selon la date d'achat, en jours avant le début de chaque conférence, de 6 mois avant jusqu'au jour J
 // (une courbe par conférence ; les achats plus anciens sont comptés dès le bord gauche)
-const BIL_FENETRE = 182;
+// Fenêtre du graphique des billets cumulés : du premier billet vendu (toutes conférences cochées), arrondi au mois, au jour J
+const bilFenetre = series => 30 * Math.max(1, Math.ceil(Math.max(0, ...series.flatMap(x => x.jours)) / 30));
 const bilJoursAvant = (l, b) => Math.max(0, Math.floor((new Date(b.debut).getTime() - new Date(l.le || b.debut).getTime()) / 86400000));
 const bilCumul = (s, j) => s.billets.filter(l => bilJoursAvant(l, s.b) >= j).length;
 function bilRythme(stats) {
   const series = stats.filter(s => s.b.debut).map(s => ({ s, couleur: bilCouleur(s.b.slug), nom: bilCourt(s.b.titre),
     jours: s.billets.map(l => bilJoursAvant(l, s.b)), auj: Math.ceil((new Date(s.b.debut) - Date.now()) / 86400000) }));
-  const titre = '<section class="en-sec" id="bi-rythme"><div class="en-sec-t"><div><h2>Billets achetés cumulés</h2><p>Par date d\'achat, de 6 mois avant la conférence jusqu\'au jour J.</p></div></div>';
+  const titre = '<section class="en-sec" id="bi-rythme"><div class="en-sec-t"><div><h2>Billets achetés cumulés</h2><p>Par date d\'achat, du premier billet vendu jusqu\'au jour J.</p></div></div>';
   if (!series.length) return titre + '<div class="empty">Aucune conférence datée dans la sélection.</div></section>';
-  const maxN = Math.max(1, ...series.map(x => x.jours.length));
+  const maxN = Math.max(1, ...series.map(x => x.jours.length)), F = bilFenetre(series), mois = F / 30;
   const W = matchMedia("(max-width: 520px)").matches ? 380 : 720, H = 260, g = 40, d = 14, h = 12, b = 30; // plus étroit sur téléphone : textes lisibles
-  const X = j => g + (BIL_FENETRE - j) / BIL_FENETRE * (W - g - d), Y = n => H - b - n / maxN * (H - b - h);
+  const X = j => g + (F - j) / F * (W - g - d), Y = n => H - b - n / maxN * (H - b - h);
   const pas = [1, 2, 5, 10, 20, 50, 100, 200, 250, 500, 1000, 2000].find(p => maxN / p <= 5) || 5000;
   const grille = Array.from({ length: Math.floor(maxN / pas) + 1 }, (_, i) => i * pas).map(n =>
     '<line x1="' + g + '" x2="' + (W - d) + '" y1="' + Y(n) + '" y2="' + Y(n) + '" class="bi-grille"/><text x="' + (g - 8) + '" y="' + (Y(n) + 4) + '" text-anchor="end">' + bilNb(n) + "</text>").join("");
-  const axe = (W < 500 ? [6, 4, 2, 0] : [6, 5, 4, 3, 2, 1, 0]).map(m => '<text x="' + X(m * BIL_FENETRE / 6) + '" y="' + (H - 8) + '" text-anchor="' + (m === 6 ? "start" : m ? "middle" : "end") + '">' + (m ? "−" + m + " mois" : "Jour J") + "</text>").join("");
+  // Graduations en mois : au plus 7 (4 sur téléphone), la première au début de la fenêtre
+  const pasM = [1, 2, 3, 4, 6, 12, 24].find(p => mois / p <= (W < 500 ? 3 : 6)) || 48;
+  const marques = [...new Set([mois, ...Array.from({ length: Math.floor(mois / pasM) + 1 }, (_, i) => i * pasM)])].sort((a, b) => b - a)
+    .filter((m, i, t) => m === mois || mois - m >= pasM / 2 || i === t.length - 1); // pas deux libellés collés au début
+  const axe = marques.map(m => '<text x="' + X(m * 30) + '" y="' + (H - 8) + '" text-anchor="' + (m === mois ? "start" : m ? "middle" : "end") + '">' + (m ? "−" + m + " mois" : "Jour J") + "</text>").join("");
   // Courbe lissée : cumul relevé chaque semaine (et au dernier jour), reliée par une courbe monotone qui ne dépasse jamais
   // les valeurs réelles ; une conférence à venir s'arrête à aujourd'hui
   const courbe = x => {
     const fin = Math.max(0, x.auj);
-    if (fin > BIL_FENETRE) return "";
+    if (fin > F) return "";
     const jours = [];
-    for (let j = BIL_FENETRE; j > fin; j -= 7) jours.push(j);
+    for (let j = F; j > fin; j -= 7) jours.push(j);
     jours.push(fin);
     const pts = jours.map(j => [X(j), Y(x.jours.filter(k => k >= j).length)]);
     return '<path d="' + bilLisse(pts) + '" style="stroke:' + x.couleur + '"/>';
   };
   const legende = '<ul class="bi-legende">' + series.map(x => '<li><span class="bi-pt-c" style="--c:' + x.couleur + '"></span>' + esc(x.nom) + "</li>").join("") + "</ul>";
-  const resume = series.map(x => x.nom + " : " + bilCumul(x.s, BIL_FENETRE) + " billets 6 mois avant, " + bilCumul(x.s, 90) + " 3 mois avant, " + x.jours.length + " au total").join(" ; ");
+  const resume = series.map(x => x.nom + " : " + bilCumul(x.s, 90) + " billets 3 mois avant, " + bilCumul(x.s, 30) + " 1 mois avant, " + x.jours.length + " au total").join(" ; ");
   return titre + '<div class="bi-graphe">' + legende +
-    '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("Billets achetés cumulés. " + resume) + '" data-g="' + g + '" data-d="' + d + '">' +
+    '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("Billets achetés cumulés. " + resume) + '" data-g="' + g + '" data-d="' + d + '" data-f="' + F + '">' +
       grille + axe + series.map(courbe).join("") + '<line class="bi-curseur" x1="0" x2="0" y1="' + h + '" y2="' + (H - b) + '" visibility="hidden"/></svg>' +
     '<div class="bi-bulle" hidden></div></div></section>';
 }
@@ -297,10 +302,10 @@ function bilSurvol(e) {
   const zone = $("admin-list").querySelector("#bi-rythme .bi-graphe");
   if (!zone) return;
   const svg = e.target.closest?.("#bi-rythme svg"), bulle = zone.querySelector(".bi-bulle"), ligne = zone.querySelector(".bi-curseur");
-  const W = svg?.viewBox.baseVal.width, g = +svg?.dataset.g, d = +svg?.dataset.d;
+  const W = svg?.viewBox.baseVal.width, g = +svg?.dataset.g, d = +svg?.dataset.d, F = +svg?.dataset.f;
   const r = svg?.getBoundingClientRect(), x = svg ? (e.clientX - r.left) / r.width * W : -1;
   if (!svg || x < g || x > W - d) { bulle.hidden = true; ligne?.setAttribute("visibility", "hidden"); return; }
-  const j = Math.round((W - d - x) / (W - g - d) * BIL_FENETRE);
+  const j = Math.round((W - d - x) / (W - g - d) * F);
   ligne.setAttribute("visibility", "visible"); ligne.setAttribute("x1", x); ligne.setAttribute("x2", x);
   const choisies = bilOrdre().filter(b => bilSel.has(b.slug) && bilDonnees[b.slug] && b.debut);
   bulle.innerHTML = "<b>" + (j ? "J−" + j : "Jour J") + "</b>" + choisies.map(b => {

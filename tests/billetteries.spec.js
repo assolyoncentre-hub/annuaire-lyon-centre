@@ -94,10 +94,10 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(inter).toHaveAttribute("aria-checked", "true");
   await expect(fid).toHaveAttribute("aria-label", /Dîner des intervenants : 3 payeurs, dont 2 revenus \(100 % des 2 de l'édition précédente\) et 1 nouveaux/);
   await inter.click();
-  // Billets cumulés : une courbe par conférence, de 6 mois avant au jour J
+  // Billets cumulés : une courbe par conférence, du premier billet vendu au jour J
   await expect(page.locator("#bi-rythme path")).toHaveCount(3);
   await expect(page.locator("#bi-rythme svg text").first()).toBeAttached();
-  await expect(page.locator("#bi-rythme svg")).toContainText("−6 mois");
+  await expect(page.locator("#bi-rythme svg")).toContainText("−1 mois");
   await expect(page.locator("#bi-rythme svg")).toContainText("Jour J");
   // Par tarif : regroupé sur la sélection, avec le total
   const ligneTarif = page.locator("#bi-tarifs .bi-tarif:not(.bi-th)");
