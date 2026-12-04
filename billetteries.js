@@ -137,8 +137,8 @@ function bilChaine(stats) {
       '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : ' + (recettes ? "recettes" : "billets") + ' HelloAsso, dont payants, dont avec réduction, dont invitations">' +
       maillon(s.b.slug, "total", total, recettes ? "Recettes HelloAsso" : "Billets HelloAsso", "", "conf", bilCouleur(s.b.slug)) +
       maillon(s.b.slug, "payants", v.payants, "Payants", v.payants ? bilPart(v.payants, total) : "") +
-      maillon(s.b.slug, "reductions", v.reductions, "Avec réduction", "", "orange") +
-      maillon(s.b.slug, "invitations", v.invitations, "Invitations", v.invitations ? bilPart(v.invitations, total) : "", "bleu") + "</ol></div>";
+      maillon(s.b.slug, "reductions", v.reductions, "Avec réduction", "") +
+      maillon(s.b.slug, "invitations", v.invitations, "Invitations", v.invitations ? bilPart(v.invitations, total) : "") + "</ol></div>";
   };
   // Interrupteur : à gauche Billets, à droite Recettes (activé)
   const bascule = '<button type="button" class="bi-switch" role="switch" aria-checked="' + recettes + '" aria-label="Afficher le revenu plutôt que le nombre de billets" data-bi-vue>' +
