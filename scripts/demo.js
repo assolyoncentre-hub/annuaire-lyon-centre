@@ -5,12 +5,14 @@
 // Clé versionnée : changer de version efface les données de démo enregistrées par une version précédente.
 const KEY = "annuaire-dev:donnees-v4";
 try { for (const k of ["", "-v2", "-v3"]) localStorage.removeItem("annuaire-dev:donnees" + k); } catch { /* stockage indisponible */ }
-let saved = null;
-try { saved = JSON.parse(localStorage.getItem(KEY)); } catch { /* stockage indisponible */ }
+// Connexion gardée d'un rechargement à l'autre, comme Supabase garde la session dans le navigateur
+const SESSION = "annuaire-dev:session";
+let saved = null, moi = null;
+try { saved = JSON.parse(localStorage.getItem(KEY)); moi = localStorage.getItem(SESSION); } catch { /* stockage indisponible */ }
 // Données gardées d'une version précédente : les nouvelles rubriques (ex. référents de l'entraide) sont complétées
 fake.exports({
   data: saved ? { ...data.exports, ...saved } : data.exports,
-  user: null,
+  user: moi ? { email: moi } : null,
   acces: saved?.acces || [{ email: "admin@example.org", droit: "admin", civilite: "", prenom: "Admin", nom: "Démo", telephone: "", entraide_voir: true, entraide_moderer: true }],
 });
 // Adresses des responsables du site reconnues comme administrateurs (droits Voir et Modérer l'entraide). Le dépôt
@@ -34,6 +36,15 @@ function ajouterReconnus() {
 for (const name of ["canSignIn", "verifyCode"]) {
   const fn = window.__api[name];
   window.__api[name] = async (email, ...rest) => { await reconnaitre(email); return fn(email, ...rest); };
+}
+for (const name of ["verifyCode", "verifyLink", "signOut"]) {
+  const fn = window.__api[name];
+  window.__api[name] = async (...args) => {
+    const r = await fn(...args);
+    const s = await window.__api.session();
+    try { s ? localStorage.setItem(SESSION, s.user.email) : localStorage.removeItem(SESSION); } catch { /* stockage indisponible */ }
+    return r;
+  };
 }
 // Enregistré seulement si quelque chose a changé : sinon chaque lecture préviendrait les autres onglets, qui
 // rechargeraient et enregistreraient à leur tour, sans fin (la page clignotait)
@@ -67,7 +78,7 @@ document.addEventListener("DOMContentLoaded", () => {
   b.textContent = "DEV";
   b.title = "Version de test : données fictives. Cliquer pour les remettre à zéro.";
   b.style.cssText = "margin-left:10px;padding:3px 8px;border:0;border-radius:999px;background:#ff7e29;color:#fff;font:700 11px/1 Montserrat,sans-serif;letter-spacing:.1em;cursor:pointer;vertical-align:middle";
-  b.onclick = () => { if (confirm("Remettre les données de démonstration à zéro ?")) { localStorage.removeItem(KEY); location.reload(); } };
+  b.onclick = () => { if (confirm("Remettre les données de démonstration à zéro ?")) { localStorage.removeItem(KEY); localStorage.removeItem(SESSION); location.reload(); } };
   document.querySelector(".brand")?.append(b);
   document.title = "[DEV] " + document.title;
 });
