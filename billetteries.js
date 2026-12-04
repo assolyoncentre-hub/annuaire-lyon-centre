@@ -113,14 +113,14 @@ function bilRenderIndicateurs(el, erreur) {
 const bilNb = n => n.toLocaleString("fr-FR");
 const bilPart = (n, sur) => sur ? Math.round(n * 100 / sur) + " %" : "–";
 
-// La chaîne : billets au total > billets payants > billets avec réduction > invitations, pour la sélection, puis par conférence
+// La chaîne : billets HelloAsso > billets payants > billets avec réduction > invitations, pour la sélection, puis par conférence
 function bilChaine(stats) {
   const maillon = (n, l, part, c = "", couleur) => '<li><div class="en-carte ' + c + '"' + (couleur ? ' style="--c:' + couleur + '"' : "") + '><span class="n">' + bilNb(n) + '</span><span class="l">' + l + (part ? " · " + part : "") + "</span></div></li>";
   // Une chaîne par conférence cochée, la plus récente en tête ; son nom ouvre son détail (tarifs, participants, export)
   const chaine = s => {
     const total = s.billets.length;
     return '<div class="bi-conf"><button type="button" class="bi-conf-t" data-bi-ouvrir="' + esc(s.b.slug) + '"><span class="bi-pt-c" style="--c:' + bilCouleur(s.b.slug) + '"></span><b title="' + esc(bilCourt(s.b.titre)) + '">' + esc(bilAnnee(s.b.titre)) + "</b></button>" +
-      '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : billets au total, dont payants, dont avec réduction, dont invitations">' + maillon(total, "Billets au total", "", "conf", bilCouleur(s.b.slug)) +
+      '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : billets HelloAsso, dont payants, dont avec réduction, dont invitations">' + maillon(total, "Billets HelloAsso", "", "conf", bilCouleur(s.b.slug)) +
       maillon(s.payants, "Billets payants", bilPart(s.payants, total)) +
       maillon(s.reductions, "Billets avec réduction", "", "orange") + maillon(s.invitations, "Invitations", bilPart(s.invitations, total), "bleu") + "</ol></div>";
   };

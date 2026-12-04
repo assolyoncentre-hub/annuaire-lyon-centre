@@ -27,12 +27,12 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(page.locator(".bi-conf")).toHaveCount(3);
   await expect(page.locator(".bi-conf-t b")).toHaveText(["2027", "2027", "2026"]); // juste l'année
   await expect(chaine("Dîner").locator(".en-carte.conf")).toHaveCSS("border-top-color", "rgb(244, 114, 48)"); // contour à la couleur de la conférence
-  await expect(maillon("Dîner", "Billets au total")).toHaveText("5");
+  await expect(maillon("Dîner", "Billets HelloAsso")).toHaveText("5");
   // Payants (plein tarif) + avec réduction (tarif Enfant, moins cher) + invitations = total
   await expect(maillon("Dîner", "Billets payants")).toHaveText("3");
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Billets avec réduction" })).toContainText("1Billets avec réduction");
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Invitations" })).toContainText("1Invitations · 20 %");
-  await expect(maillon("Inspire", "Billets au total")).toHaveText("2");
+  await expect(maillon("Inspire", "Billets HelloAsso")).toHaveText("2");
   await expect(page.locator(".bi-chaine .bi-ecart")).toHaveCount(0); // pas de variation avec l'édition précédente
   // Fidélité : une barre par édition (la plus ancienne à gauche), revenus de l'édition précédente et nouveaux
   const fid = page.locator("#bi-fidelite svg");
@@ -69,7 +69,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await puce("Dîner des intervenants").click();
   await expect(puce("Dîner des intervenants")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".bi-conf")).toHaveCount(1);
-  await expect(maillon("Dîner", "Billets au total")).toHaveText("5");
+  await expect(maillon("Dîner", "Billets HelloAsso")).toHaveText("5");
   await expect(page.locator("#bi-rythme path")).toHaveCount(1);
   await expect(page.locator("#bi-fidelite")).toHaveCount(0); // fidélité : seulement à partir de deux conférences cochées
 
