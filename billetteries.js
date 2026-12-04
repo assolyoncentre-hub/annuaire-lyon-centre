@@ -136,7 +136,7 @@ function bilChaine(stats) {
   // Interrupteur : à gauche Billets, à droite Recettes (activé)
   const bascule = '<button type="button" class="bi-switch" role="switch" aria-checked="' + recettes + '" aria-label="Afficher le revenu plutôt que le nombre de billets" data-bi-vue>' +
     '<span class="g">Nombre</span><span class="piste" aria-hidden="true"><span class="pouce"></span></span><span class="d">Revenu</span></button>';
-  return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>' + (recettes ? "Recettes" : "Billets") + "</h2></div>" + bascule + "</div>" +
+  return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>' + "Billetterie" + "</h2></div>" + bascule + "</div>" +
     stats.map(chaine).join("") +
     // Explications en pied de section, sous un séparateur
     '<p class="bi-pied">' + (recettes ? "Montants payés pour les billets (options comprises), sans les annulés ni les dons. " : "Billets payés ou inscrits à la main, sans les annulés. ") +

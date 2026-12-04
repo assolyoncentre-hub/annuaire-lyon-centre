@@ -38,7 +38,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   const vue = page.getByRole("switch", { name: "Afficher le revenu plutôt que le nombre de billets" });
   await vue.click();
   await expect(vue).toHaveAttribute("aria-checked", "true");
-  await expect(page.locator("#bi-chaine h2")).toHaveText("Recettes");
+  await expect(page.locator("#bi-chaine h2")).toHaveText("Billetterie");
   await expect(maillon("Dîner", "Recettes HelloAsso")).toHaveText(/^50\s€$/);
   await expect(maillon("Dîner", "Payants")).toHaveText(/^45\s€$/);
   await expect(maillon("Dîner", "Avec réduction")).toHaveText(/^5\s€$/);
