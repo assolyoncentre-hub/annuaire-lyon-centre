@@ -74,6 +74,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(page.locator(".bi-conf")).toHaveCount(1);
   await expect(maillon("Dîner", "Billets au total")).toHaveText("5");
   await expect(page.locator("#bi-rythme path")).toHaveCount(1);
+  await expect(page.locator("#bi-fidelite")).toHaveCount(0); // fidélité : seulement à partir de deux conférences cochées
 
   // Détail : tarifs, participants (annulé en fin de liste), dons à part
   await page.locator('.bi-conf-t[data-bi-ouvrir="diner-paroissial"]').click();

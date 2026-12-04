@@ -172,6 +172,7 @@ function bilPersonnes(billets) {
   return gr;
 }
 function bilFidelite(stats) {
+  if (stats.length < 2) return ""; // une comparaison : au moins deux conférences cochées
   const mot = bilMode === "payeurs" ? "payeurs" : "participants";
   const bascule = '<div class="hi-filtres" role="group" aria-label="Compter les personnes">' + [["participants", "Participants"], ["payeurs", "Payeurs"]].map(([k, l]) =>
     '<button type="button" data-bi-mode="' + k + '" aria-pressed="' + (bilMode === k) + '">' + l + "</button>").join("") + "</div>";
