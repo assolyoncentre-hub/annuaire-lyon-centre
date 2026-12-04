@@ -134,24 +134,54 @@ function bilChaine(stats) {
     stats.map(chaine).join("") + "</section>";
 }
 
-// Fidélité : d'une édition à la précédente (la conférence datée juste avant), combien reviennent. Une personne est
-// reconnue par son prénom et son nom (majuscules, accents, tirets et espaces ignorés) ou, en mode payeur, par l'e-mail
-// du payeur (à défaut son nom) : un payeur compte une fois, quel que soit le nombre de billets qu'il a pris
-const bilCle = (prenom, nom) => { const n = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  return n(prenom) || n(nom) ? n(prenom) + "|" + n(nom) : ""; };
-const bilPersonnes = billets => new Set(billets.map(l => bilMode === "payeurs"
-  ? (String(l.payeur?.email || "").trim().toLowerCase() || bilCle(l.payeur?.prenom, l.payeur?.nom)) : bilCle(l.prenom, l.nom)).filter(Boolean));
+// Fidélité : d'une édition à la précédente (la conférence datée juste avant), combien reviennent. Une même personne est
+// reconnue comme dans l'import Enoria (enNorm : sans majuscules, accents, tirets, apostrophes ni espaces en trop), et en plus :
+// - participants : prénom et nom dans n'importe quel ordre (« GARNIER Antoine » = « Antoine Garnier »), ou, avec le même
+//   e-mail de payeur, un nom à deux lettres près (faute de frappe : « Matthieu » / « Mathieu », « Delaforêt » / « de Laforêt ») ;
+// - payeurs : même e-mail (majuscules ignorées) ou même nom, et un payeur compte une fois, quel que soit son nombre de billets.
+const bilMots = (...v) => enNorm(v.join(" ")).split(" ").filter(Boolean);
+function bilEcart(a, b) { // distance d'édition (Levenshtein), arrêtée au-delà de 2
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  let p = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const q = [i];
+    for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    p = q;
+  }
+  return p[b.length];
+}
+// Une personne : ses clés (nom aux mots triés, e-mail), et pour les fautes de frappe son nom collé et l'e-mail du payeur
+function bilPersonne(l) {
+  const mail = String(l.payeur?.email || "").trim().toLowerCase();
+  const mots = bilMode === "payeurs" ? bilMots(l.payeur?.prenom, l.payeur?.nom) : bilMots(l.prenom, l.nom);
+  const cles = new Set(mots.length ? ["n:" + [...mots].sort().join(" ")] : []);
+  if (bilMode === "payeurs" && mail) cles.add("m:" + mail);
+  return cles.size ? { cles, mails: new Set(mail ? [mail] : []), noms: new Set(mots.length ? [mots.join("")] : []) } : null;
+}
+const bilMeme = (a, b) => [...a.cles].some(k => b.cles.has(k)) || (bilMode !== "payeurs" && [...a.mails].some(m => b.mails.has(m)) &&
+  [...a.noms].some(x => [...b.noms].some(y => Math.min(x.length, y.length) >= 6 && bilEcart(x, y) <= 2)));
+// Personnes distinctes d'une édition : les billets d'une même personne regroupés
+function bilPersonnes(billets) {
+  const gr = [];
+  for (const l of billets) {
+    const p = bilPersonne(l);
+    if (!p) continue;
+    const g = gr.find(x => bilMeme(x, p));
+    if (g) for (const k of ["cles", "mails", "noms"]) p[k].forEach(v => g[k].add(v)); else gr.push(p);
+  }
+  return gr;
+}
 function bilFidelite(stats) {
   const mot = bilMode === "payeurs" ? "payeurs" : "participants";
   const bascule = '<div class="hi-filtres" role="group" aria-label="Compter les personnes">' + [["participants", "Participants"], ["payeurs", "Payeurs"]].map(([k, l]) =>
     '<button type="button" data-bi-mode="' + k + '" aria-pressed="' + (bilMode === k) + '">' + l + "</button>").join("") + "</div>";
   const titre = '<section class="en-sec" id="bi-fidelite"><div class="en-sec-t"><div><h2>Fidélité</h2><p>' +
-    (bilMode === "payeurs" ? "Payeurs (par e-mail) déjà venus à l'édition précédente, et nouveaux." : "Participants (par prénom et nom) déjà venus à l'édition précédente, et nouveaux.") + "</p></div>" + bascule + "</div>";
+    (bilMode === "payeurs" ? "Payeurs (par e-mail ou nom) déjà venus à l'édition précédente, et nouveaux." : "Participants (par prénom et nom, fautes de frappe comprises) déjà venus à l'édition précédente, et nouveaux.") + "</p></div>" + bascule + "</div>";
   // Éditions de la sélection, de la plus ancienne à la plus récente
   const ed = [...stats].reverse().map(s => {
     const ici = bilPersonnes(s.billets), avant = s.prec ? bilPersonnes(s.prec.billets) : null;
-    const revenus = avant ? [...ici].filter(k => avant.has(k)).length : 0;
-    return { s, total: ici.size, revenus, nouveaux: ici.size - revenus, avant: avant?.size, taux: avant ? bilPart(revenus, avant.size) : null };
+    const revenus = avant ? ici.filter(p => avant.some(q => bilMeme(p, q))).length : 0;
+    return { s, total: ici.length, revenus, nouveaux: ici.length - revenus, avant: avant?.length, taux: avant ? bilPart(revenus, avant.length) : null };
   });
   const maxN = Math.max(1, ...ed.map(e => e.total));
   const W = matchMedia("(max-width: 520px)").matches ? 380 : 720, H = 260, g = 10, h = 26, b = 44;

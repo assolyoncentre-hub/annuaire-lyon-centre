@@ -79,7 +79,7 @@ module.exports = {
     { slug: "kermesse", titre: "Conférence Lyon Centre 2026 – Inspire le monde", etat: "publiee", debut: -160, fin: -160, lieu: "Cour de l'école Saint-Jean, 69005 Lyon",
       tarifs: [{ id: 5, nom: "Repas", prix: 1200, type: "billet" }],
       lignes: [
-        { id: 301, type: "billet", etat: "paye", tarif: "Repas", prenom: "Julia", nom: "Delorme", montant: 1200, payeur: { prenom: "Julia", nom: "Delorme", email: "julia@example.org" }, commande: 9201, jours: -170 },
+        { id: 301, type: "billet", etat: "paye", tarif: "Repas", prenom: "Magalie", nom: "Delaforet", montant: 1200, payeur: { prenom: "Magalie", nom: "Delaforet", email: "magali@example.org" }, commande: 9201, jours: -170 },
         { id: 302, type: "billet", etat: "paye", tarif: "Repas", prenom: "CLAIRE", nom: "Roux", montant: 1200, payeur: { prenom: "Antoine", nom: "Garnier", email: "Antoine@example.org" }, commande: 9202, jours: -165 },
       ] },
   ],

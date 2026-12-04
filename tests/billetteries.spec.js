@@ -42,13 +42,14 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   // Fidélité : une barre par édition (la plus ancienne à gauche), revenus de l'édition précédente et nouveaux
   const fid = page.locator("#bi-fidelite svg");
   await expect(fid.locator("rect")).toHaveCount(6);
-  // Participants reconnus par prénom et nom (« CLAIRE Roux » = « Claire Roux ») : 1 des 2 de 2026 revient au Dîner
-  await expect(fid).toHaveAttribute("aria-label", /Dîner des intervenants : 5 participants, dont 1 revenus \(50 % des 2 de l'édition précédente\) et 4 nouveaux/);
+  // Participants reconnus par prénom et nom (« CLAIRE Roux » = « Claire Roux »), et avec le même payeur à une faute près
+  // (« Magalie Delaforet » = « Magali de Laforêt ») : les 2 de 2026 reviennent au Dîner
+  await expect(fid).toHaveAttribute("aria-label", /Dîner des intervenants : 5 participants, dont 2 revenus \(100 % des 2 de l'édition précédente\) et 3 nouveaux/);
   await expect(fid).toContainText("1re édition");
-  // Payeurs reconnus par e-mail (majuscules ignorées) ; un payeur compte une fois pour plusieurs billets
+  // Payeurs reconnus par e-mail (majuscules ignorées) ou par nom ; un payeur compte une fois pour plusieurs billets
   await page.locator('[data-bi-mode="payeurs"]').click();
   await expect(page.locator('[data-bi-mode="payeurs"]')).toHaveAttribute("aria-pressed", "true");
-  await expect(fid).toHaveAttribute("aria-label", /Dîner des intervenants : 3 payeurs, dont 1 revenus \(50 % des 2 de l'édition précédente\) et 2 nouveaux/);
+  await expect(fid).toHaveAttribute("aria-label", /Dîner des intervenants : 3 payeurs, dont 2 revenus \(100 % des 2 de l'édition précédente\) et 1 nouveaux/);
   await page.locator('[data-bi-mode="participants"]').click();
   // Billets cumulés : une courbe par conférence, de 6 mois avant au jour J
   await expect(page.locator("#bi-rythme path")).toHaveCount(3);
