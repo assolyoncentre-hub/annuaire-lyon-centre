@@ -69,6 +69,9 @@ const bilCourt = t => t.replace(/^conf[ée]rence lyon centre\s*/i, "").replace(/
 // Année de l'édition (titre de chaque chaîne), à défaut le nom court
 const bilAnnee = t => (t.match(/\b(19|20)\d\d\b/) || [bilCourt(t)])[0];
 const bilOrdre = () => [...bil.billetteries].sort((a, b) => (b.debut || "9").localeCompare(a.debut || "9")); // la plus récente en tête
+// Texte lisible sur une couleur de conférence : noir ou blanc, selon le meilleur contraste
+const bilEncre = hex => { const l = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  const L = .2126 * l[0] + .7152 * l[1] + .0722 * l[2]; return (L + .05) / .05 >= 1.05 / (L + .05) ? "#0e0f17" : "#fff"; };
 const bilCouleur = slug => { const o = [...bil.billetteries].sort((a, b) => (a.debut || "9").localeCompare(b.debut || "9")).findIndex(b => b.slug === slug); return BIL_COULEURS[o % BIL_COULEURS.length]; };
 
 function bilChargerDonnees(slugs) {
@@ -92,7 +95,7 @@ function bilRenderIndicateurs(el, erreur) {
   const pret = utiles.every(b => bilDonnees[b.slug]);
 
   const puces = '<div class="bi-choix" role="group" aria-label="Conférences à comparer">' + toutes.map(b =>
-    '<button type="button" class="chip" data-bi-sel="' + esc(b.slug) + '" aria-pressed="' + bilSel.has(b.slug) + '" style="--c:' + bilCouleur(b.slug) + '"><span class="dot"></span>' + esc(bilCourt(b.titre)) + "</button>").join("") + "</div>";
+    '<button type="button" class="chip" data-bi-sel="' + esc(b.slug) + '" aria-pressed="' + bilSel.has(b.slug) + '" style="--c:' + bilCouleur(b.slug) + ";--ci:" + bilEncre(bilCouleur(b.slug)) + '"><span class="dot"></span>' + esc(bilCourt(b.titre)) + "</button>").join("") + "</div>";
   if (!pret) { el.innerHTML = '<div class="en">' + erreur + bilLu(bil) + puces + '<p class="bi-attente" role="status">Calcul des indicateurs…</p></div>'; return; }
 
   // Billets valides (payés ou inscrits à la main) de chaque conférence ; invitation = billet à 0 €
