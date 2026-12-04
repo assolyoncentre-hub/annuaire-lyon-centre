@@ -103,16 +103,17 @@ const bilPart = (n, sur) => sur ? Math.round(n * 100 / sur) + " %" : "–";
 
 // La chaîne : billets au total > billets payants > invitations, pour la sélection, puis par conférence
 function bilChaine(stats) {
-  const total = stats.reduce((x, s) => x + s.billets.length, 0), payants = stats.reduce((x, s) => x + s.payants, 0), inv = total - payants;
   const maillon = (n, l, part, c = "") => '<li><div class="en-carte ' + c + '"><span class="n">' + bilNb(n) + '</span><span class="l">' + l + (part ? " · " + part : "") + "</span></div></li>";
-  const ligne = s => '<button type="button" class="bi-comp" data-bi-ouvrir="' + esc(s.b.slug) + '"><span class="bi-nom"><span class="bi-pt-c" style="--c:' + bilCouleur(s.b.slug) + '"></span><span><b>' + esc(bilCourt(s.b.titre)) + "</b>" +
-    '<span class="bi-m">' + esc(bilDates(s.b)) + "</span></span></span>" +
-    '<span data-l="Total">' + bilNb(s.billets.length) + '</span><span data-l="Payants">' + bilNb(s.payants) + '</span><span data-l="Invitations">' + bilNb(s.invitations) + "</span></button>";
+  // Une chaîne par conférence cochée, la plus récente en tête ; son nom ouvre son détail (tarifs, participants, export)
+  const chaine = s => {
+    const total = s.billets.length;
+    return '<div class="bi-conf"><button type="button" class="bi-conf-t" data-bi-ouvrir="' + esc(s.b.slug) + '"><span class="bi-pt-c" style="--c:' + bilCouleur(s.b.slug) + '"></span><b>' + esc(bilCourt(s.b.titre)) + "</b>" +
+      '<span class="bi-m">' + esc(bilDates(s.b)) + "</span></button>" +
+      '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : billets au total, dont payants, dont invitations">' + maillon(total, "Billets au total", "", "vert") +
+      maillon(s.payants, "Billets payants", bilPart(s.payants, total)) + maillon(s.invitations, "Invitations", bilPart(s.invitations, total), "bleu") + "</ol></div>";
+  };
   return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>Billets</h2><p>Billets payés ou inscrits à la main, sans les annulés ; une invitation est un billet à 0 €.</p></div></div>' +
-    '<ol class="bi-chaine" aria-label="Billets au total, dont payants, dont invitations">' + maillon(total, "Billets au total", "", "vert") + maillon(payants, "Billets payants", bilPart(payants, total)) +
-      maillon(inv, "Invitations", bilPart(inv, total), "bleu") + "</ol>" +
-    (stats.length > 1 ? '<div class="bi-comp bi-th" aria-hidden="true"><span>Conférence</span><span>Total</span><span>Payants</span><span>Invitations</span></div>' + stats.map(ligne).join("")
-      : stats.map(ligne).join("")) + "</section>";
+    stats.map(chaine).join("") + "</section>";
 }
 
 // Récapitulatif par tarif (tarifs de même nom regroupés sur la sélection) : nombre de billets et valeur

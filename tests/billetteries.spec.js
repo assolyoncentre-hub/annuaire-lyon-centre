@@ -19,12 +19,15 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(page.locator(".bi-choix .chip")).toHaveText(["2027 – Pass week-end", "2027 – Dîner des intervenants", "2026 – Inspire le monde"]);
   await expect(page.locator('.bi-choix .chip[aria-pressed="true"]')).toHaveCount(3);
   await expect(page.locator(".bi-choix .chip", { hasText: "Concert" })).toHaveCount(0); // autres billetteries : jamais affichées
-  // La chaîne : total > payants > invitations (billet à 0 €), sans les annulés
-  const maillon = l => page.locator(".bi-chaine .en-carte", { hasText: l }).locator(".n");
-  await expect(maillon("Billets au total")).toHaveText("8");
-  await expect(maillon("Billets payants")).toHaveText("7");
-  await expect(page.locator(".bi-chaine .en-carte", { hasText: "Invitations" })).toContainText("1Invitations · 13 %");
-  await expect(page.locator("#bi-chaine button.bi-comp")).toHaveCount(3);
+  // La chaîne total › payants › invitations (billet à 0 €, sans les annulés) : une par conférence cochée
+  const chaine = n => page.locator(".bi-conf", { hasText: n });
+  const maillon = (n, l) => chaine(n).locator(".bi-chaine .en-carte", { hasText: l }).locator(".n");
+  await expect(page.locator(".bi-conf")).toHaveCount(3);
+  await expect(page.locator(".bi-conf-t b")).toHaveText(["2027 – Pass week-end", "2027 – Dîner des intervenants", "2026 – Inspire le monde"]);
+  await expect(maillon("Dîner", "Billets au total")).toHaveText("5");
+  await expect(maillon("Dîner", "Billets payants")).toHaveText("4");
+  await expect(chaine("Dîner").locator(".en-carte", { hasText: "Invitations" })).toContainText("1Invitations · 20 %");
+  await expect(maillon("Inspire", "Billets au total")).toHaveText("2");
   // Billets cumulés : une courbe par conférence, de 6 mois avant au jour J
   await expect(page.locator("#bi-rythme path")).toHaveCount(3);
   await expect(page.locator("#bi-rythme svg text").first()).toBeAttached();
@@ -42,13 +45,12 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await puce("Inspire le monde").click();
   await puce("Dîner des intervenants").click();
   await expect(puce("Dîner des intervenants")).toHaveAttribute("aria-pressed", "true");
-  await expect(maillon("Billets au total")).toHaveText("5");
-  await expect(maillon("Billets payants")).toHaveText("4");
+  await expect(page.locator(".bi-conf")).toHaveCount(1);
+  await expect(maillon("Dîner", "Billets au total")).toHaveText("5");
   await expect(page.locator("#bi-rythme path")).toHaveCount(1);
-  await expect(page.locator("#bi-chaine .bi-th")).toHaveCount(0);
 
   // Détail : tarifs, participants (annulé en fin de liste), dons à part
-  await page.locator('#bi-chaine [data-bi-ouvrir="diner-paroissial"]').click();
+  await page.locator('.bi-conf-t[data-bi-ouvrir="diner-paroissial"]').click();
   await expect(page.locator(".bi-tete h2")).toContainText("Dîner des intervenants");
   await expect(page.locator(".bi-tete")).toContainText("Salle Saint-Paul");
   await expect(carte("Billets vendus")).toHaveText("5");
@@ -81,7 +83,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
 
   // Retour à la liste ; lecture seule : seulement des lectures
   await page.locator('[data-bi="retour"]').click();
-  await expect(page.locator(".bi-chaine")).toBeVisible();
+  await expect(page.locator("#bi-chaine")).toBeVisible();
   // Lecture seule : uniquement des lectures de la fonction
   expect(new Set((await calls(page, "billetteries")).map(c => c.arg))).toEqual(new Set([null, "diner-paroissial", "pelerinage-fourviere", "kermesse"]));
 });
@@ -94,7 +96,7 @@ test("billetteries : clés API pas encore enregistrées", async ({ open, page })
   await expect(page.locator(".bi-etapes")).toContainText("HELLOASSO_CLIENT_SECRET");
   await page.evaluate(() => { window.__S.billetteriesNonConfigure = false; });
   await page.locator('[data-bi="actualiser"]').click();
-  await expect(page.locator(".bi-chaine")).toBeVisible();
+  await expect(page.locator("#bi-chaine")).toBeVisible();
 });
 
 test("billetteries : réservées aux administrateurs", async ({ open, page }) => {
