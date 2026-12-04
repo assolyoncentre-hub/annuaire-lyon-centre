@@ -25,7 +25,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   const maillon = (n, l) => chaine(n).locator(".bi-chaine .en-carte", { hasText: l }).locator(".n");
   await expect(page.locator(".bi-conf")).toHaveCount(3);
   await expect(page.locator(".bi-conf-t b")).toHaveText(["2027", "2027", "2026"]); // juste l'année
-  await expect(chaine("Dîner").locator(".en-carte.conf")).toHaveCSS("border-top-color", "rgb(244, 114, 48)"); // contour à la couleur de la conférence
+  await expect(chaine("Dîner").locator(".en-carte.conf")).toHaveCSS("border-top-color", "rgb(146, 68, 29)"); // contour à la couleur de la conférence
   await expect(maillon("Dîner", "Billets au total")).toHaveText("5");
   // Payants (plein tarif) + avec réduction (tarif Enfant, moins cher) + invitations = total
   await expect(maillon("Dîner", "Billets payants")).toHaveText("3");
