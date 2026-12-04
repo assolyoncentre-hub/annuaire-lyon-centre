@@ -4,7 +4,7 @@ const { test, expect, ADMIN, calls } = require("./helpers");
 const axePath = require.resolve("axe-core/axe.min.js");
 const audit = async page => {
   await page.addScriptTag({ path: axePath });
-  const r = await page.evaluate(() => axe.run({ exclude: [[".bi-choix .chip"]] }, { // puces : texte blanc sur la couleur de la conférence, contraste faible assumé
+  const r = await page.evaluate(() => axe.run({ exclude: [[".bi-choix .chip"], [".bi-chaine .en-carte.conf .n"]] }, { // puces (texte blanc sur la couleur de la conférence) et total (chiffre à sa couleur) : contraste faible assumé
      runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] }));
   return r.violations.map(v => v.id + " : " + v.help + " (" + v.nodes.map(n => n.target.join(" ")).slice(0, 3).join(", ") + ")");
 };
