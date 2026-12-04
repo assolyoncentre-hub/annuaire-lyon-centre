@@ -84,7 +84,7 @@ function bilRenderIndicateurs(el, erreur) {
   for (const k of [...bilSel]) if (!toutes.some(b => b.slug === k)) bilSel.delete(k);
   if (!bilSel.size) bilSel.add(toutes[0].slug);
   const choisies = toutes.filter(b => bilSel.has(b.slug));
-  // Édition précédente de chaque conférence cochée (la conférence datée juste avant elle, cochée ou non), pour l'écart
+  // Édition précédente de chaque conférence cochée (la conférence datée juste avant elle, cochée ou non), pour la fidélité
   const precedente = b => b.debut ? toutes.slice(toutes.indexOf(b) + 1).find(x => x.debut && x.debut < b.debut) : null;
   const utiles = [...new Set(choisies.flatMap(b => [b, precedente(b)]).filter(Boolean))];
   bilChargerDonnees(utiles.map(b => b.slug));
@@ -115,20 +115,14 @@ const bilPart = (n, sur) => sur ? Math.round(n * 100 / sur) + " %" : "–";
 
 // La chaîne : billets au total > billets payants > billets avec réduction > invitations, pour la sélection, puis par conférence
 function bilChaine(stats) {
-  // Écart discret avec l'édition précédente : « +125 vs 2026 » (année tirée du titre, sinon son nom court)
-  const ecart = (n, avant, p) => {
-    if (avant == null) return "";
-    const d = n - avant, nom = bilAnnee(p.b.titre);
-    return '<span class="bi-ecart" title="' + esc(bilNb(avant) + " pour " + bilCourt(p.b.titre)) + '">' + (d > 0 ? "+" : d < 0 ? "−" : "±") + bilNb(Math.abs(d)) + " vs " + esc(nom) + "</span>";
-  };
-  const maillon = (n, l, part, c = "", avant, p, couleur) => '<li><div class="en-carte ' + c + '"' + (couleur ? ' style="--c:' + couleur + '"' : "") + '><span class="n">' + bilNb(n) + '</span><span class="l">' + l + (part ? " · " + part : "") + "</span>" + ecart(n, avant, p) + "</div></li>";
+  const maillon = (n, l, part, c = "", couleur) => '<li><div class="en-carte ' + c + '"' + (couleur ? ' style="--c:' + couleur + '"' : "") + '><span class="n">' + bilNb(n) + '</span><span class="l">' + l + (part ? " · " + part : "") + "</span></div></li>";
   // Une chaîne par conférence cochée, la plus récente en tête ; son nom ouvre son détail (tarifs, participants, export)
   const chaine = s => {
     const total = s.billets.length;
     return '<div class="bi-conf"><button type="button" class="bi-conf-t" data-bi-ouvrir="' + esc(s.b.slug) + '"><span class="bi-pt-c" style="--c:' + bilCouleur(s.b.slug) + '"></span><b title="' + esc(bilCourt(s.b.titre)) + '">' + esc(bilAnnee(s.b.titre)) + "</b></button>" +
-      '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : billets au total, dont payants, dont avec réduction, dont invitations">' + maillon(total, "Billets au total", "", "conf", s.prec?.billets.length, s.prec, bilCouleur(s.b.slug)) +
-      maillon(s.payants, "Billets payants", bilPart(s.payants, total), "", s.prec?.payants, s.prec) +
-      maillon(s.reductions, "Billets avec réduction", "", "orange", s.prec?.reductions, s.prec) + maillon(s.invitations, "Invitations", bilPart(s.invitations, total), "bleu", s.prec?.invitations, s.prec) + "</ol></div>";
+      '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : billets au total, dont payants, dont avec réduction, dont invitations">' + maillon(total, "Billets au total", "", "conf", bilCouleur(s.b.slug)) +
+      maillon(s.payants, "Billets payants", bilPart(s.payants, total)) +
+      maillon(s.reductions, "Billets avec réduction", "", "orange") + maillon(s.invitations, "Invitations", bilPart(s.invitations, total), "bleu") + "</ol></div>";
   };
   return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>Billets</h2><p>Billets payés ou inscrits à la main, sans les annulés. Payant : au plein tarif ; avec réduction : code promo ou tarif moins cher ; invitation : billet à 0 €.</p></div></div>' +
     stats.map(chaine).join("") + "</section>";

@@ -33,12 +33,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Billets avec réduction" })).toContainText("1Billets avec réduction");
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Invitations" })).toContainText("1Invitations · 20 %");
   await expect(maillon("Inspire", "Billets au total")).toHaveText("2");
-  // Écart discret avec l'édition précédente (cochée ou non) ; aucun pour la plus ancienne
-  const ecart = (n, l) => chaine(n).locator(".bi-chaine .en-carte", { hasText: l }).locator(".bi-ecart");
-  await expect(ecart("Pass week-end", "Billets au total")).toHaveText("−4 vs 2027");
-  await expect(ecart("Dîner", "Billets au total")).toHaveText("+3 vs 2026");
-  await expect(ecart("Dîner", "Invitations")).toHaveText("+1 vs 2026");
-  await expect(chaine("Inspire").locator(".bi-ecart")).toHaveCount(0);
+  await expect(page.locator(".bi-chaine .bi-ecart")).toHaveCount(0); // pas de variation avec l'édition précédente
   // Fidélité : une barre par édition (la plus ancienne à gauche), revenus de l'édition précédente et nouveaux
   const fid = page.locator("#bi-fidelite svg");
   await expect(fid.locator("rect")).toHaveCount(6);
