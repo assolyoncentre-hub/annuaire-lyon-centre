@@ -1035,6 +1035,20 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 /* Barre sous l'en-tête (Entraide, Administration) : le bouton principal est bleu, le choix affiché (secondaire) est noir */
 #entr-ask, #add-btn { background: var(--brand); }
 .accoles .tab[aria-current="page"] .entr-pastille { box-shadow: 0 0 0 1.5px #fff; }
+/* Administration sur ordinateur : menu en colonne à gauche, la liste choisie à droite */
+@media (min-width: 861px) {
+  #admin-body:not([hidden]) { display: grid; grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 28px; align-items: start; padding-top: 20px; }
+  #admin-body .admin-top { display: contents; }
+  #admin-body .accoles { grid-column: 1; grid-row: 1 / span 4; position: sticky; top: 16px; flex-direction: column; align-items: stretch; }
+  #admin-body .accoles .tab { width: 100%; margin: -1.5px 0 0; justify-content: flex-start; }
+  #admin-body .accoles .tab:first-child { margin-top: 0; border-radius: 8px 8px 0 0; }
+  #admin-body .accoles .tab:last-child, #admin-body .accoles .tab:has(+ .tab[hidden]) { border-radius: 0 0 8px 8px; }
+  #admin-body #add-btn { grid-column: 2; grid-row: 1; justify-self: start; }
+  #admin-body #add-btn[hidden] { display: none; }
+  #admin-body .admin-tools { grid-column: 2; grid-row: 2; margin-top: 0; }
+  #admin-body #add-btn:not([hidden]) ~ .admin-tools { margin-top: 12px; }
+  #admin-body #admin-list { grid-column: 2; grid-row: 3; }
+}
 /* Filtre « À valider » de la modération : pastille rouge s'il reste au moins une demande */
 #entr-filters .afilter { display: inline-flex; align-items: center; }
 #entr-filters .afilter[aria-pressed="true"] .entr-pastille { box-shadow: 0 0 0 1.5px #fff; }
