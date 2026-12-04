@@ -63,7 +63,7 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   const pop = page.getByRole("dialog", { name: "Avec réduction" });
   await expect(pop).toBeVisible();
   await expect(pop.locator("#bi-m-title")).toBeFocused();
-  await expect(pop.locator("thead th")).toHaveText(["Nom", "Prénom", "E-mail du payeur", "Tarif", "Réduction", "Prix payé", "Don de la commande", "Billets de la commande", "Date d'achat"]);
+  await expect(pop.locator("thead th")).toHaveText(["Nom", "Prénom", "E-mail du payeur", "Tarif", "Réduction", "Prix payé", "Don de la commande", "Billets de la commande", "Date d'achat", "Mon code postal"]);
   await expect(pop.locator("tbody tr")).toHaveCount(1);
   await expect(pop.locator("tbody tr").first()).toContainText("Garnier");
   await expect(pop.locator("tbody tr").first()).toContainText("antoine@example.org");
@@ -75,7 +75,8 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await chaine("Dîner").locator(".en-carte.conf").click();
   await expect(page.getByRole("dialog", { name: "Tous les billets" }).locator("tbody tr")).toHaveCount(5);
   // Les questions de la billetterie deviennent des colonnes, et le tableau se télécharge en CSV
-  await expect(page.locator("#bi-modal thead th").last()).toHaveText("Régime alimentaire");
+  await expect(page.locator("#bi-modal thead")).toContainText("Régime alimentaire");
+  await expect(page.locator("#bi-modal thead")).toContainText("Mon code postal");
   await expect(page.locator("#bi-modal tbody")).toContainText("Végétarien");
   // Don fait dans la même commande : rappelé sur ses 3 billets, compté une fois au total
   await expect(page.locator("#bi-modal tbody tr", { hasText: "Léa" })).toContainText(/20\s€/);
@@ -107,6 +108,14 @@ test("billetteries : sélection des conférences, indicateurs, détail d'un év�
   await expect(inter).toHaveAttribute("aria-checked", "true");
   await expect(fid).toHaveAttribute("aria-label", /Dîner des intervenants : 3 payeurs, dont 2 revenus \(100 % des 2 de l'édition précédente\) et 1 nouveaux/);
   await inter.click();
+  // D'où viennent-ils ? Département lu dans la réponse « code postal » : 69100 et « 69002 Lyon » → Rhône, 1000 → Ain (zéro
+  // perdu), 20090 → Corse-du-Sud, « Lyon » → non renseigné
+  const origine = page.locator("#bi-origine");
+  await expect(origine.locator(".bi-phrase")).toHaveText("Rhône (69) : 50 % des participants.");
+  await expect(origine.locator(".bi-dep li .nm")).toHaveText(["Rhône", "Ain", "Corse-du-Sud", "Isère", "Non renseigné ou étranger"]);
+  await expect(origine.locator('path[data-dep="69"]')).toHaveClass("on");
+  await expect(origine.locator('path[data-dep="75"]')).not.toHaveClass("on");
+  await expect(origine.locator(".bi-dep-d > .bi-m")).toHaveText("7 codes postaux reconnus sur 8 participants.");
   // Billets cumulés : une courbe par conférence, du premier billet vendu au jour J
   await expect(page.locator("#bi-rythme path")).toHaveCount(3);
   await expect(page.locator("#bi-rythme svg text").first()).toBeAttached();

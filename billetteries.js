@@ -120,7 +120,7 @@ function bilRenderIndicateurs(el, erreur) {
   };
   const stats = choisies.map(b => { const p = precedente(b); return { ...chiffres(b), prec: p ? chiffres(p) : null }; });
   bilStats = new Map(stats.map(s => [s.b.slug, s]));
-  el.innerHTML = '<div class="en">' + erreur + puces + bilChaine(stats) + bilFidelite(stats) + bilRythme(stats) + bilTarifs(stats) + "</div>";
+  el.innerHTML = '<div class="en">' + erreur + puces + bilChaine(stats) + bilFidelite(stats) + bilOrigine(stats) + bilRythme(stats) + bilTarifs(stats) + "</div>";
 }
 
 const bilNb = n => n.toLocaleString("fr-FR");
@@ -231,6 +231,56 @@ function bilFidelite(stats) {
   return titre + '<div class="bi-graphe">' + legende + '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("Fidélité des " + mot + ". " + resume) + '">' +
     '<line x1="' + g + '" x2="' + (W - g) + '" y1="' + (H - b) + '" y2="' + (H - b) + '" class="bi-grille"/>' + barres + taux + "</svg></div>" +
     '<p class="bi-pied">Pourcentage : part des ' + mot + " de l'édition précédente revenus.</p></section>";
+}
+
+// D'où viennent-ils ? Département de chaque participant, lu dans sa réponse à la question « code postal » de la billetterie
+// (libellé libre : « Mon code postal », « Votre code postal »…). À la française : les 2 premiers chiffres ; 4 chiffres = zéro de
+// tête perdu (1000 → 01) ; Corse 2A (200xx, 201xx) / 2B ; outre-mer sur 3 chiffres (971…) ; le reste : non renseigné ou étranger
+const BIL_OUTREMER = { 971: "Guadeloupe", 972: "Martinique", 973: "Guyane", 974: "La Réunion", 975: "Saint-Pierre-et-Miquelon", 976: "Mayotte",
+  977: "Saint-Barthélemy", 978: "Saint-Martin", 986: "Wallis-et-Futuna", 987: "Polynésie française", 988: "Nouvelle-Calédonie" };
+function bilDepartement(l) {
+  const r = (l.champs || []).find(c => /code\s*postal/i.test(c.nom))?.reponse;
+  const m = String(r ?? "").trim().match(/(?:^|\D)(\d{4,5})(?!\d)/);
+  if (!m) return null;
+  const cp = m[1].padStart(5, "0"), d = cp.slice(0, 2);
+  if (d === "20") return +cp.slice(2, 3) <= 1 ? "2A" : "2B";
+  if (d === "97" || d === "98") return BIL_OUTREMER[cp.slice(0, 3)] ? cp.slice(0, 3) : null;
+  return DEPARTEMENTS[d] ? d : null;
+}
+const bilNomDep = d => DEPARTEMENTS[d]?.[0] || BIL_OUTREMER[d] || d;
+function bilOrigine(stats) {
+  const titre = '<section class="en-sec" id="bi-origine"><div class="en-sec-t"><div><h2>D\'où viennent-ils ?</h2><p>Département de chaque participant, d\'après le code postal donné à l\'inscription' +
+    (stats.length > 1 ? ", sur les " + stats.length + " conférences cochées" : "") + ".</p></div></div>";
+  const billets = stats.flatMap(s => s.billets);
+  const avecQuestion = billets.filter(l => (l.champs || []).some(c => /code\s*postal/i.test(c.nom)));
+  if (!avecQuestion.length) return titre + '<div class="empty">Pas de question « code postal » dans cette billetterie.</div></section>';
+  const nb = new Map(); let inconnus = 0;
+  for (const l of billets) { const d = bilDepartement(l); if (d) nb.set(d, (nb.get(d) || 0) + 1); else inconnus++; }
+  const total = billets.length, connus = total - inconnus;
+  const tri = [...nb].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const max = Math.max(1, ...nb.values());
+  // Teinte selon une échelle logarithmique : le département du lieu écrase les autres, qu'on veut voir quand même
+  const teinte = n => (0.12 + 0.88 * Math.log(1 + n) / Math.log(1 + max)).toFixed(2);
+  const carte = Object.entries(DEPARTEMENTS).map(([d, [nom, tr]]) => {
+    const n = nb.get(d) || 0;
+    return '<path d="' + tr + '" class="' + (n ? "on" : "") + '"' + (n ? ' fill-opacity="' + teinte(n) + '"' : "") + ' data-dep="' + d + '"><title>' +
+      esc(nom + " (" + d + ") : " + (n ? bilPluriel(n, "participant", "participants") + " · " + bilPart(n, total) : "aucun participant")) + "</title></path>";
+  }).join("");
+  const outremer = tri.filter(([d]) => BIL_OUTREMER[d]).reduce((t, [, n]) => t + n, 0);
+  // Réponse en une phrase : le premier département, ou les premiers jusqu'à la moitié des participants
+  const tete = []; let cumul = 0;
+  for (const [d, n] of tri) { if (cumul >= total / 2 || tete.length === 3) break; tete.push([d, n]); cumul += n; }
+  // (sans article : « du Rhône », « de l'Ain », « des Yvelines »… ne se déduisent pas du nom)
+  const phrase = tri.length ? tete.map(([d]) => esc(bilNomDep(d)) + " (" + d + ")").join(", ").replace(/, ([^,]*)$/, " et $1") + " : " + bilPart(cumul, total) + " des participants." : "";
+  const ligne = (code, nom, n, cls = "") => '<li class="' + cls + '"><span class="c">' + esc(code) + '</span><span class="nm">' + esc(nom) + '</span><span class="v"><b>' + bilNb(n) + "</b> · " + bilPart(n, total) + "</span>" +
+    '<span class="barre" aria-hidden="true"><span style="width:' + (n / max * 100).toFixed(1) + '%"></span></span></li>';
+  const top = tri.slice(0, 8), autres = tri.slice(8).reduce((t, [, n]) => t + n, 0);
+  const liste = '<ol class="bi-dep">' + top.map(([d, n]) => ligne(d, bilNomDep(d), n)).join("") +
+    (autres ? ligne("", (tri.length - 8) + " autres départements", autres, "gris") : "") + (inconnus ? ligne("", "Non renseigné ou étranger", inconnus, "gris") : "") + "</ol>";
+  const resume = tri.slice(0, 10).map(([d, n]) => bilNomDep(d) + " (" + d + ") " + n).join(", ");
+  return titre + '<div class="bi-origine"><figure class="bi-carte"><svg viewBox="0 0 560 539" role="img" aria-label="' + esc("Carte des départements d'origine. " + resume) + '">' + carte + "</svg>" +
+      (outremer ? '<figcaption>Outre-mer : ' + bilNb(outremer) + "</figcaption>" : "") + "</figure>" +
+    '<div class="bi-dep-d"><p class="bi-phrase">' + phrase + '</p>' + liste + '<p class="bi-m">' + bilNb(connus) + " codes postaux reconnus sur " + bilNb(total) + " participants.</p></div></div></section>";
 }
 
 // Récapitulatif par tarif (tarifs de même nom regroupés sur la sélection) : nombre de billets et valeur

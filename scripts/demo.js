@@ -3,8 +3,8 @@
 // Connexion : administrateur « admin@example.org » ou adresses des responsables du site (droits Voir et Modérer l'entraide),
 // ou un leader des données ; code 123456.
 // Clé versionnée : changer de version efface les données de démo enregistrées par une version précédente.
-const KEY = "annuaire-dev:donnees-v6";
-try { for (const k of ["", "-v2", "-v3", "-v4", "-v5"]) localStorage.removeItem("annuaire-dev:donnees" + k); } catch { /* stockage indisponible */ }
+const KEY = "annuaire-dev:donnees-v7";
+try { for (const k of ["", "-v2", "-v3", "-v4", "-v5", "-v6"]) localStorage.removeItem("annuaire-dev:donnees" + k); } catch { /* stockage indisponible */ }
 // Connexion gardée d'un rechargement à l'autre, comme Supabase garde la session dans le navigateur
 const SESSION = "annuaire-dev:session";
 let saved = null, moi = null;
