@@ -321,10 +321,9 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 .bi-conf-t { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; width: 100%; margin: 0; padding: 12px 18px 10px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
 .bi-conf-t .bi-pt-c { margin-right: 0; }
 .bi-chaine .en-carte.conf { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); } .bi-chaine .en-carte.conf .n { color: #1d6b3a; }
-.bi-conf-t .bi-m { margin: 0; }
 @media (hover: hover) { .bi-conf-t:hover b { color: var(--brand); text-decoration: underline; } }
 .bi-conf-t:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-@media (max-width: 520px) { .bi-conf-t { padding: 12px 16px 8px; } .bi-conf-t .bi-m { flex-basis: 100%; } }
+@media (max-width: 520px) { .bi-conf-t { padding: 12px 16px 8px; } }
 .bi-chaine { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; margin: 0; padding: 0 18px 16px; list-style: none; counter-reset: none; }
 .bi-chaine > li { position: relative; display: grid; }
 .bi-chaine > li + li::before { content: "›"; position: absolute; left: -20px; top: 50%; transform: translateY(-50%); color: var(--muted); font: 700 22px/1 Montserrat, sans-serif; }

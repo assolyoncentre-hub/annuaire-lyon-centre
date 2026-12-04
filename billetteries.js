@@ -124,8 +124,7 @@ function bilChaine(stats) {
   // Une chaîne par conférence cochée, la plus récente en tête ; son nom ouvre son détail (tarifs, participants, export)
   const chaine = s => {
     const total = s.billets.length;
-    return '<div class="bi-conf"><button type="button" class="bi-conf-t" data-bi-ouvrir="' + esc(s.b.slug) + '"><span class="bi-pt-c" style="--c:' + bilCouleur(s.b.slug) + '"></span><b title="' + esc(bilCourt(s.b.titre)) + '">' + esc(bilAnnee(s.b.titre)) + "</b>" +
-      '<span class="bi-m">' + esc(bilDates(s.b)) + "</span></button>" +
+    return '<div class="bi-conf"><button type="button" class="bi-conf-t" data-bi-ouvrir="' + esc(s.b.slug) + '"><span class="bi-pt-c" style="--c:' + bilCouleur(s.b.slug) + '"></span><b title="' + esc(bilCourt(s.b.titre)) + '">' + esc(bilAnnee(s.b.titre)) + "</b></button>" +
       '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : billets au total, dont payants, dont avec réduction, dont invitations">' + maillon(total, "Billets au total", "", "conf", s.prec?.billets.length, s.prec, bilCouleur(s.b.slug)) +
       maillon(s.payants, "Billets payants", bilPart(s.payants, total), "", s.prec?.payants, s.prec) +
       maillon(s.reductions, "Billets avec réduction", bilPart(s.reductions, total), "orange", s.prec?.reductions, s.prec) + maillon(s.invitations, "Invitations", bilPart(s.invitations, total), "bleu", s.prec?.invitations, s.prec) + "</ol></div>";
