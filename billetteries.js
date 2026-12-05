@@ -98,7 +98,7 @@ function bilRenderIndicateurs(el, erreur) {
   };
   const stats = choisies.map(b => { const p = precedente(b); return { ...chiffres(b), prec: p ? chiffres(p) : null }; });
   bilStats = new Map(stats.map(s => [s.b.slug, s]));
-  el.innerHTML = '<div class="en">' + erreur + puces + bilChaine(stats) + bilFidelite(stats) + bilOrigine(stats) + bilRythme(stats) + bilTarifs(stats) + "</div>";
+  el.innerHTML = '<div class="en">' + erreur + puces + bilChaine(stats) + bilRythme(stats) + bilFidelite(stats) + bilOrigine(stats) + bilTarifs(stats) + "</div>";
 }
 
 const bilNb = n => n.toLocaleString("fr-FR");
