@@ -28,8 +28,8 @@ Tout le module est identifiable et peut être retiré sans toucher au reste de l
 Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` sous le nom indiqué en tête du fichier
 (la copie ici sert de référence et au retrait ; ne jamais modifier une migration déjà appliquée, en ajouter une) :
 
-1. `01_billet_schema.sql` → `billet_schema`
-2. `02_billet_fonctions_lecture.sql` → `billet_fonctions_lecture`
+1. `01_billet_schema.sql` → `billet_schema` (appliquée le 5 décembre 2026)
+2. `02_billet_fonctions_lecture.sql` → `billet_fonctions_lecture` (appliquée le 5 décembre 2026)
 
 ## Retrait complet
 
