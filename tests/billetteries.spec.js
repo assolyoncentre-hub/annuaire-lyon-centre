@@ -67,7 +67,7 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   const pop = page.getByRole("dialog", { name: "Avec réduction" });
   await expect(pop).toBeVisible();
   await expect(pop.locator("#bi-m-title")).toBeFocused();
-  await expect(pop.locator("thead th")).toHaveText(["Nom", "Prénom", "E-mail du payeur", "Tarif", "Code", "Réduction", "Prix payé", "Don de la commande", "Billets de la commande", "Date d'achat", "Mon code postal"]);
+  await expect(pop.locator("thead th")).toHaveText(["Nom", "Prénom", "E-mail du payeur", "Tarif", "Prix payé", "Don de la commande", "Billets de la commande", "Date d'achat", "Mon code postal"]);
   await expect(pop.locator("tbody tr")).toHaveCount(1);
   await expect(pop.locator("tbody tr").first()).toContainText("Garnier");
   await expect(pop.locator("tbody tr").first()).toContainText("antoine@example.org");
@@ -214,5 +214,35 @@ test("billetteries : sections fantômes pendant la lecture de HelloAsso, message
   await expect(page.locator(".bi-squelette")).toBeVisible();
   await expect(page.locator(".bi-squelette")).toHaveAttribute("aria-hidden", "true");
   await expect(page.locator("#bi-chaine")).toHaveCount(0);
+  expect(await audit(page)).toEqual([]);
+});
+
+test("billetteries : avec réduction, un tableau par code de réduction @mobile", async ({ open, page }) => {
+  await open({ user: BIL, hash: "#admin/contacts" });
+  await page.evaluate(() => {
+    const d = window.__S.billetteries.find(b => b.slug === "diner-paroissial");
+    const payeur = { prenom: "Hugo", nom: "Lambert", email: "hugo.lambert@example.org" };
+    d.lignes.push(
+      { id: 190, type: "billet", etat: "paye", tarif: "Adulte", prenom: "Hugo", nom: "Lambert", montant: 1000, payeur, commande: 9090, jours: -3, code: "JEUNES" },
+      { id: 191, type: "billet", etat: "paye", tarif: "Adulte", prenom: "Inès", nom: "Lambert", montant: 1000, payeur, commande: 9090, jours: -3, code: "JEUNES" },
+      { id: 192, type: "billet", etat: "paye", tarif: "Adulte", prenom: "Jules", nom: "Petit", montant: 1200, payeur: { prenom: "Jules", nom: "Petit", email: "jules@example.org" }, commande: 9091, jours: -2, code: "FIDELE" });
+  });
+  await page.locator("#sw-bil").click();
+  await page.locator('.bi-conf[data-bi-conf="diner-paroissial"] .en-carte', { hasText: "Avec réduction" }).click();
+  const pop = page.getByRole("dialog", { name: "Avec réduction" });
+  // Du code le plus utilisé au moins utilisé, puis les billets sans code ; chaque tableau a son total
+  await expect(pop.locator(".bi-m-groupe")).toHaveText([/^Code JEUNES\s*2 billets · 20\s€ payés$/, /^Code FIDELE\s*1 billet · 12\s€ payés$/, /^Sans code : tarif moins cher que le plein tarif\s*1 billet · 5\s€ payés$/]);
+  await expect(pop.locator("table")).toHaveCount(3);
+  await expect(pop.locator("thead").first()).not.toContainText("Code");
+  await expect(pop.locator("tfoot").first()).toContainText(/Total\s*20\s€/);
+  // En vue Payeurs : les payeurs de chaque code
+  await page.getByRole("switch", { name: "Regrouper par payeur plutôt qu'une ligne par participant" }).click();
+  await expect(pop.locator("table").first().locator("tbody tr")).toHaveCount(1);
+  await expect(pop.locator("table").first().locator("tbody tr")).toContainText("Hugo Lambert, Inès Lambert");
+  // Le CSV reste d'un seul tenant, avec le code en colonne
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Télécharger (CSV)" }).click()]);
+  const csv = require("fs").readFileSync(await dl.path(), "utf8");
+  expect(csv.split("\r\n")[0]).toContain('"Codes"');
+  expect(csv.split("\r\n")).toHaveLength(4); // titres + 3 payeurs
   expect(await audit(page)).toEqual([]);
 });

@@ -380,6 +380,10 @@ button.bi-comp:focus-visible { outline: 2px solid var(--brand); outline-offset: 
 .bi-m-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .bi-m-table tfoot th, .bi-m-table tfoot td { font-weight: 700; border-bottom: 0; }
 .bi-m-table td .bi-m { display: block; color: var(--muted); font-size: 12.5px; }
+/* Avec réduction : un tableau par code (rupture), titré par le code, son nombre de billets et le montant payé */
+.bi-m-groupe { margin: 18px 0 2px; padding: 0 10px; font: 700 15px/1.3 Montserrat, sans-serif; color: var(--text); }
+.bi-m-table:first-child .bi-m-groupe { margin-top: 6px; }
+.bi-m-groupe .bi-m { display: inline; margin-left: 8px; font-weight: 500; font-size: 13px; color: var(--muted); }
 #bi-m-corps > .empty { padding: 20px 24px 0; }
 @media (max-width: 520px) { .bi-m-table { padding: 8px 16px 0; } .bi-m-boutons { width: 100%; } .bi-m-boutons .btn { flex: 1; } .bi-m-boutons .bi-switch { width: 100%; } }
 /* D'où viennent-ils ? Carte des départements (teinte selon le nombre) et classement */

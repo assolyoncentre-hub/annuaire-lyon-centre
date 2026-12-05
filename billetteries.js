@@ -391,7 +391,6 @@ function bilRemplirCarte() {
   for (const l of s.dons) if (l.commande) donCommande.set(l.commande, (donCommande.get(l.commande) || 0) + (l.montant > 0 ? l.montant : 0));
   const donDe = l => l.type === "billet" && l.commande ? donCommande.get(l.commande) || 0 : 0;
   const donsDes = lignes => [...new Set(lignes.filter(l => l.type === "billet" && l.commande).map(l => l.commande))].reduce((t, c) => t + (donCommande.get(c) || 0), 0);
-  const totalDons = donsDes(ls);
   const paye = l => l.montant > 0 ? l.montant : 0;
   const somme = ls.reduce((t, l) => t + paye(l), 0);
   const raison = l => l.type === "don" ? "" : !(l.montant > 0) ? "Billet à 0 €" : l.code ? "Code de réduction" : s.part(l) === "reductions" ? "Moins cher que le plein tarif" : "";
@@ -399,12 +398,16 @@ function bilRemplirCarte() {
   // dès qu'une ligne en a un, et toujours pour les réductions et les invitations
   const avecCode = cle === "reductions" || cle === "invitations" || ls.some(l => l.code);
   const nbBillets = ls.filter(l => l.type === "billet").length, nbDons = ls.length - nbBillets, sansCommande = cle === "dons";
+  // Totaux d'un tableau (ses lignes de billets et dons)
+  const sommeDe = sub => sub.reduce((t, l) => t + paye(l), 0), billetsDe = sub => sub.filter(l => l.type === "billet").length;
+  // Avec réduction : un tableau par code de réduction (rupture), les billets sans code (tarif moins cher) en dernier
+  const parCode = cle === "reductions";
   const date = d => d ? new Date(d).toLocaleDateString("fr-FR") : "";
   const euros = c => (c / 100).toFixed(2).replace(".", ",");
-  let lignes, cols;
+  let lignesDe, cols;
   if (!payeurs) {
     // Une ligne par billet (ou don) ; colonnes : les informations de base, puis les questions de la billetterie
-    lignes = ls;
+    lignesDe = sub => sub;
     const questions = [...new Set(ls.flatMap(l => (l.champs || []).map(c => c.nom)))];
     const options = ls.some(l => l.options?.length);
     cols = [
@@ -413,21 +416,22 @@ function bilRemplirCarte() {
       { t: "E-mail du payeur", v: l => l.payeur?.email || "", mail: true },
       { t: "Payeur", v: l => l.payeur && (l.payeur.nom !== l.nom || l.payeur.prenom !== l.prenom) ? [l.payeur.prenom, l.payeur.nom].filter(Boolean).join(" ") : "", csv: true },
       { t: sansCommande ? "Don" : "Tarif", v: l => l.tarif },
-      ...(avecCode ? [{ t: "Code", v: l => l.code || "" }] : []),
-      ...(cle === "reductions" ? [{ t: "Réduction", v: raison }] : []),
+      ...(avecCode ? [{ t: "Code", v: l => l.code || "", rupture: true }] : []),
+      ...(cle === "reductions" ? [{ t: "Réduction", v: raison, rupture: true }] : []),
       ...(options ? [{ t: "Options", v: l => (l.options || []).map(o => o.nom + (o.montant ? " (" + bilEuros(o.montant) + ")" : "")).join(", ") }] : []),
-      { t: sansCommande ? "Montant" : "Prix payé", v: l => bilEuros(paye(l)), num: true, euros: paye, pied: bilEuros(somme) },
+      { t: sansCommande ? "Montant" : "Prix payé", v: l => bilEuros(paye(l)), num: true, euros: paye, pied: sub => bilEuros(sommeDe(sub)) },
       ...(sansCommande ? [] : [
-        { t: "Don de la commande", v: l => l.type === "don" ? "–" : donDe(l) ? bilEuros(donDe(l)) : "", num: true, euros: donDe, pied: bilEuros(totalDons) },
-        { t: "Billets de la commande", v: l => l.type === "don" ? "–" : String(l.commande ? parCommande.get(l.commande) : 1), num: true, pied: bilNb(nbBillets) }]),
+        { t: "Don de la commande", v: l => l.type === "don" ? "–" : donDe(l) ? bilEuros(donDe(l)) : "", num: true, euros: donDe, pied: sub => bilEuros(donsDes(sub)) },
+        { t: "Billets de la commande", v: l => l.type === "don" ? "–" : String(l.commande ? parCommande.get(l.commande) : 1), num: true, pied: sub => bilNb(billetsDe(sub)) }]),
       { t: "Date d'achat", v: l => date(l.le) },
       ...questions.map(q => ({ t: q, v: l => (l.champs || []).find(c => c.nom === q)?.reponse || "", question: true })),
     ];
   } else {
     // Une ligne par payeur (e-mail, sinon nom) : ses billets (et dons) regroupés
+    lignesDe = sub => {
     const gr = new Map();
-    for (const l of ls) { const k = bilClePayeur(l); if (!gr.has(k)) gr.set(k, []); gr.get(k).push(l); }
-    lignes = [...gr.values()].map(ls => {
+    for (const l of sub) { const k = bilClePayeur(l); if (!gr.has(k)) gr.set(k, []); gr.get(k).push(l); }
+    return [...gr.values()].map(ls => {
       const p = ls[0].payeur || {}, billets = ls.filter(l => l.type === "billet");
       const tarifs = new Map(); for (const l of billets) tarifs.set(l.tarif, (tarifs.get(l.tarif) || 0) + 1);
       return { nom: p.nom || "", prenom: p.prenom || "", email: p.email || "", ls, billets,
@@ -438,6 +442,7 @@ function bilRemplirCarte() {
         montant: ls.reduce((t, l) => t + paye(l), 0), dons: donsDes(ls), nbDons: ls.length - billets.length,
         commandes: new Set(ls.map(l => l.commande).filter(Boolean)).size, le: ls.reduce((m, l) => l.le && (!m || l.le > m) ? l.le : m, null) };
     }).sort(tri);
+    };
     cols = [
       { t: "Nom", v: g => g.nom },
       { t: "Prénom", v: g => g.prenom },
@@ -445,12 +450,12 @@ function bilRemplirCarte() {
       ...(sansCommande ? [{ t: "Dons", v: g => String(g.nbDons), num: true }] : [
         { t: "Participants", v: g => g.participants, question: true },
         { t: "Tarifs", v: g => g.tarifs }]),
-      ...(avecCode && !sansCommande ? [{ t: "Codes", v: g => g.codes }] : []),
-      ...(cle === "reductions" ? [{ t: "Réduction", v: g => g.raisons }] : []),
-      { t: sansCommande ? "Montant" : "Montant payé", v: g => bilEuros(g.montant), num: true, euros: g => g.montant, pied: bilEuros(somme) },
+      ...(avecCode && !sansCommande ? [{ t: "Codes", v: g => g.codes, rupture: true }] : []),
+      ...(cle === "reductions" ? [{ t: "Réduction", v: g => g.raisons, rupture: true }] : []),
+      { t: sansCommande ? "Montant" : "Montant payé", v: g => bilEuros(g.montant), num: true, euros: g => g.montant, pied: sub => bilEuros(sommeDe(sub)) },
       ...(sansCommande ? [] : [
-        { t: "Dons des commandes", v: g => g.dons ? bilEuros(g.dons) : "", num: true, euros: g => g.dons, pied: bilEuros(totalDons) },
-        { t: "Billets", v: g => String(g.billets.length), num: true, pied: bilNb(nbBillets) },
+        { t: "Dons des commandes", v: g => g.dons ? bilEuros(g.dons) : "", num: true, euros: g => g.dons, pied: sub => bilEuros(donsDes(sub)) },
+        { t: "Billets", v: g => String(g.billets.length), num: true, pied: sub => bilNb(billetsDe(sub)) },
         { t: "Commandes", v: g => String(g.commandes), num: true }]),
       { t: sansCommande ? "Dernier don" : "Dernier achat", v: g => date(g.le) },
     ];
@@ -458,12 +463,15 @@ function bilRemplirCarte() {
   const titre = avecDons ? "Billets et dons" : BIL_PARTS[cle];
   $("bi-m-kicker").textContent = bilCourt(s.b.titre);
   $("bi-m-title").textContent = titre;
+  const lignes = lignesDe(ls);
   $("bi-m-resume").textContent = (payeurs ? bilPluriel(lignes.length, "payeur", "payeurs") + " · " : "") +
     [nbBillets || !nbDons ? bilPluriel(nbBillets, "billet", "billets") : "", nbDons ? bilPluriel(nbDons, "don", "dons") : ""].filter(Boolean).join(" et ") +
     " · " + bilEuros(somme) + " payés";
   const sw = $("bi-m-mode");
   sw.setAttribute("aria-checked", String(payeurs));
-  const vues = cols.filter(c => !c.csv); // le payeur s'affiche sous son e-mail, en colonne dans le CSV
+  // Le payeur s'affiche sous son e-mail (en colonne dans le CSV) ; avec la rupture par code, le code et la raison
+  // de la réduction sont dans le titre de chaque tableau (en colonnes dans le CSV)
+  const vues = cols.filter(c => !c.csv && !(parCode && c.rupture));
   const iPrix = vues.findIndex(c => c.pied);
   const cellule = (c, l) => {
     if (c.mail) {
@@ -472,11 +480,22 @@ function bilRemplirCarte() {
     }
     return "<td" + (c.num ? ' class="num"' : c.question ? ' class="q"' : "") + ">" + esc(c.v(l)) + "</td>";
   };
-  $("bi-m-corps").innerHTML = lignes.length ? '<div class="bi-m-table"><table><thead><tr>' +
+  const tableau = (sub, legende) => '<div class="bi-m-table">' + (legende ? '<h3 class="bi-m-groupe">' + legende + "</h3>" : "") + "<table><thead><tr>" +
       vues.map(c => '<th scope="col"' + (c.num ? ' class="num"' : "") + ">" + esc(c.t) + "</th>").join("") + "</tr></thead><tbody>" +
-      lignes.map(l => "<tr>" + vues.map(c => cellule(c, l)).join("") + "</tr>").join("") +
-      '</tbody><tfoot><tr><th scope="row" colspan="' + iPrix + '">Total</th>' + vues.slice(iPrix).map(c => c.pied ? '<td class="num">' + esc(c.pied) + "</td>" : "<td></td>").join("") + "</tr></tfoot></table></div>"
-    : '<div class="empty">' + (sansCommande ? "Aucun don." : "Aucun billet.") + "</div>";
+      lignesDe(sub).map(l => "<tr>" + vues.map(c => cellule(c, l)).join("") + "</tr>").join("") +
+      '</tbody><tfoot><tr><th scope="row" colspan="' + iPrix + '">Total</th>' + vues.slice(iPrix).map(c => c.pied ? '<td class="num">' + esc(c.pied(sub)) + "</td>" : "<td></td>").join("") + "</tr></tfoot></table></div>";
+  let corps = "";
+  if (!ls.length) corps = '<div class="empty">' + (sansCommande ? "Aucun don." : "Aucun billet.") + "</div>";
+  else if (!parCode) corps = tableau(ls);
+  else {
+    // Codes du plus utilisé au moins utilisé, puis les billets sans code
+    const groupes = new Map();
+    for (const l of ls) { const k = l.code || ""; if (!groupes.has(k)) groupes.set(k, []); groupes.get(k).push(l); }
+    corps = [...groupes].sort(([a, x], [b, y]) => (!a) - (!b) || y.length - x.length || a.localeCompare(b, "fr"))
+      .map(([code, sub]) => tableau(sub, (code ? "Code " + esc(code) : "Sans code : tarif moins cher que le plein tarif") +
+        ' <span class="bi-m">' + esc(bilPluriel(billetsDe(sub), "billet", "billets") + " · " + bilEuros(sommeDe(sub)) + " payés") + "</span>")).join("");
+  }
+  $("bi-m-corps").innerHTML = corps;
   bilModalCsv = { nom: s.b.slug + "-" + cle + (payeurs ? "-payeurs" : ""), colonnes: cols.map(c => c.t), lignes: lignes.map(l => cols.map(c => c.euros ? euros(c.euros(l)) : c.v(l))) };
   $("bi-m-csv").disabled = !lignes.length;
 }
