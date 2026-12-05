@@ -305,7 +305,7 @@ const bilCumul = (s, j) => s.billets.filter(l => bilJoursAvant(l, s.b) >= j).len
 function bilRythme(stats) {
   const series = stats.filter(s => s.b.debut).map(s => ({ s, couleur: bilCouleur(s.b.slug), nom: bilCourt(s.b.titre),
     jours: s.billets.map(l => bilJoursAvant(l, s.b)), auj: Math.ceil((new Date(s.b.debut) - Date.now()) / 86400000) }));
-  const titre = '<section class="en-sec" id="bi-rythme"><div class="en-sec-t"><div><h2>Billets achetés cumulés</h2><p>Par date d\'achat, du premier billet vendu jusqu\'au jour J.</p></div></div>';
+  const titre = '<section class="en-sec" id="bi-rythme"><div class="en-sec-t"><div><h2>Rythme d\'achat</h2><p>Billets achetés cumulés par date d\'achat, du premier billet vendu jusqu\'au jour J.</p></div></div>';
   if (!series.length) return titre + '<div class="empty">Aucune conférence datée dans la sélection.</div></section>';
   const maxN = Math.max(1, ...series.map(x => x.jours.length)), F = bilFenetre(series), mois = F / 30;
   const W = matchMedia("(max-width: 520px)").matches ? 380 : 720, H = 260, g = 40, d = 14, h = 12, b = 30; // plus étroit sur téléphone : textes lisibles
@@ -332,7 +332,7 @@ function bilRythme(stats) {
   const legende = '<ul class="bi-legende">' + series.map(x => '<li><span class="bi-pt-c" style="--c:' + x.couleur + '"></span>' + esc(x.nom) + "</li>").join("") + "</ul>";
   const resume = series.map(x => x.nom + " : " + bilCumul(x.s, 90) + " billets 3 mois avant, " + bilCumul(x.s, 30) + " 1 mois avant, " + x.jours.length + " au total").join(" ; ");
   return titre + '<div class="bi-graphe">' + legende +
-    '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("Billets achetés cumulés. " + resume) + '" data-g="' + g + '" data-d="' + d + '" data-f="' + F + '">' +
+    '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("Rythme d'achat : billets achetés cumulés. " + resume) + '" data-g="' + g + '" data-d="' + d + '" data-f="' + F + '">' +
       grille + axe + series.map(courbe).join("") + '<line class="bi-curseur" x1="0" x2="0" y1="' + h + '" y2="' + (H - b) + '" visibility="hidden"/></svg>' +
     '<div class="bi-bulle" hidden></div></div></section>';
 }
