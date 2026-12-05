@@ -1,6 +1,6 @@
-// Tableau de bord des billetteries (onglet « Billetteries » de l'Administration) : lit les événements de l'association
+// Tableau de bord des billetteries (onglet « Billetteries ») : lit les événements de l'association
 // dans HelloAsso (API v5) et renvoie leurs chiffres. Lecture seule : aucune requête ne modifie quoi que ce soit chez HelloAsso.
-// Réservé au droit « billetteries » (case de la fiche d'accès, vérifiée par la base avec la session de l'appelant).
+// Réservé au droit « billetteries » (colonne « billetteries » de la table acces, vérifiée par la base avec la session de l'appelant).
 // Clés HelloAsso dans les secrets de la fonction : HELLOASSO_CLIENT_ID, HELLOASSO_CLIENT_SECRET (jamais dans le code),
 // et HELLOASSO_ORGANISATION (identifiant de l'association dans ses adresses HelloAsso, par défaut association-lyon-centre).
 // Copie de référence : supabase/functions/billetteries/index.ts du dépôt, déployée avec l'outil du connecteur Supabase.
@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ erreur: "Méthode non autorisée." }, 405);
 
-  // Administrateurs seulement : la base répond avec la session de l'appelant
+  // Droit « billetteries » seulement : la base répond avec la session de l'appelant
   const auth = req.headers.get("Authorization") || "";
   if (!auth.startsWith("Bearer ")) return json({ erreur: "Connexion requise." }, 401);
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
