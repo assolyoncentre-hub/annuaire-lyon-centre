@@ -38,9 +38,11 @@ if [ "$demo" = demo ]; then
     echo "const fake = { exports: {} }, data = { exports: {} };"
     echo "(function (module) {"; cat "$src/billet/fake-api.js"; echo "})(fake);"
     echo "(function (module) {"; cat "$src/billet/tests/data.js"; echo "})(data);"
-    echo "fake.exports({ data: data.exports });"
+    cat "$src/billet/tests/demo.js"
     echo "})();"
   } > "$dest/billet/demo.js"
-  perl -pi -e "s|<script src=\"api.js|<script src=\"demo.js?v=$version\"></script>\n<script src=\"api.js|" "$dest/billet/index.html"
-  grep -q 'src="demo.js' "$dest/billet/index.html"
+  for page in index admin; do
+    perl -pi -e "s|<script src=\"api.js|<script src=\"demo.js?v=$version\"></script>\n<script src=\"api.js|" "$dest/billet/$page.html"
+    grep -q 'src="demo.js' "$dest/billet/$page.html"
+  done
 fi

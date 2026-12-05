@@ -1,8 +1,10 @@
 // [module billet] Accès aux données de la billetterie : seul point de contact avec Supabase pour ce module.
-// Réutilise les clés publiques de l'annuaire (../config.js). Les tests et la version de test remplacent cet objet
-// par un faux (window.__billetApi, billet/fake-api.js).
+// Réutilise les clés publiques de l'annuaire (../config.js) et sa session (même site, même stockage : une personne
+// connectée à l'annuaire l'est aussi ici). Les tests et la version de test remplacent cet objet par un faux
+// (window.__billetApi, billet/fake-api.js).
 window.makeBilletApi = function () {
   const { supabaseUrl, supabaseKey } = window.ANNUAIRE_CONFIG;
+  const SUPABASE_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
   const headers = { apikey: supabaseKey, "Content-Type": "application/json" };
   async function rpc(name, args = {}) {
     const r = await fetch(supabaseUrl + "/rest/v1/rpc/" + name, { method: "POST", headers, body: JSON.stringify(args) });
@@ -10,8 +12,26 @@ window.makeBilletApi = function () {
     if (!r.ok) throw Object.assign(new Error(data?.message || "HTTP " + r.status), { status: r.status, body: data });
     return data;
   }
+  // Bibliothèque Supabase (session), chargée seulement pour le back-office, avec les mêmes réglages que l'annuaire
+  let sbPromise = null;
+  const getSb = () => sbPromise ||= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = SUPABASE_JS;
+    s.onload = () => resolve(window.supabase.createClient(supabaseUrl, supabaseKey, { auth: { flowType: "pkce" } }));
+    s.onerror = () => reject(new Error("Chargement de Supabase impossible."));
+    document.head.append(s);
+  });
+  const sbRpc = async (name, args) => { const { data, error } = await (await getSb()).rpc(name, args); if (error) throw error; return data; };
   return {
     // Page publique d'un événement (billetterie publique, ou privée avec son jeton) ; null si introuvable
     evenement: (slug, jeton) => rpc("billet_evenement", { p_slug: slug, p_jeton: jeton || null }),
+    // Back-office
+    async moi() { const s = (await (await getSb()).auth.getSession()).data.session; return s ? s.user.email : null; },
+    monDroit: () => sbRpc("billet_mon_droit"),
+    adminListe: () => sbRpc("billet_admin_liste"),
+    adminLire: id => sbRpc("billet_admin_lire", { p_id: id }),
+    // champs : colonnes de la billetterie à enregistrer (absente = inchangée) ; id vide : création
+    adminEnregistrer: (id, champs) => sbRpc("billet_admin_enregistrer", { p_id: id || null, p: champs }),
+    adminSupprimer: id => sbRpc("billet_admin_supprimer", { p_id: id }),
   };
 };

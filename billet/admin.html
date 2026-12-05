@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- [module billet] Back-office de la billetterie de la paroisse : administrateurs de l'annuaire et gestionnaires -->
+<meta name="robots" content="noindex, nofollow">
+<title>Gérer la billetterie – Église Lyon Centre</title>
+<link rel="icon" href="../favicon.svg?v=__VERSION__" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Montserrat:wght@500;600;700&family=Phudu:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="billet.css?v=__VERSION__">
+</head>
+<body class="ba">
+<header class="hero">
+  <div class="wrap">
+    <a class="brand ba-retour" href="../#admin">← Annuaire · Administration</a>
+    <h1>Billetterie</h1>
+    <p class="sub" id="ba-sous-titre">Événements de la paroisse</p>
+  </div>
+</header>
+<main class="wrap" id="ba-main">
+  <p class="bt-etat" id="ba-chargement">Chargement…</p>
+</main>
+<div class="ba-toast" id="ba-toast" role="status" aria-live="polite"></div>
+<script src="../config.js?v=__VERSION__"></script>
+<script src="api.js?v=__VERSION__"></script>
+<script src="admin.js?v=__VERSION__"></script>
+</body>
+</html>

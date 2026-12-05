@@ -11,6 +11,8 @@ des billetteries HelloAsso, qui n'appartient pas à ce module.
 Tout le module est identifiable et peut être retiré sans toucher au reste de l'annuaire :
 
 - **Code** : tout dans ce dossier `billet/`. Page publique : `…/billet/?e=<slug>` (`&k=<jeton>` pour un lien privé).
+  Back-office : `…/billet/admin.html`, page à part qui reprend la session de l'annuaire (administrateurs de l'annuaire et
+  gestionnaires de `billet.gestionnaires`).
 - **Base** : tables dans le schéma `billet` ; fonctions appelables (RPC) dans `public`, toutes nommées `billet_*` ;
   pas de colonne ajoutée aux tables de l'annuaire (les gestionnaires sont dans `billet.gestionnaires`).
 - **Fonctions Edge** (à venir : paiement Stripe, e-mails Brevo) : nommées `billet-*`. Secrets : `BILLET_*`.
@@ -22,6 +24,7 @@ Tout le module est identifiable et peut être retiré sans toucher au reste de l
 | `playwright.config.js` | `testMatch` : ajoute `billet/tests/**/*.spec.js` |
 | `scripts/site.sh` | copie `billet/` dans le site publié ; en version de test, assemble `billet/demo.js` |
 | `CLAUDE.md` | paragraphe « Billetterie de la paroisse » |
+| `index.html` | lien « Billetterie de la paroisse » sous les listes de l'Administration, vers `billet/admin.html` |
 
 ## Base de données
 
@@ -30,6 +33,7 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 
 1. `01_billet_schema.sql` → `billet_schema` (appliquée le 5 décembre 2026)
 2. `02_billet_fonctions_lecture.sql` → `billet_fonctions_lecture` (appliquée le 5 décembre 2026)
+3. `03_billet_fonctions_admin.sql` → `billet_fonctions_admin` (back-office, étape 1)
 
 ## Retrait complet
 
@@ -42,4 +46,5 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 ## Tests et version de test
 
 - `npx playwright test billet/` : tests du module seuls (faux serveur `fake-api.js`, données `tests/data.js`).
-- Version de test : `…/dev/billet/?e=concert-de-noel` (données fictives, aucun appel à la vraie base).
+- Version de test : `…/dev/billet/?e=concert-de-noel` et `…/dev/billet/admin.html` (données fictives gardées dans le
+  navigateur, aucun appel à la vraie base ; tout compte connecté à la version de test de l'annuaire gère la billetterie).

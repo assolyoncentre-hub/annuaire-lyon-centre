@@ -6,6 +6,8 @@ const installBilletFakeApi = require("../fake-api");
 const data = require("./data");
 
 const PAGE = "file://" + path.resolve(__dirname, "..", "index.html");
+const ADMIN = "file://" + path.resolve(__dirname, "..", "admin.html");
+const GESTION = { "admin@example.org": "admin", "gestion@example.org": "toutes", "concert@example.org": ["b1"] };
 
 const test = base.extend({
   // ouvrir(requête, { data }) : charge la page publique avec « ?e=… » ; data remplace les données fictives
@@ -15,6 +17,16 @@ const test = base.extend({
       await page.addInitScript(installBilletFakeApi, { data: options.data || data });
       await page.goto(PAGE + requete);
       await expect(page.locator("#bt-chargement")).toHaveCount(0);
+      return page;
+    });
+  },
+  // ouvrirAdmin(adresse, { user, gestion, data }) : back-office, connecté avec user (défaut : administrateur)
+  ouvrirAdmin: async ({ page }, use) => {
+    await page.route(/^https?:\/\//, route => route.abort());
+    await use(async (hash = "", { user = "admin@example.org", gestion = GESTION, data: d = data } = {}) => {
+      await page.addInitScript(installBilletFakeApi, { data: d, user, gestion });
+      await page.goto(ADMIN + hash);
+      await expect(page.locator("#ba-chargement")).toHaveCount(0);
       return page;
     });
   },

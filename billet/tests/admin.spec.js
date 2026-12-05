@@ -1,0 +1,126 @@
+// [module billet] Back-office, étape 1 : liste et fiche d'une billetterie.
+const { test, expect, data } = require("./helpers");
+const axePath = require.resolve("axe-core/axe.min.js");
+
+async function audit(page) {
+  await page.addScriptTag({ path: axePath });
+  const r = await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] }));
+  return r.violations.map(v => v.id + " : " + v.help + " (" + v.nodes.map(n => n.target.join(" ")).slice(0, 3).join(", ") + ")");
+}
+const appels = (page, name) => page.evaluate(n => window.__billetCalls.filter(c => c.name === n), name);
+
+test("sans connexion ou sans droit : pas de liste", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("", { user: null });
+  await expect(page.locator("h2")).toHaveText("Connexion nécessaire");
+  await expect(page.getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "../#admin");
+  await ouvrirAdmin("", { user: "damien@example.org" });
+  await expect(page.locator("h2")).toHaveText("Accès réservé");
+  expect(await appels(page, "adminListe")).toEqual([]);
+});
+
+test("liste : toutes les billetteries, état et billets vendus @mobile", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin();
+  await expect(page.locator(".ba-barre h2")).toHaveText("Billetteries (4)");
+  const lignes = page.locator("#ba-liste li");
+  await expect(lignes).toHaveCount(4);
+  // La plus lointaine d'abord
+  await expect(lignes.nth(0)).toContainText("Kermesse");
+  await expect(lignes.nth(0).locator(".ba-etat")).toHaveText("Brouillon");
+  await expect(lignes.filter({ hasText: "Concert de Noël" })).toContainText("2 billets");
+  await expect(lignes.filter({ hasText: "Retraite" }).locator(".ba-etat")).toHaveText("Privée");
+  expect(await audit(page)).toEqual([]);
+});
+
+test("gestionnaire d'une seule billetterie : ne voit qu'elle", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("", { user: "concert@example.org" });
+  await expect(page.locator("#ba-liste li")).toHaveCount(1);
+  await ouvrirAdmin("#b/b2", { user: "concert@example.org" });
+  await expect(page.locator("h2")).toHaveText("Impossible d'ouvrir cette page");
+});
+
+test("créer une billetterie : adresse proposée d'après le nom, dates, lieu, brouillon par défaut @mobile", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin();
+  await page.locator("#ba-nouvelle").click();
+  await expect(page.locator("#ba-sous-titre")).toHaveText("Nouvelle billetterie");
+  await page.getByLabel("Nom de l'événement").fill("Fête de la Saint-Jean !");
+  await expect(page.getByLabel("Adresse web")).toHaveValue("fete-de-la-saint-jean");
+  await page.getByRole("button", { name: "Créer la billetterie" }).click();
+  await expect(page.locator("#ba-erreur")).toHaveText("Indiquez la date et l'heure de début.");
+  await page.getByLabel("Début", { exact: true }).fill("2027-06-24T19:30");
+  await page.getByLabel("Fin", { exact: true }).fill("2027-06-24T23:00");
+  await page.getByLabel("Code postal").fill("69002");
+  await page.getByLabel("Ville").fill("Lyon");
+  await page.getByLabel("Jauge").fill("150");
+  expect(await audit(page)).toEqual([]);
+  await page.getByRole("button", { name: "Créer la billetterie" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Billetterie créée");
+  await expect(page).toHaveURL(/#b\/b5$/);
+  const [{ arg }] = await appels(page, "adminEnregistrer");
+  expect(arg.id).toBeUndefined();
+  expect(arg.p).toMatchObject({ nom: "Fête de la Saint-Jean !", slug: "fete-de-la-saint-jean", duree: "journee", jauge: 150, etat: "brouillon", lieu_ville: "Lyon", don_suggere_centimes: null });
+  expect(new Date(arg.p.debut).getTime()).toBe(new Date("2027-06-24T19:30").getTime());
+  // Brouillon : ni lien ni bouton « Voir la page »
+  await expect(page.locator("#ba-lien")).toHaveCount(0);
+  await expect(page.locator("#ba-voir")).toHaveCount(0);
+});
+
+test("modifier : publier, lien privé à copier, don suggéré en euros", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#b/b1");
+  await expect(page.getByLabel("Nom de l'événement")).toHaveValue("Concert de Noël");
+  await expect(page.getByLabel("Adresse web")).toHaveValue("concert-de-noel");
+  // Le nom modifié ne change plus l'adresse d'une billetterie existante
+  await page.getByLabel("Nom de l'événement").fill("Grand concert de Noël");
+  await expect(page.getByLabel("Adresse web")).toHaveValue("concert-de-noel");
+  await expect(page.getByLabel("Don suggéré")).toHaveValue("5");
+  await page.getByLabel("Don suggéré").fill("8");
+  await page.getByLabel("État").selectOption("prive");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
+  await expect(page.locator("#ba-lien")).toHaveValue(/billet\/\?e=concert-de-noel&k=a1b2c3$/);
+  await expect(page.getByText("Lien privé")).toBeVisible();
+  const [{ arg }] = await appels(page, "adminEnregistrer");
+  expect(arg.p).toMatchObject({ nom: "Grand concert de Noël", don_suggere_centimes: 800, etat: "prive" });
+  // Sans don proposé, pas de montant
+  await page.getByLabel("Proposer un don en plus à la paroisse").uncheck();
+  await expect(page.getByLabel("Don suggéré")).toBeHidden();
+});
+
+test("erreurs : adresse déjà prise, fin avant le début", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#b/b4");
+  await page.getByLabel("Adresse web").fill("concert-de-noel");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-erreur")).toHaveText("Cette adresse est déjà prise par une autre billetterie.");
+  await page.getByLabel("Adresse web").fill("veillee");
+  await page.getByLabel("Fin", { exact: true }).fill("2020-01-01T10:00");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-erreur")).toHaveText("La fin doit être après le début.");
+});
+
+test("sans date : les champs de date disparaissent et partent vides", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#b/b4");
+  await page.getByLabel("Sans date").check();
+  await expect(page.getByLabel("Début", { exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
+  const [{ arg }] = await appels(page, "adminEnregistrer");
+  expect(arg.p).toMatchObject({ duree: "sans", debut: null, fin: null });
+});
+
+test("supprimer : seulement sans commande", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#b/b1");
+  await expect(page.locator("#ba-supprimer")).toBeDisabled();
+  await ouvrirAdmin("#b/b3");
+  page.once("dialog", d => d.accept());
+  await page.locator("#ba-supprimer").click();
+  await expect(page.locator("#ba-toast")).toHaveText("Billetterie supprimée");
+  await expect(page.locator(".ba-barre h2")).toHaveText("Billetteries (3)");
+});
+
+test("ce que la fiche enregistre est lu par la page publique", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#b/b3");
+  await page.getByLabel("État").selectOption("public");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-voir")).toHaveAttribute("href", /\?e=brouillon-kermesse$/);
+  const e = await page.evaluate(() => window.__billetApi.evenement("brouillon-kermesse"));
+  expect(e.nom).toBe("Kermesse (brouillon)");
+});
