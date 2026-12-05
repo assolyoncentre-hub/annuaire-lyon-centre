@@ -11,7 +11,8 @@ let saved = null, moi = null;
 try { saved = JSON.parse(localStorage.getItem(KEY)); moi = localStorage.getItem(SESSION); } catch { /* stockage indisponible */ }
 // Données gardées d'une version précédente : les nouvelles rubriques (ex. référents de l'entraide) sont complétées
 fake.exports({
-  data: saved ? { ...data.exports, ...saved } : data.exports,
+  // Billetteries : lecture seule, toujours celles des données (jamais celles gardées)
+  data: saved ? { ...data.exports, ...saved, billetteries: data.exports.billetteries } : data.exports,
   user: moi ? { email: moi } : null,
   acces: saved?.acces || [{ email: "admin@example.org", droit: "admin", civilite: "", prenom: "Admin", nom: "Démo", telephone: "", entraide_voir: true, entraide_moderer: true, billetteries: true }],
 });

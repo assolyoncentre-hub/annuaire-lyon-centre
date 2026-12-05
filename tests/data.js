@@ -67,7 +67,7 @@ module.exports = {
         { id: 103, champs: [{ nom: "Mon code postal", reponse: "69003" }], type: "billet", etat: "paye", tarif: "Enfant (moins de 12 ans)", prenom: "Léa", nom: "Garnier", montant: 500, payeur: { prenom: "Antoine", nom: "Garnier", email: "antoine@example.org" }, commande: 9001, jours: -9 },
         { id: 104, type: "don", etat: "paye", tarif: "Don à la paroisse", prenom: "Antoine", nom: "Garnier", montant: 2000, payeur: { prenom: "Antoine", nom: "Garnier", email: "antoine@example.org" }, commande: 9001, jours: -9 },
         { id: 105, champs: [{ nom: "Mon code postal", reponse: "1000" }], type: "billet", etat: "paye", tarif: "Adulte", prenom: "Magali", nom: "de Laforêt", montant: 1500, payeur: { prenom: "Magali", nom: "de Laforêt", email: "magali@example.org" }, commande: 9002, jours: -4 },
-        { id: 106, champs: [{ nom: "Mon code postal", reponse: "Lyon" }], type: "billet", etat: "inscrit", tarif: "Adulte", prenom: "Bernard", nom: "Michaud", montant: 0, payeur: { prenom: "Bernard", nom: "Michaud", email: "" }, commande: 9003, jours: -2 },
+        { id: 106, champs: [{ nom: "Mon code postal", reponse: "Lyon" }], type: "billet", etat: "inscrit", tarif: "Adulte", prenom: "Bernard", nom: "Michaud", montant: 0, payeur: { prenom: "Bernard", nom: "Michaud", email: "" }, commande: 9003, jours: -2, code: "INTERVENANT" },
         { id: 107, type: "billet", etat: "annule", tarif: "Adulte", prenom: "Quentin", nom: "Blanc", montant: 1500, payeur: { prenom: "Quentin", nom: "Blanc", email: "quentin@example.org" }, commande: 9004, jours: -3 },
       ] },
     { slug: "pelerinage-fourviere", titre: "Conférence Lyon Centre 2027 – Pass week-end", etat: "privee", debut: 40, fin: 41, lieu: "Basilique de Fourvière, 69005 Lyon",

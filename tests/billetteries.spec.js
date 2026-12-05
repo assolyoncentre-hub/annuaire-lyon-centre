@@ -67,7 +67,7 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   const pop = page.getByRole("dialog", { name: "Avec réduction" });
   await expect(pop).toBeVisible();
   await expect(pop.locator("#bi-m-title")).toBeFocused();
-  await expect(pop.locator("thead th")).toHaveText(["Nom", "Prénom", "E-mail du payeur", "Tarif", "Réduction", "Prix payé", "Don de la commande", "Billets de la commande", "Date d'achat", "Mon code postal"]);
+  await expect(pop.locator("thead th")).toHaveText(["Nom", "Prénom", "E-mail du payeur", "Tarif", "Code", "Réduction", "Prix payé", "Don de la commande", "Billets de la commande", "Date d'achat", "Mon code postal"]);
   await expect(pop.locator("tbody tr")).toHaveCount(1);
   await expect(pop.locator("tbody tr").first()).toContainText("Garnier");
   await expect(pop.locator("tbody tr").first()).toContainText("antoine@example.org");
@@ -76,6 +76,12 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   await page.keyboard.press("Escape");
   await expect(pop).toBeHidden();
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Avec réduction" })).toBeFocused();
+  // Invitations : le code saisi à l'inscription dit pourquoi le billet est à 0 €
+  await chaine("Dîner").locator(".en-carte", { hasText: "Invitations" }).click();
+  const popInv = page.getByRole("dialog", { name: "Invitations" });
+  await expect(popInv.locator("thead th").nth(4)).toHaveText("Code");
+  await expect(popInv.locator("tbody tr").first()).toContainText("INTERVENANT");
+  await page.keyboard.press("Escape");
   await chaine("Dîner").locator(".en-carte.conf").click();
   await expect(page.getByRole("dialog", { name: "Tous les billets" }).locator("tbody tr")).toHaveCount(5);
   // Les questions de la billetterie deviennent des colonnes, et le tableau se télécharge en CSV
@@ -100,7 +106,7 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   await expect(modeCarte).toHaveAttribute("aria-checked", "true");
   await expect(modeCarte).toBeFocused();
   await expect(page.locator("#bi-m-resume")).toHaveText(/^3 payeurs · 5 billets · 50\s€ payés/);
-  await expect(page.locator("#bi-modal thead th")).toHaveText(["Nom", "Prénom", "E-mail", "Participants", "Tarifs", "Montant payé", "Dons des commandes", "Billets", "Commandes", "Dernier achat"]);
+  await expect(page.locator("#bi-modal thead th")).toHaveText(["Nom", "Prénom", "E-mail", "Participants", "Tarifs", "Codes", "Montant payé", "Dons des commandes", "Billets", "Commandes", "Dernier achat"]);
   await expect(page.locator("#bi-modal tbody tr")).toHaveCount(3);
   const antoine = page.locator("#bi-modal tbody tr", { hasText: "antoine@example.org" });
   await expect(antoine).toContainText("Léa Garnier");

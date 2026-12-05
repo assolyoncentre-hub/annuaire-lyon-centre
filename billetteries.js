@@ -394,7 +394,10 @@ function bilRemplirCarte() {
   const totalDons = donsDes(ls);
   const paye = l => l.montant > 0 ? l.montant : 0;
   const somme = ls.reduce((t, l) => t + paye(l), 0);
-  const raison = l => l.type === "don" ? "" : !(l.montant > 0) ? "Billet à 0 €" : l.code ? "Code " + l.code : s.part(l) === "reductions" ? "Moins cher que le plein tarif" : "";
+  const raison = l => l.type === "don" ? "" : !(l.montant > 0) ? "Billet à 0 €" : l.code ? "Code de réduction" : s.part(l) === "reductions" ? "Moins cher que le plein tarif" : "";
+  // Code saisi à l'achat (réduction ou invitation) : dit pourquoi la personne a payé moins, ou rien ; colonne affichée
+  // dès qu'une ligne en a un, et toujours pour les réductions et les invitations
+  const avecCode = cle === "reductions" || cle === "invitations" || ls.some(l => l.code);
   const nbBillets = ls.filter(l => l.type === "billet").length, nbDons = ls.length - nbBillets, sansCommande = cle === "dons";
   const date = d => d ? new Date(d).toLocaleDateString("fr-FR") : "";
   const euros = c => (c / 100).toFixed(2).replace(".", ",");
@@ -410,6 +413,7 @@ function bilRemplirCarte() {
       { t: "E-mail du payeur", v: l => l.payeur?.email || "", mail: true },
       { t: "Payeur", v: l => l.payeur && (l.payeur.nom !== l.nom || l.payeur.prenom !== l.prenom) ? [l.payeur.prenom, l.payeur.nom].filter(Boolean).join(" ") : "", csv: true },
       { t: sansCommande ? "Don" : "Tarif", v: l => l.tarif },
+      ...(avecCode ? [{ t: "Code", v: l => l.code || "" }] : []),
       ...(cle === "reductions" ? [{ t: "Réduction", v: raison }] : []),
       ...(options ? [{ t: "Options", v: l => (l.options || []).map(o => o.nom + (o.montant ? " (" + bilEuros(o.montant) + ")" : "")).join(", ") }] : []),
       { t: sansCommande ? "Montant" : "Prix payé", v: l => bilEuros(paye(l)), num: true, euros: paye, pied: bilEuros(somme) },
@@ -430,6 +434,7 @@ function bilRemplirCarte() {
         participants: billets.map(l => [l.prenom, l.nom].filter(Boolean).join(" ")).join(", "),
         tarifs: [...tarifs].map(([n, k]) => k + " × " + n).join(", "),
         raisons: [...new Set(billets.map(raison).filter(Boolean))].join(", "),
+        codes: [...new Set(billets.map(l => l.code).filter(Boolean))].join(", "),
         montant: ls.reduce((t, l) => t + paye(l), 0), dons: donsDes(ls), nbDons: ls.length - billets.length,
         commandes: new Set(ls.map(l => l.commande).filter(Boolean)).size, le: ls.reduce((m, l) => l.le && (!m || l.le > m) ? l.le : m, null) };
     }).sort(tri);
@@ -440,6 +445,7 @@ function bilRemplirCarte() {
       ...(sansCommande ? [{ t: "Dons", v: g => String(g.nbDons), num: true }] : [
         { t: "Participants", v: g => g.participants, question: true },
         { t: "Tarifs", v: g => g.tarifs }]),
+      ...(avecCode && !sansCommande ? [{ t: "Codes", v: g => g.codes }] : []),
       ...(cle === "reductions" ? [{ t: "Réduction", v: g => g.raisons }] : []),
       { t: sansCommande ? "Montant" : "Montant payé", v: g => bilEuros(g.montant), num: true, euros: g => g.montant, pied: bilEuros(somme) },
       ...(sansCommande ? [] : [
