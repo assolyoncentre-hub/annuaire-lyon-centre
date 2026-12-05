@@ -174,3 +174,9 @@ test("billetteries : un leader sans le droit n'a pas l'onglet", async ({ open, p
   await expect(page.locator("#admin-denied")).toContainText("n'a pas accès aux billetteries.");
   expect(await calls(page, "billetteries")).toEqual([]);
 });
+
+test("billetteries : le droit reste quand un administrateur modifie la fiche", async ({ open, page }) => {
+  await open({ user: ADMIN, acces: [{ email: "admin@example.org", droit: "admin", prenom: "", nom: "" }, { email: "damien@example.org", droit: "leaders", billetteries: true }], hash: "#admin/contacts" });
+  await page.evaluate(() => window.__api.savePerson({ email: "damien@example.org", ancien_email: "damien@example.org", prenom: "Damien", nom: "X" }, {}, "leaders"));
+  expect(await page.evaluate(() => window.__S.acces.find(a => a.email === "damien@example.org")?.billetteries)).toBe(true);
+});

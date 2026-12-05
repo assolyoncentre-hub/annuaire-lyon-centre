@@ -364,7 +364,9 @@ module.exports = function installFakeApi({ data, user, acces, desactives }) {
       const hors = !isContact(e);
       if (hors && d === "aucun" && !voir) throw new Error("Une personne sans staff ni pôle doit avoir un droit.");
       S.acces = S.acces.filter(a => a.email !== e);
-      if (d !== "leaders" || hors || voir) S.acces.push({ email: e, droit: d, civilite: row.civilite || null, prenom: row.prenom || "", nom: row.nom || "", telephone: row.telephone || null, entraide_voir: voir, entraide_moderer: moderer });
+      // Droit « billetteries » : pas sur la fiche, gardé tel quel (et la ligne avec lui)
+      const bil = !!avant.billetteries;
+      if (d !== "leaders" || hors || voir || bil) S.acces.push({ email: e, droit: d, civilite: row.civilite || null, prenom: row.prenom || "", nom: row.nom || "", telephone: row.telephone || null, entraide_voir: voir, entraide_moderer: moderer, billetteries: bil });
     },
     async acces() { guard(); return clone(S.acces).sort((a, b) => a.email.localeCompare(b.email)); },
     async saveAcces(email, d) {
