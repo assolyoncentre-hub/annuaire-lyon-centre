@@ -363,12 +363,26 @@ $("bil-list").addEventListener("pointerleave", () => bilSurvol({ target: documen
 const BIL_PARTS = { total: "Tous les billets", payants: "Payants", reductions: "Avec réduction", invitations: "Invitations", dons: "Dons" };
 let bilModalRetour = null;
 let bilModalCsv = null; // tableau affiché dans la pop-in, pour son export CSV : { nom, colonnes, lignes }
+let bilModal = null;                 // carte affichée dans la pop-in : { slug, cle }
+let bilModalMode = "participants";  // tableau par participant (une ligne par billet) ou par payeur (ses billets regroupés)
 function bilOuvrirCarte(slug, cle) {
-  const s = bilStats.get(slug); if (!s) return;
+  if (!bilStats.get(slug)) return;
+  bilModal = { slug, cle };
+  bilRemplirCarte();
+  bilModalRetour = document.activeElement;
+  $("bi-modal").hidden = false;
+  document.body.classList.add("locked");
+  setPageInert(true);
+  $("bi-m-title").focus();
+}
+// Payeur d'une ligne : par e-mail, sinon par nom
+const bilClePayeur = l => String(l.payeur?.email || "").trim().toLowerCase() || "n:" + [...bilMots(l.payeur?.prenom, l.payeur?.nom)].sort().join(" ");
+function bilRemplirCarte() {
+  const { slug, cle } = bilModal, s = bilStats.get(slug), payeurs = bilModalMode === "payeurs";
   // En revenu, le total compte aussi les dons (comme le « collecté » de HelloAsso)
   const avecDons = bilVue === "recettes" && cle === "total";
-  const ls = (cle === "dons" ? s.dons : s.billets.filter(l => cle === "total" || s.part(l) === cle).concat(avecDons ? s.dons : []))
-    .sort((a, b) => (a.nom || "").localeCompare(b.nom || "", "fr", { sensitivity: "base" }) || (a.prenom || "").localeCompare(b.prenom || "", "fr", { sensitivity: "base" }));
+  const tri = (a, b) => (a.nom || "").localeCompare(b.nom || "", "fr", { sensitivity: "base" }) || (a.prenom || "").localeCompare(b.prenom || "", "fr", { sensitivity: "base" });
+  const ls = (cle === "dons" ? s.dons : s.billets.filter(l => cle === "total" || s.part(l) === cle).concat(avecDons ? s.dons : [])).sort(tri);
   // Billets de chaque commande (une commande peut inscrire plusieurs participants)
   const parCommande = new Map();
   for (const l of s.billets) if (l.commande) parCommande.set(l.commande, (parCommande.get(l.commande) || 0) + 1);
@@ -376,55 +390,91 @@ function bilOuvrirCarte(slug, cle) {
   const donCommande = new Map();
   for (const l of s.dons) if (l.commande) donCommande.set(l.commande, (donCommande.get(l.commande) || 0) + (l.montant > 0 ? l.montant : 0));
   const donDe = l => l.type === "billet" && l.commande ? donCommande.get(l.commande) || 0 : 0;
-  const totalDons = [...new Set(ls.filter(l => l.type === "billet" && l.commande).map(l => l.commande))].reduce((t, c) => t + (donCommande.get(c) || 0), 0);
-  const somme = ls.reduce((t, l) => t + (l.montant > 0 ? l.montant : 0), 0);
+  const donsDes = lignes => [...new Set(lignes.filter(l => l.type === "billet" && l.commande).map(l => l.commande))].reduce((t, c) => t + (donCommande.get(c) || 0), 0);
+  const totalDons = donsDes(ls);
+  const paye = l => l.montant > 0 ? l.montant : 0;
+  const somme = ls.reduce((t, l) => t + paye(l), 0);
   const raison = l => l.type === "don" ? "" : !(l.montant > 0) ? "Billet à 0 €" : l.code ? "Code " + l.code : s.part(l) === "reductions" ? "Moins cher que le plein tarif" : "";
   const nbBillets = ls.filter(l => l.type === "billet").length, nbDons = ls.length - nbBillets, sansCommande = cle === "dons";
+  const date = d => d ? new Date(d).toLocaleDateString("fr-FR") : "";
+  const euros = c => (c / 100).toFixed(2).replace(".", ",");
+  let lignes, cols;
+  if (!payeurs) {
+    // Une ligne par billet (ou don) ; colonnes : les informations de base, puis les questions de la billetterie
+    lignes = ls;
+    const questions = [...new Set(ls.flatMap(l => (l.champs || []).map(c => c.nom)))];
+    const options = ls.some(l => l.options?.length);
+    cols = [
+      { t: "Nom", v: l => l.nom },
+      { t: "Prénom", v: l => l.prenom },
+      { t: "E-mail du payeur", v: l => l.payeur?.email || "", mail: true },
+      { t: "Payeur", v: l => l.payeur && (l.payeur.nom !== l.nom || l.payeur.prenom !== l.prenom) ? [l.payeur.prenom, l.payeur.nom].filter(Boolean).join(" ") : "", csv: true },
+      { t: sansCommande ? "Don" : "Tarif", v: l => l.tarif },
+      ...(cle === "reductions" ? [{ t: "Réduction", v: raison }] : []),
+      ...(options ? [{ t: "Options", v: l => (l.options || []).map(o => o.nom + (o.montant ? " (" + bilEuros(o.montant) + ")" : "")).join(", ") }] : []),
+      { t: sansCommande ? "Montant" : "Prix payé", v: l => bilEuros(paye(l)), num: true, euros: paye, pied: bilEuros(somme) },
+      ...(sansCommande ? [] : [
+        { t: "Don de la commande", v: l => l.type === "don" ? "–" : donDe(l) ? bilEuros(donDe(l)) : "", num: true, euros: donDe, pied: bilEuros(totalDons) },
+        { t: "Billets de la commande", v: l => l.type === "don" ? "–" : String(l.commande ? parCommande.get(l.commande) : 1), num: true, pied: bilNb(nbBillets) }]),
+      { t: "Date d'achat", v: l => date(l.le) },
+      ...questions.map(q => ({ t: q, v: l => (l.champs || []).find(c => c.nom === q)?.reponse || "", question: true })),
+    ];
+  } else {
+    // Une ligne par payeur (e-mail, sinon nom) : ses billets (et dons) regroupés
+    const gr = new Map();
+    for (const l of ls) { const k = bilClePayeur(l); if (!gr.has(k)) gr.set(k, []); gr.get(k).push(l); }
+    lignes = [...gr.values()].map(ls => {
+      const p = ls[0].payeur || {}, billets = ls.filter(l => l.type === "billet");
+      const tarifs = new Map(); for (const l of billets) tarifs.set(l.tarif, (tarifs.get(l.tarif) || 0) + 1);
+      return { nom: p.nom || "", prenom: p.prenom || "", email: p.email || "", ls, billets,
+        participants: billets.map(l => [l.prenom, l.nom].filter(Boolean).join(" ")).join(", "),
+        tarifs: [...tarifs].map(([n, k]) => k + " × " + n).join(", "),
+        raisons: [...new Set(billets.map(raison).filter(Boolean))].join(", "),
+        montant: ls.reduce((t, l) => t + paye(l), 0), dons: donsDes(ls), nbDons: ls.length - billets.length,
+        commandes: new Set(ls.map(l => l.commande).filter(Boolean)).size, le: ls.reduce((m, l) => l.le && (!m || l.le > m) ? l.le : m, null) };
+    }).sort(tri);
+    cols = [
+      { t: "Nom", v: g => g.nom },
+      { t: "Prénom", v: g => g.prenom },
+      { t: "E-mail", v: g => g.email, mail: true },
+      ...(sansCommande ? [{ t: "Dons", v: g => String(g.nbDons), num: true }] : [
+        { t: "Participants", v: g => g.participants, question: true },
+        { t: "Tarifs", v: g => g.tarifs }]),
+      ...(cle === "reductions" ? [{ t: "Réduction", v: g => g.raisons }] : []),
+      { t: sansCommande ? "Montant" : "Montant payé", v: g => bilEuros(g.montant), num: true, euros: g => g.montant, pied: bilEuros(somme) },
+      ...(sansCommande ? [] : [
+        { t: "Dons des commandes", v: g => g.dons ? bilEuros(g.dons) : "", num: true, euros: g => g.dons, pied: bilEuros(totalDons) },
+        { t: "Billets", v: g => String(g.billets.length), num: true, pied: bilNb(nbBillets) },
+        { t: "Commandes", v: g => String(g.commandes), num: true }]),
+      { t: sansCommande ? "Dernier don" : "Dernier achat", v: g => date(g.le) },
+    ];
+  }
   const titre = avecDons ? "Billets et dons" : BIL_PARTS[cle];
   $("bi-m-kicker").textContent = bilCourt(s.b.titre);
   $("bi-m-title").textContent = titre;
-  $("bi-m-resume").textContent = [nbBillets || !nbDons ? bilPluriel(nbBillets, "billet", "billets") : "", nbDons ? bilPluriel(nbDons, "don", "dons") : ""].filter(Boolean).join(" et ") +
+  $("bi-m-resume").textContent = (payeurs ? bilPluriel(lignes.length, "payeur", "payeurs") + " · " : "") +
+    [nbBillets || !nbDons ? bilPluriel(nbBillets, "billet", "billets") : "", nbDons ? bilPluriel(nbDons, "don", "dons") : ""].filter(Boolean).join(" et ") +
     " · " + bilEuros(somme) + " payés";
-  // Colonnes : les informations de base, puis les questions de la billetterie (champs remplis par au moins une ligne)
-  const questions = [...new Set(ls.flatMap(l => (l.champs || []).map(c => c.nom)))];
-  const options = ls.some(l => l.options?.length);
-  const cols = [
-    { t: "Nom", v: l => l.nom },
-    { t: "Prénom", v: l => l.prenom },
-    { t: "E-mail du payeur", v: l => l.payeur?.email || "", mail: true },
-    { t: "Payeur", v: l => l.payeur && (l.payeur.nom !== l.nom || l.payeur.prenom !== l.prenom) ? [l.payeur.prenom, l.payeur.nom].filter(Boolean).join(" ") : "", csv: true },
-    { t: sansCommande ? "Don" : "Tarif", v: l => l.tarif },
-    ...(cle === "reductions" ? [{ t: "Réduction", v: raison }] : []),
-    ...(options ? [{ t: "Options", v: l => (l.options || []).map(o => o.nom + (o.montant ? " (" + bilEuros(o.montant) + ")" : "")).join(", ") }] : []),
-    { t: sansCommande ? "Montant" : "Prix payé", v: l => bilEuros(l.montant > 0 ? l.montant : 0), num: true, euros: l => l.montant > 0 ? l.montant : 0, pied: bilEuros(somme) },
-    ...(sansCommande ? [] : [
-      { t: "Don de la commande", v: l => l.type === "don" ? "–" : donDe(l) ? bilEuros(donDe(l)) : "", num: true, euros: l => donDe(l), pied: bilEuros(totalDons) },
-      { t: "Billets de la commande", v: l => l.type === "don" ? "–" : String(l.commande ? parCommande.get(l.commande) : 1), num: true, pied: bilNb(nbBillets) }]),
-    { t: "Date d'achat", v: l => l.le ? new Date(l.le).toLocaleDateString("fr-FR") : "" },
-    ...questions.map(q => ({ t: q, v: l => (l.champs || []).find(c => c.nom === q)?.reponse || "", question: true })),
-  ];
+  const sw = $("bi-m-mode");
+  sw.setAttribute("aria-checked", String(payeurs));
   const vues = cols.filter(c => !c.csv); // le payeur s'affiche sous son e-mail, en colonne dans le CSV
   const iPrix = vues.findIndex(c => c.pied);
   const cellule = (c, l) => {
     if (c.mail) {
-      const e = c.v(l), p = cols.find(x => x.csv).v(l);
+      const e = c.v(l), p = cols.find(x => x.csv)?.v(l);
       return "<td>" + (e ? '<a href="mailto:' + esc(e) + '">' + esc(e) + "</a>" : "") + (p ? '<span class="bi-m">' + esc(p) + "</span>" : "") + "</td>";
     }
     return "<td" + (c.num ? ' class="num"' : c.question ? ' class="q"' : "") + ">" + esc(c.v(l)) + "</td>";
   };
-  $("bi-m-corps").innerHTML = ls.length ? '<div class="bi-m-table"><table><thead><tr>' +
+  $("bi-m-corps").innerHTML = lignes.length ? '<div class="bi-m-table"><table><thead><tr>' +
       vues.map(c => '<th scope="col"' + (c.num ? ' class="num"' : "") + ">" + esc(c.t) + "</th>").join("") + "</tr></thead><tbody>" +
-      ls.map(l => "<tr>" + vues.map(c => cellule(c, l)).join("") + "</tr>").join("") +
+      lignes.map(l => "<tr>" + vues.map(c => cellule(c, l)).join("") + "</tr>").join("") +
       '</tbody><tfoot><tr><th scope="row" colspan="' + iPrix + '">Total</th>' + vues.slice(iPrix).map(c => c.pied ? '<td class="num">' + esc(c.pied) + "</td>" : "<td></td>").join("") + "</tr></tfoot></table></div>"
     : '<div class="empty">' + (sansCommande ? "Aucun don." : "Aucun billet.") + "</div>";
-  bilModalCsv = { nom: s.b.slug + "-" + cle, colonnes: cols.map(c => c.t), lignes: ls.map(l => cols.map(c => c.euros ? (c.euros(l) / 100).toFixed(2).replace(".", ",") : c.v(l))) };
-  $("bi-m-csv").disabled = !ls.length;
-  bilModalRetour = document.activeElement;
-  $("bi-modal").hidden = false;
-  document.body.classList.add("locked");
-  setPageInert(true);
-  $("bi-m-title").focus();
+  bilModalCsv = { nom: s.b.slug + "-" + cle + (payeurs ? "-payeurs" : ""), colonnes: cols.map(c => c.t), lignes: lignes.map(l => cols.map(c => c.euros ? euros(c.euros(l)) : c.v(l))) };
+  $("bi-m-csv").disabled = !lignes.length;
 }
+$("bi-m-mode").addEventListener("click", () => { bilModalMode = bilModalMode === "payeurs" ? "participants" : "payeurs"; if (bilModal) bilRemplirCarte(); });
 // Export CSV du tableau de la pop-in (« ; », marque UTF-8 : s'ouvre directement dans Excel)
 function bilTelecharger(nom, lignes) {
   const cell = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';

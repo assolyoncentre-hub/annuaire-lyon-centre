@@ -366,7 +366,12 @@ button.bi-comp:focus-visible { outline: 2px solid var(--brand); outline-offset: 
 .bi-m-table td.q { white-space: normal; min-width: 160px; max-width: 320px; }
 /* Boutons dans le bandeau, à droite du titre ; bandeau fixe en haut quand le tableau défile */
 .bi-m-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
-.bi-m-boutons { display: flex; gap: 10px; flex-shrink: 0; }
+.bi-m-boutons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; flex-shrink: 0; }
+/* Interrupteur Participants / Payeurs sur le bandeau bleu de la pop-in : en blanc */
+.bi-m-head .bi-switch { color: rgba(255, 255, 255, .78); }
+.bi-m-head .bi-switch[aria-checked="false"] .g, .bi-m-head .bi-switch[aria-checked="true"] .d { color: #fff; }
+.bi-m-head .bi-switch .piste { background: #fff; } .bi-m-head .bi-switch .pouce { background: var(--brand); }
+.bi-m-head .bi-switch:focus-visible { outline-color: #fff; }
 #bi-m-corps { padding-bottom: 20px; }
 .bi-m-table { overflow-x: auto; padding: 8px 24px 0; }
 .bi-m-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -376,7 +381,7 @@ button.bi-comp:focus-visible { outline: 2px solid var(--brand); outline-offset: 
 .bi-m-table tfoot th, .bi-m-table tfoot td { font-weight: 700; border-bottom: 0; }
 .bi-m-table td .bi-m { display: block; color: var(--muted); font-size: 12.5px; }
 #bi-m-corps > .empty { padding: 20px 24px 0; }
-@media (max-width: 520px) { .bi-m-table { padding: 8px 16px 0; } .bi-m-boutons { width: 100%; } .bi-m-boutons .btn { flex: 1; } }
+@media (max-width: 520px) { .bi-m-table { padding: 8px 16px 0; } .bi-m-boutons { width: 100%; } .bi-m-boutons .btn { flex: 1; } .bi-m-boutons .bi-switch { width: 100%; } }
 /* D'où viennent-ils ? Carte des départements (teinte selon le nombre) et classement */
 .bi-origine { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 8px 28px; align-items: start; padding: 0 18px 16px; }
 @media (max-width: 720px) { .bi-origine { grid-template-columns: 1fr; padding: 0 16px 14px; } }
@@ -1512,7 +1517,7 @@ label.check .verifie { margin-left: -4px; }
         <h2 id="bi-m-title" tabindex="-1"></h2>
         <p id="bi-m-resume"></p>
       </div>
-      <div class="bi-m-boutons"><button type="button" class="btn btn-ghost" id="bi-m-csv">Télécharger (CSV)</button><button type="button" class="btn btn-primary" id="bi-m-fermer">Fermer</button></div>
+      <div class="bi-m-boutons"><button type="button" class="bi-switch" role="switch" aria-checked="false" aria-label="Regrouper par payeur plutôt qu'une ligne par participant" id="bi-m-mode"><span class="g">Participants</span><span class="piste" aria-hidden="true"><span class="pouce"></span></span><span class="d">Payeurs</span></button><button type="button" class="btn btn-ghost" id="bi-m-csv">Télécharger (CSV)</button><button type="button" class="btn btn-primary" id="bi-m-fermer">Fermer</button></div>
     </div>
     <div id="bi-m-corps"></div>
   </div>

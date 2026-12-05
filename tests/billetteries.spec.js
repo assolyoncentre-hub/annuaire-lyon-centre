@@ -93,6 +93,25 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   expect(csvCarte[0]).toContain('"Régime alimentaire"');
   expect(csvCarte.join("\n")).toContain('"Roux";"Claire";"antoine@example.org";"Antoine Garnier";"Adulte"');
   expect(await audit(page)).toEqual([]);
+  // Interrupteur Participants / Payeurs : une ligne par payeur, ses billets regroupés, d'autres colonnes
+  const modeCarte = page.getByRole("switch", { name: "Regrouper par payeur plutôt qu'une ligne par participant" });
+  await expect(modeCarte).toHaveAttribute("aria-checked", "false");
+  await modeCarte.click();
+  await expect(modeCarte).toHaveAttribute("aria-checked", "true");
+  await expect(modeCarte).toBeFocused();
+  await expect(page.locator("#bi-m-resume")).toHaveText(/^3 payeurs · 5 billets · 50\s€ payés/);
+  await expect(page.locator("#bi-modal thead th")).toHaveText(["Nom", "Prénom", "E-mail", "Participants", "Tarifs", "Montant payé", "Dons des commandes", "Billets", "Commandes", "Dernier achat"]);
+  await expect(page.locator("#bi-modal tbody tr")).toHaveCount(3);
+  const antoine = page.locator("#bi-modal tbody tr", { hasText: "antoine@example.org" });
+  await expect(antoine).toContainText("Léa Garnier");
+  await expect(antoine).toContainText("2 × Adulte, 1 × Enfant");
+  await expect(antoine).toContainText(/35\s€\s*20\s€\s*3\s*1/);
+  await expect(page.locator("#bi-modal tfoot")).toContainText(/Total\s*50\s€\s*20\s€\s*5/);
+  const [dlPay] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Télécharger (CSV)" }).click()]);
+  expect(dlPay.suggestedFilename()).toBe("billetterie-diner-paroissial-total-payeurs.csv");
+  expect(require("fs").readFileSync(await dlPay.path(), "utf8").split("\r\n")).toHaveLength(4); // titres + 3 payeurs
+  expect(await audit(page)).toEqual([]);
+  await modeCarte.click(); // retour aux participants pour la suite
   await page.getByRole("button", { name: "Fermer" }).click();
   await expect(page.locator("#bi-modal")).toBeHidden();
   // Fidélité : une barre par édition (la plus ancienne à gauche), revenus de l'édition précédente et nouveaux
