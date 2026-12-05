@@ -180,3 +180,14 @@ test("billetteries : le droit reste quand un administrateur modifie la fiche", a
   await page.evaluate(() => window.__api.savePerson({ email: "damien@example.org", ancien_email: "damien@example.org", prenom: "Damien", nom: "X" }, {}, "leaders"));
   expect(await page.evaluate(() => window.__S.acces.find(a => a.email === "damien@example.org")?.billetteries)).toBe(true);
 });
+
+test("billetteries : sections fantômes pendant la lecture de HelloAsso, message sur la ligne des puces", async ({ open, page }) => {
+  // Lecture du détail des conférences retenue jusqu'à la fin du test
+  await page.addInitScript(() => { const t = setInterval(() => { const a = window.__api; if (!a) return; const f = a.billetteries; a.billetteries = s => s ? new Promise(() => {}) : f(s); clearInterval(t); }, 1); });
+  await open({ user: BIL, hash: "#billetteries" });
+  await expect(page.locator(".bi-choix .bi-attente")).toHaveText("Calcul des indicateurs…");
+  await expect(page.locator(".bi-squelette")).toBeVisible();
+  await expect(page.locator(".bi-squelette")).toHaveAttribute("aria-hidden", "true");
+  await expect(page.locator("#bi-chaine")).toHaveCount(0);
+  expect(await audit(page)).toEqual([]);
+});

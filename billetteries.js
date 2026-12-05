@@ -31,9 +31,18 @@ function renderBilletteries() {
   }
   const erreur = bilErreur ? '<p class="en-erreur" role="alert">' + esc(bilErreur.message) + ' <button type="button" class="link-btn" data-bi="actualiser">Réessayer</button></p>' : "";
   if (bil === undefined && !bilErreur) return bilCharger();
-  if (!bil) { el.innerHTML = '<div class="en">' + (erreur || '<p class="bi-attente" role="status">Lecture des billetteries sur HelloAsso…</p>') + "</div>"; return; }
+  if (!bil) { el.innerHTML = '<div class="en">' + (erreur || '<div class="bi-choix"><p class="bi-attente" role="status">Lecture des billetteries sur HelloAsso…</p></div>' + bilSquelette()) + "</div>"; return; }
 
   bilRenderIndicateurs(el, erreur);
+}
+
+// Pendant la lecture de HelloAsso : sections fantômes (skeleton) de la forme des indicateurs et du graphique
+function bilSquelette() {
+  const carte = '<li><div class="en-carte"><span class="bi-sk n"></span><span class="bi-sk lb"></span></div></li>';
+  const conf = '<div class="bi-conf"><div class="bi-conf-t"><span class="bi-sk w60"></span></div><ol class="bi-chaine">' + carte.repeat(4) + "</ol></div>";
+  return '<div class="bi-squelette" aria-hidden="true">' +
+    '<section class="en-sec"><div class="en-sec-t"><span class="bi-sk w120"></span><span class="bi-sk w160"></span></div>' + conf.repeat(2) + "</section>" +
+    '<section class="en-sec"><div class="en-sec-t"><span class="bi-sk w200"></span></div><div class="bi-sk-graphe"><span class="bi-sk"></span></div></section></div>';
 }
 
 // ——— Indicateurs : sélection de 1 à n conférences, chiffres calculés sur la sélection ———
@@ -72,7 +81,8 @@ function bilRenderIndicateurs(el, erreur) {
 
   const puces = '<div class="bi-choix" role="group" aria-label="Conférences à comparer">' + toutes.map(b =>
     '<button type="button" class="chip" data-bi-sel="' + esc(b.slug) + '" aria-pressed="' + bilSel.has(b.slug) + '" style="--c:' + bilCouleur(b.slug) + '"><span class="dot"></span>' + esc(bilCourt(b.titre)) + "</button>").join("") + "</div>";
-  if (!pret) { el.innerHTML = '<div class="en">' + erreur + puces + '<p class="bi-attente" role="status">Calcul des indicateurs…</p></div>'; return; }
+  // En attendant le détail des conférences : le message sur la ligne des puces, et les sections en fantôme (skeleton)
+  if (!pret) { el.innerHTML = '<div class="en">' + erreur + puces.replace(/<\/div>$/, '<p class="bi-attente" role="status">Calcul des indicateurs…</p></div>') + bilSquelette() + "</div>"; return; }
 
   // Billets valides (payés ou inscrits à la main) de chaque conférence, en trois parts dont la somme fait le total :
   // invitation = billet à 0 € ; réduction = billet payant avec un code promo ou un prix (hors options) inférieur au plein tarif ;
