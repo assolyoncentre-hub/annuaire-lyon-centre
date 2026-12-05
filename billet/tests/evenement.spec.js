@@ -1,0 +1,76 @@
+// [module billet] Page publique d'un événement.
+const { test, expect, data } = require("./helpers");
+const axePath = require.resolve("axe-core/axe.min.js");
+
+async function audit(page) {
+  await page.addScriptTag({ path: axePath });
+  const r = await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] }));
+  return r.violations.map(v => v.id + " : " + v.help + " (" + v.nodes.map(n => n.target.join(" ")).slice(0, 3).join(", ") + ")");
+}
+
+test("événement public : présentation, infos pratiques et tarifs actifs @mobile", async ({ ouvrir, page }) => {
+  await ouvrir("?e=concert-de-noel");
+  await expect(page.locator("h1")).toHaveText("Concert de Noël");
+  await expect(page).toHaveTitle(/Concert de Noël/);
+  await expect(page.locator("#bt-quand")).not.toBeEmpty();
+  await expect(page.locator(".bt-presentation")).toContainText("chorale");
+  await expect(page.locator(".bt-infos")).toContainText("69002 Lyon");
+  await expect(page.locator(".bt-infos a")).toHaveAttribute("href", "mailto:billetterie@example.org");
+  // 120 places, 2 billets vendus
+  await expect(page.locator("#bt-places")).toHaveText("118 places restantes");
+  const tarifs = page.locator("#bt-tarifs li");
+  await expect(tarifs).toHaveCount(3); // l'ancien tarif, désactivé, n'apparaît pas
+  await expect(tarifs.nth(0)).toContainText("Adulte");
+  await expect(tarifs.nth(0).locator(".bt-prix")).toHaveText("12 €");
+  await expect(tarifs.nth(1)).toContainText("9 restants");
+  await expect(tarifs.nth(2).locator(".bt-prix")).toHaveText("Prix libre, dès 15 €");
+  expect(await audit(page)).toEqual([]);
+});
+
+test("billetterie privée : seulement avec son jeton", async ({ ouvrir, page }) => {
+  await ouvrir("?e=retraite-des-servants");
+  await expect(page.locator("h2")).toHaveText("Événement introuvable");
+  await ouvrir("?e=retraite-des-servants&k=jeton-prive-retraite");
+  await expect(page.locator("h1")).toHaveText("Retraite des servants");
+  await expect(page.locator("#bt-quand")).toContainText(/^Du /);
+  await expect(page.locator("#bt-tarifs li")).toContainText("Gratuit");
+});
+
+test("brouillon, adresse inconnue ou sans événement : introuvable", async ({ ouvrir, page }) => {
+  for (const q of ["?e=brouillon-kermesse", "?e=nimporte-quoi", ""]) {
+    await ouvrir(q);
+    await expect(page.locator("h2")).toHaveText("Événement introuvable");
+  }
+  expect(await audit(page)).toEqual([]);
+});
+
+test("jauge atteinte : complet, et tarif épuisé marqué complet", async ({ ouvrir, page }) => {
+  await ouvrir("?e=veillee-complete");
+  await expect(page.locator("#bt-vente")).toHaveText("Complet : il n'y a plus de place.");
+  const d = JSON.parse(JSON.stringify(data));
+  d.tarifs.find(t => t.id === "t2").quantite_max = 1;
+  await ouvrir("?e=concert-de-noel", { data: d });
+  await expect(page.locator("#bt-tarifs li").nth(1).locator(".bt-prix")).toHaveText("Complet");
+});
+
+test("vente pas encore ouverte, ou événement passé", async ({ ouvrir, page }) => {
+  const d = JSON.parse(JSON.stringify(data));
+  d.billetteries[0].vente_debut = new Date(Date.now() + 3 * 864e5).toISOString();
+  await ouvrir("?e=concert-de-noel", { data: d });
+  await expect(page.locator("#bt-vente")).toContainText("La vente ouvre le");
+  d.billetteries[0].vente_debut = null;
+  d.billetteries[0].debut = d.billetteries[0].fin = new Date(Date.now() - 864e5).toISOString();
+  await ouvrir("?e=concert-de-noel", { data: d });
+  await expect(page.locator("#bt-vente")).toHaveText("La vente est terminée.");
+});
+
+test("le nom est échappé, la couleur n'est reprise que si elle est valide", async ({ ouvrir, page }) => {
+  const d = JSON.parse(JSON.stringify(data));
+  d.billetteries[0].nom = "<img src=x onerror=alert(1)>";
+  d.billetteries[0].presentation = "<b>gras</b>";
+  d.billetteries[0].couleur = "red;background:url(x)";
+  await ouvrir("?e=concert-de-noel", { data: d });
+  await expect(page.locator("h1")).toHaveText("<img src=x onerror=alert(1)>");
+  await expect(page.locator(".bt-presentation b")).toHaveCount(0);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#0060aa");
+});

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- [module billet] Page publique d'un événement de la billetterie de la paroisse : …/billet/?e=<slug>[&k=<jeton privé>] -->
+<meta name="robots" content="noindex, nofollow">
+<title>Billetterie – Église Lyon Centre</title>
+<link rel="icon" href="../favicon.svg?v=__VERSION__" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Montserrat:wght@500;600;700&family=Phudu:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="billet.css?v=__VERSION__">
+</head>
+<body>
+<header class="hero" id="bt-hero">
+  <div class="wrap">
+    <div class="brand">Église Lyon Centre · Billetterie</div>
+    <h1 id="bt-nom">Billetterie</h1>
+    <p class="sub" id="bt-quand"></p>
+  </div>
+</header>
+<main class="wrap" id="bt-main" aria-live="polite">
+  <p class="bt-etat" id="bt-chargement">Chargement…</p>
+</main>
+<script src="../config.js?v=__VERSION__"></script>
+<script src="api.js?v=__VERSION__"></script>
+<script src="billet.js?v=__VERSION__"></script>
+</body>
+</html>

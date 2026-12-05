@@ -2,7 +2,9 @@
 const { defineConfig, devices } = require("@playwright/test");
 
 module.exports = defineConfig({
-  testDir: "tests",
+  testDir: ".",
+  // [module billet] tests de la billetterie de la paroisse (billet/tests) en plus de ceux de l'annuaire
+  testMatch: ["tests/**/*.spec.js", "billet/tests/**/*.spec.js"],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
