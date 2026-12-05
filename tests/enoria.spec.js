@@ -19,8 +19,8 @@ const fichier = (texte, name = "personnes-enoria.csv") => ({ name, mimeType: "te
 test("import Enoria : analyse, vérification des comptes cochés, trace dans l'historique @mobile", async ({ open, page }) => {
   await open({ user: ADMIN, hash: "#admin/enoria" });
   await expect(page.locator("#tab-enoria")).toHaveAttribute("aria-selected", "true");
-  // Onglets : Billetteries en dernier, sans nombre
-  await expect(page.locator(".admin-top .accoles .tab")).toHaveText(["Staffs (10)", "Pôles (4)", /Contacts \(\d+\)/, "Import Enoria", "Messages", "Billetteries"]);
+  // Onglets : Import Enoria et Messages, sans nombre
+  await expect(page.locator(".admin-top .accoles .tab")).toHaveText(["Staffs (10)", "Pôles (4)", /Contacts \(\d+\)/, "Import Enoria", "Messages"]);
   await expect(page.locator("#admin-tools")).toBeHidden();
   await expect(page.locator(".en-depot h2")).toHaveText("Déposez ici l'export Enoria");
   await expect(page.locator(".en-dernier")).toHaveCount(0);

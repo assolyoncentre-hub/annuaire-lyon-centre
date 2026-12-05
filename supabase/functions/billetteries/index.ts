@@ -1,6 +1,6 @@
 // Tableau de bord des billetteries (onglet « Billetteries » de l'Administration) : lit les événements de l'association
 // dans HelloAsso (API v5) et renvoie leurs chiffres. Lecture seule : aucune requête ne modifie quoi que ce soit chez HelloAsso.
-// Réservé aux administrateurs de l'annuaire (droit vérifié par la base avec la session de l'appelant).
+// Réservé au droit « billetteries » (case de la fiche d'accès, vérifiée par la base avec la session de l'appelant).
 // Clés HelloAsso dans les secrets de la fonction : HELLOASSO_CLIENT_ID, HELLOASSO_CLIENT_SECRET (jamais dans le code),
 // et HELLOASSO_ORGANISATION (identifiant de l'association dans ses adresses HelloAsso, par défaut association-lyon-centre).
 // Copie de référence : supabase/functions/billetteries/index.ts du dépôt, déployée avec l'outil du connecteur Supabase.
@@ -99,8 +99,8 @@ Deno.serve(async (req) => {
   const auth = req.headers.get("Authorization") || "";
   if (!auth.startsWith("Bearer ")) return json({ erreur: "Connexion requise." }, 401);
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
-  const { data: droit, error: errDroit } = await db.rpc("mon_droit");
-  if (errDroit || droit !== "admin") return json({ erreur: "Accès réservé aux administrateurs." }, 403);
+  const { data: droit, error: errDroit } = await db.rpc("mon_droit_billetteries");
+  if (errDroit || droit !== true) return json({ erreur: "Accès réservé." }, 403);
 
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { /* corps vide : liste */ }

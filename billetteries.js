@@ -1,4 +1,4 @@
-// Onglet « Billetteries » de l'administration : tableau de bord des événements vendus sur HelloAsso.
+// Page « Billetteries » (#billetteries, droit « billetteries ») : tableau de bord des événements vendus sur HelloAsso.
 // Les chiffres viennent de la fonction « billetteries » (api.billetteries), qui garde les clés API HelloAsso et ne fait
 // que lire : rien n'est modifié chez HelloAsso, rien n'est conservé ici. Montants en centimes.
 
@@ -15,10 +15,10 @@ function bilCharger() {
   bilAfficher();
 }
 function bilEchec(e) { bilErreur = { message: e.message || String(e), nonConfigure: !!e.nonConfigure }; }
-function bilAfficher() { if (adminTab === "billetteries" && !$("admin-body").hidden) renderBilletteries(); }
+function bilAfficher() { if (!$("bil-view").hidden) renderBilletteries(); }
 
 function renderBilletteries() {
-  const el = $("admin-list");
+  const el = $("bil-list");
   el.classList.add("no-drag");
   if (bilErreur?.nonConfigure) {
     el.innerHTML = '<div class="en"><div class="en-depot"><span class="en-ico">' + EN_BOUCLIER + "</span><h2>Connecter HelloAsso</h2>" +
@@ -328,7 +328,7 @@ function bilRythme(stats) {
 }
 // Survol du graphique : ligne verticale et bulle avec le cumul de chaque conférence à ce jour
 function bilSurvol(e) {
-  const zone = $("admin-list").querySelector("#bi-rythme .bi-graphe");
+  const zone = $("bil-list").querySelector("#bi-rythme .bi-graphe");
   if (!zone) return;
   const svg = e.target.closest?.("#bi-rythme svg"), bulle = zone.querySelector(".bi-bulle"), ligne = zone.querySelector(".bi-curseur");
   const W = svg?.viewBox.baseVal.width, g = +svg?.dataset.g, d = +svg?.dataset.d, F = +svg?.dataset.f;
@@ -346,8 +346,8 @@ function bilSurvol(e) {
   const zr = zone.getBoundingClientRect(), gauche = e.clientX - zr.left + 12;
   bulle.style.left = (gauche + bulle.offsetWidth > zr.width ? e.clientX - zr.left - bulle.offsetWidth - 12 : gauche) + "px";
 }
-$("admin-list").addEventListener("pointermove", e => { if (adminTab === "billetteries") bilSurvol(e); });
-$("admin-list").addEventListener("pointerleave", () => { if (adminTab === "billetteries") bilSurvol({ target: document.body }); });
+$("bil-list").addEventListener("pointermove", bilSurvol);
+$("bil-list").addEventListener("pointerleave", () => bilSurvol({ target: document.body }));
 
 // Tableau qui explique une carte : les billets qu'elle compte (participant, payeur, tarif, prix payé, commande)
 const BIL_PARTS = { total: "Tous les billets", payants: "Payants", reductions: "Avec réduction", invitations: "Invitations", dons: "Dons" };
@@ -434,21 +434,20 @@ $("bi-m-fermer").addEventListener("click", bilFermerCarte);
 $("bi-modal").addEventListener("click", e => { if (e.target === e.currentTarget) bilFermerCarte(); });
 $("bi-modal").addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); bilFermerCarte(); } });
 
-$("admin-list").addEventListener("click", e => {
-  if (adminTab !== "billetteries") return;
+$("bil-list").addEventListener("click", e => {
   const k = e.target.closest("[data-bi-carte]");
   if (k) { bilOuvrirCarte(k.dataset.biCarte, k.dataset.biPart); return; }
   const c = e.target.closest("[data-bi-sel]");
   if (c) {
     const k = c.dataset.biSel;
     if (bilSel.has(k)) { if (bilSel.size > 1) bilSel.delete(k); } else bilSel.add(k); // au moins une conférence
-    renderBilletteries(); $("admin-list").querySelector('[data-bi-sel="' + CSS.escape(k) + '"]')?.focus(); return;
+    renderBilletteries(); $("bil-list").querySelector('[data-bi-sel="' + CSS.escape(k) + '"]')?.focus(); return;
   }
-  if (e.target.closest("[data-bi-vue]")) { bilVue = bilVue === "recettes" ? "billets" : "recettes"; renderBilletteries(); $("admin-list").querySelector("[data-bi-vue]")?.focus(); return; }
+  if (e.target.closest("[data-bi-vue]")) { bilVue = bilVue === "recettes" ? "billets" : "recettes"; renderBilletteries(); $("bil-list").querySelector("[data-bi-vue]")?.focus(); return; }
   const m = e.target.closest("[data-bi-mode]");
-  if (m) { bilMode = bilMode === "payeurs" ? "participants" : "payeurs"; renderBilletteries(); $("admin-list").querySelector("[data-bi-mode]")?.focus(); return; }
+  if (m) { bilMode = bilMode === "payeurs" ? "participants" : "payeurs"; renderBilletteries(); $("bil-list").querySelector("[data-bi-mode]")?.focus(); return; }
   const a = e.target.closest("[data-bi]")?.dataset.bi;
   if (a === "actualiser") { for (const k in bilDonnees) delete bilDonnees[k]; bilCharger(); }
 });
-// Onglet ouvert par son adresse (#admin/billetteries) avant le chargement de ce fichier
-if (adminTab === "billetteries") renderAdmin();
+// Page ouverte par son adresse (#billetteries) avant le chargement de ce fichier
+bilAfficher();

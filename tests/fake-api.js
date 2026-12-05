@@ -16,7 +16,7 @@ module.exports = function installFakeApi({ data, user, acces, desactives }) {
   let session = user ? { user: { id: "u1", email: user.email, user_metadata: { full_name: user.name || "" } } } : null;
   // Droits : S.acces (par e-mail : "admin", "leaders" ou "aucun", et fiches hors annuaire), sinon « leaders » pour
   // tout contact de l'annuaire, sinon aucun
-  S.acces = acces || (user && user.admin ? [{ email: user.email.toLowerCase(), droit: "admin", prenom: "", nom: "" }] : []);
+  S.acces = acces || (user && user.admin ? [{ email: user.email.toLowerCase(), droit: "admin", prenom: "", nom: "", billetteries: !!user.billetteries }] : []);
   const isContact = e => [...S.contacts, ...S.responsables].some(r => (r.email || "").toLowerCase() === e);
   // Comptes désactivés (comme la table comptes_desactives) : plus aucun droit, donc plus de connexion
   S.desactives ||= (desactives || []).map(email => ({ email, desactive_le: new Date().toISOString() }));
@@ -48,6 +48,8 @@ module.exports = function installFakeApi({ data, user, acces, desactives }) {
   for (const x of [...S.entraideConversations, ...S.entraideMessages]) if (!x.le) x.le = new Date(Date.now() - (x.heures || 0) * 3600000).toISOString();
   const entrDe = e => { if (desactive(e)) return null; const a = S.acces.find(x => x.email === e); return a?.entraide_moderer ? "moderer" : a?.entraide_voir ? "voir" : null; };
   const entrMoi = () => session ? entrDe(session.user.email.toLowerCase()) : null;
+  // Billetteries : droit à part (colonne « billetteries » de acces), indépendant du droit sur l'annuaire
+  const bilMoi = () => { const e = session?.user.email.toLowerCase(); return !!e && !desactive(e) && !!S.acces.find(x => x.email === e)?.billetteries; };
   const guardVoir = () => { if (!entrMoi()) throw new Error("Accès réservé."); };
   const guardRef = () => { if (entrMoi() !== "moderer") throw new Error("Accès réservé aux modérateurs de l'entraide."); };
   // Signal « en direct » (comme le déclencheur entraide_signaler de la base) ; window.__entraideSignal() le simule
@@ -125,6 +127,8 @@ module.exports = function installFakeApi({ data, user, acces, desactives }) {
       return id;
     },
     async droitEntraide() { return entrMoi(); },
+    // Comme mon_droit_billetteries : case « billetteries » de ma fiche d'accès, compte actif
+    async droitBilletteries() { return bilMoi(); },
     // Comme entraide_retirer : l'auteur supprime sa demande en attente de validation, ou publiée tant qu'aucun message n'a été échangé
     async entraideRetirer(id) {
       guardVoir(); log("entraideRetirer", id);
@@ -459,11 +463,11 @@ module.exports = function installFakeApi({ data, user, acces, desactives }) {
       (S.importsEnoria ||= []).push({ le: new Date().toISOString(), par: session.user.email.toLowerCase(), export_du: exportDu, lignes, verifies: nb });
       return nb;
     },
-    // Comme la fonction « billetteries » (HelloAsso, lecture seule, administrateurs) : liste des billetteries avec leurs
+    // Comme la fonction « billetteries » (HelloAsso, lecture seule, droit « billetteries ») : liste des billetteries avec leurs
     // chiffres, ou détail d'une billetterie (slug) avec ses tarifs et une ligne par billet ou don.
     // S.billetteriesNonConfigure : clés API pas encore enregistrées
     async billetteries(slug) {
-      guard(); log("billetteries", slug || null);
+      if (!bilMoi()) throw new Error("Accès réservé."); log("billetteries", slug || null);
       if (S.billetteriesNonConfigure) throw Object.assign(new Error("Les clés API HelloAsso ne sont pas encore enregistrées."), { nonConfigure: true });
       const jour = j => j == null ? null : new Date(Date.now() + j * 86400000).toISOString();
       const lignes = b => (b.lignes || []).map(l => ({ options: [], champs: [], code: null, ...clone(l), le: jour(l.jours), jours: undefined }));

@@ -54,6 +54,7 @@ window.makeApi = function () {
     entraideRetirer: id => sbRpc("entraide_retirer", { p_id: id }),
     // Droit Entraide de la personne connectée ("moderer", "voir" ou null), réglé sur sa fiche contact
     droitEntraide: () => sbRpc("mon_droit_entraide"),
+    droitBilletteries: () => sbRpc("mon_droit_billetteries"),
     // Modération, réservée au droit « modérer » (vérifié par la base)
     entraideModeration: () => sbRpc("entraide_moderation"),
     // champs : { p_statut, p_prenom, p_besoin, p_quand, p_quartier } (absent = inchangé)
@@ -188,7 +189,7 @@ window.makeApi = function () {
     // Import Enoria : comptes cochés [{ email, motif }] vérifiés, avec la date de l'export ; dernier import
     importEnoria: (exportDu, lignes, comptes) => sbRpc("admin_import_enoria", { p_export_du: exportDu, p_lignes: lignes, p_comptes: comptes }),
     dernierImportEnoria: () => sbRpc("admin_dernier_import_enoria"),
-    // Billetteries HelloAsso (lecture seule, administrateurs) : la fonction « billetteries » garde les clés API.
+    // Billetteries HelloAsso (lecture seule, droit « billetteries ») : la fonction « billetteries » garde les clés API.
     // Sans slug : liste des billetteries et leurs chiffres ; avec : détail, tarifs et participants
     async billetteries(slug) {
       const s = (await (await getSb()).auth.getSession()).data.session;

@@ -311,7 +311,7 @@ $("m-form").addEventListener("submit", async e => {
 let profilOuvert = false, profilSeq = 0, profilPrenom = ""; // Mon profil : page affichée, chargement en cours, mon prénom (une fois lu)
 // « Annuler » du profil : page du site d'où l'on vient (null : arrivée directe sur #profil), dernière page hors profil
 let profilRetour = null, vueAvant = null;
-let isAdmin = false, canLeaders = false, canEntraide = false, isReferent = false, session = null, adminTab = "services", adminTerms = [], messages = [], acces = [], contactFilter = new Set();
+let isAdmin = false, canLeaders = false, canEntraide = false, canBilletteries = false, isReferent = false, session = null, adminTab = "services", adminTerms = [], messages = [], acces = [], contactFilter = new Set();
 let authStarted = null, authLoaded = false, lastViewAdmin = null;
 // Création du compte : adresse vérifiée mais sans fiche (profil à remplir), puis écran de bienvenue (prénom) ;
 // otpNouveau : l'adresse saisie n'a pas encore de compte (code de création, et non de connexion)
@@ -336,6 +336,7 @@ async function onSession(s) {
   // Prénom du bouton du compte : celui de ma fiche (fiche d'accès, staff ou pôle), même sans accès à la liste des contacts
   if (s && !profilPrenom) profilPrenom = (await api.entraideMaFiche().catch(() => null))?.prenom || "";
   isAdmin = droit === "admin"; canLeaders = !!droit; canEntraide = !!s && !!entraide; isReferent = !!s && entraide === "moderer";
+  canBilletteries = !!s && !!await api.droitBilletteries().catch(() => false);
   let apres = null;
   try { apres = s && sessionStorage.getItem("apres-connexion"); if (apres) sessionStorage.removeItem("apres-connexion"); } catch { /* stockage indisponible */ }
   if (apres && location.hash === "#admin") history.replaceState(null, "", apres);
@@ -372,32 +373,37 @@ async function refresh() {
 // Vues : annuaire des propositions (public), annuaire des leaders (droit « leaders » ou « admin » : sinon écran de connexion)
 // et administration
 // Chaque onglet a son adresse, pour qu'un rechargement rouvre le même onglet
-const HASH_OF = { services: "#admin", poles: "#admin/poles", contacts: "#admin/contacts", messages: "#admin/messages", enoria: "#admin/enoria", billetteries: "#admin/billetteries" };
-const TAB_OF = { staffs: "services", poles: "poles", contacts: "contacts", messages: "messages", enoria: "enoria", billetteries: "billetteries" };
-const ADMIN_ONGLETS = ["services", "poles", "contacts", "billetteries", "enoria", "messages"];
+const HASH_OF = { services: "#admin", poles: "#admin/poles", contacts: "#admin/contacts", messages: "#admin/messages", enoria: "#admin/enoria" };
+const TAB_OF = { staffs: "services", poles: "poles", contacts: "contacts", messages: "messages", enoria: "enoria" };
+const ADMIN_ONGLETS = ["services", "poles", "contacts", "enoria", "messages"];
 function route() {
   // Ancienne adresse de la page (« serviteurs ») : redirigée
   if (location.hash === "#serviteurs") history.replaceState(null, "", "#leaders");
+  // Billetteries : ancien onglet de l'Administration, devenu une page à part
+  if (location.hash === "#admin/billetteries") history.replaceState(null, "", "#billetteries");
   if (!ACCUEIL) { $("sw-home").hidden = true; if (location.hash === "#accueil") history.replaceState(null, "", "#"); }
   const h = location.hash, serv = h === "#leaders", showServ = serv && canLeaders;
   // Entraide, réservée au droit « voir » (#entraide, #entraide/mes-demandes) et « modérer » (#entraide/moderation) :
   // sinon connexion ou refus
   const entrMod = h === "#entraide/moderation", entrHash = h === "#entraide" || h === "#entraide/mes-demandes" || entrMod;
   const entr = (entrHash && !entrMod && canEntraide) || (entrMod && isReferent);
-  // Administration : « #admin » (staffs), « #admin/poles », « #admin/contacts », « #admin/messages », « #admin/enoria », « #admin/billetteries »
+  // Billetteries (#billetteries) : droit « billetteries », indépendant des autres ; sinon connexion ou refus
+  const bilHash = h === "#billetteries", bil = bilHash && canBilletteries;
+  // Administration : « #admin » (staffs), « #admin/poles », « #admin/contacts », « #admin/messages », « #admin/enoria »
   const adminHash = h === "#admin" || h.startsWith("#admin/");
   if (adminHash) { const t = TAB_OF[h.slice(7)] || "services"; if (t !== adminTab) showTab(t); }
   // Mon profil (#profil) : toute personne connectée ; sinon connexion
   const profilHash = h === "#profil", profil = profilHash && !!session;
-  const admin = adminHash || (serv && !canLeaders) || (entrHash && !entr) || (profilHash && !session);
+  const admin = adminHash || (serv && !canLeaders) || (entrHash && !entr) || (bilHash && !bil) || (profilHash && !session);
   const home = h === "#accueil";
   $("home-view").hidden = !home;
-  $("dir-view").hidden = admin || serv || entr || home || profil;
+  $("dir-view").hidden = admin || serv || entr || bil || home || profil;
   $("profil-view").hidden = !profil;
   $("entr-view").hidden = !entr;
   $("serv-view").hidden = !showServ;
+  $("bil-view").hidden = !bil;
   $("admin-view").hidden = !admin;
-  $("h1").textContent = otpNouveau && !session && $("otp-email-form").hidden ? "Créer un compte" : home ? "Bienvenue" : profil ? "Mon profil" : entrHash ? "Entraide" : serv ? "Annuaire des leaders" : admin ? (session ? "Administration" : "Connexion") : "Annuaire des propositions";
+  $("h1").textContent = otpNouveau && !session && $("otp-email-form").hidden ? "Créer un compte" : home ? "Bienvenue" : profil ? "Mon profil" : entrHash ? "Entraide" : serv ? "Annuaire des leaders" : bilHash ? "Billetteries" : admin ? (session ? "Administration" : "Connexion") : "Annuaire des propositions";
   // En haut à droite : « Connexion », ou le prénom de la personne connectée (menu avec « Se déconnecter »)
   const label = session ? firstName() : "Connexion";
   $("admin-label").textContent = label;
@@ -409,14 +415,15 @@ function route() {
   // Administration seulement pour un administrateur connecté ; barre masquée s'il ne reste qu'un onglet (l'écran de
   // connexion a alors son lien « Retour à l'annuaire »)
   $("sw-serv").hidden = !canLeaders;
+  $("sw-bil").hidden = !canBilletteries;
   $("sw-admin").hidden = !isAdmin;
-  for (const k of ["sw-home", "sw-prop", "sw-serv", "sw-entr", "sw-admin"]) $(k).removeAttribute("aria-current");
+  for (const k of ["sw-home", "sw-prop", "sw-serv", "sw-entr", "sw-bil", "sw-admin"]) $(k).removeAttribute("aria-current");
   $("sw-entr").hidden = !!session && !canEntraide;
   $("switch").hidden = $("switch").querySelectorAll("a:not([hidden])").length < 2;
-  const cur = profilHash ? null : home ? "sw-home" : entrHash ? "sw-entr" : serv ? "sw-serv" : adminHash ? (isAdmin ? "sw-admin" : null) : "sw-prop";
+  const cur = profilHash ? null : home ? "sw-home" : entrHash ? "sw-entr" : serv ? "sw-serv" : bilHash ? (canBilletteries ? "sw-bil" : null) : adminHash ? (isAdmin ? "sw-admin" : null) : "sw-prop";
   if (cur) $(cur).setAttribute("aria-current", "page");
   $("login-title").textContent = otpNouveau && $("otp-email-form").hidden ? "Créer un compte" : "Connexion ou création d'un compte";
-  if (admin || serv) ensureAuth();
+  if (admin || serv || bilHash) ensureAuth();
   // Mon profil : rechargé à chaque arrivée sur la page
   if (profil && !profilOuvert) { profilRetour = vueAvant; chargerProfil(); }
   profilOuvert = profil;
@@ -425,21 +432,22 @@ function route() {
   $("login-dehors").hidden = $("admin-login").hidden || !$("switch").hidden;
   // Onglet Entraide sans être connecté : une accroche au-dessus de la connexion (pas pendant la saisie du code)
   $("entr-accroche").hidden = $("admin-login").hidden || !entrHash || $("otp-email-form").hidden;
-  $("admin-denied").hidden = !admin || !session || (serv ? canLeaders : entrHash ? entr : isAdmin);
-  $("denied-what").textContent = serv ? "n'a pas accès à l'annuaire des leaders." : entrMod ? "n'est pas modérateur de l'entraide." : entrHash ? "n'a pas accès à l'entraide." : "n'est pas administrateur de l'annuaire.";
+  $("admin-denied").hidden = !admin || !session || (serv ? canLeaders : entrHash ? entr : bilHash ? bil : isAdmin);
+  $("denied-what").textContent = serv ? "n'a pas accès à l'annuaire des leaders." : entrMod ? "n'est pas modérateur de l'entraide." : entrHash ? "n'a pas accès à l'entraide." : bilHash ? "n'a pas accès aux billetteries." : "n'est pas administrateur de l'annuaire.";
   if (session) $("login-error").hidden = $("login-ok").hidden = true;
   $("admin-body").hidden = !adminHash || !isAdmin;
   const email = session?.user?.email || "";
   $("denied-email").textContent = email;
   // Titres de la page : couleur de son affiche sur l'accueil (le bandeau du haut reste bleu)
-  const page = home ? null : entrMod ? "mod" : entrHash ? "entr" : serv ? "lead" : adminHash ? "admin" : admin ? null : "prop";
+  const page = home ? null : entrMod ? "mod" : entrHash ? "entr" : serv ? "lead" : bilHash ? "bil" : adminHash ? "admin" : admin ? null : "prop";
   document.body.style.setProperty("--page", page ? PAGES[page].c2 : "");
   if (home) renderHome();
   if (admin) renderAdmin();
   if (showServ) renderServ();
+  if (bil && typeof renderBilletteries === "function") renderBilletteries(); // billetteries.js, chargé après
   // Retour en haut seulement en changeant de vue (pas quand la connexion se termine en arrière-plan)
   if (typeof onEntraideRoute === "function") onEntraideRoute(); // entraide.js : liste ou modération
-  const view = home ? "home" : entrMod && isReferent ? "entr-mod" : entr ? "entr" : showServ ? "serv" : admin ? "admin" : "dir";
+  const view = home ? "home" : entrMod && isReferent ? "entr-mod" : entr ? "entr" : showServ ? "serv" : bil ? "bil" : admin ? "admin" : "dir";
   if (view !== lastViewAdmin) window.scrollTo(0, 0);
   lastViewAdmin = view;
   // Création du compte : seul écran accessible tant que le profil n'est pas rempli, puis la bienvenue
@@ -463,6 +471,7 @@ const ICO = {
   entr: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
   lead: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 5.5 4.8"/>',
   mod: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  bil: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
   admin: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 };
 const ico = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICO[k] + "</svg>";
@@ -472,6 +481,7 @@ const PAGES = {
   entr: { href: "#entraide", titre: "Entraide", sous: "Demander, aider", nom: "Entraide entre paroissiens", c1: "#ff7a6b", c2: "#b2332a" },
   lead: { href: "#leaders", titre: "Leaders", sous: "Qui fait quoi", nom: "Annuaire des leaders", c1: "#9b7bea", c2: "#4b2a9c" },
   mod: { href: "#entraide/moderation", titre: "Modération", sous: "Relire, publier", nom: "Modération de l'entraide", c1: "#ffb347", c2: "#a65b00" },
+  bil: { href: "#billetteries", titre: "Billetteries", sous: "Conférences", nom: "Billetteries", c1: "#ef6fa6", c2: "#a01d5c" },
   admin: { href: "#admin", titre: "Admin", sous: "Réglages", nom: "Administration", c1: "#4aa3ff", c2: "#004a8f" },
 };
 // Porte en ogive (proportions des affiches de l'Église : 1,24 fois plus haute que large)
@@ -503,6 +513,7 @@ function renderHome() {
     !session || canEntraide ? afficheHtml("entr", [canEntraide ? "Demander ou proposer son aide" : "Connexion requise"], pastille("#entraide") || pastille("#entraide/mes-demandes")) : "",
     canLeaders ? afficheHtml("lead", ["Réservé aux leaders"]) : "",
     isReferent ? afficheHtml("mod", ["Réservé aux modérateurs"], pastille("#entraide/moderation")) : "",
+    canBilletteries ? afficheHtml("bil", ["Conférences Lyon Centre"]) : "",
     isAdmin ? afficheHtml("admin", ["Staffs, pôles, contacts, droits"]) : "",
   ].join("");
 }
@@ -536,7 +547,7 @@ $("admin-link").addEventListener("click", () => {
 document.addEventListener("click", e => { if (!$("acct-menu").hidden && !e.target.closest(".acct")) closeAcct(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("acct-menu").hidden) { closeAcct(); $("admin-link").focus(); } });
 $("acct-profil").addEventListener("click", () => { closeAcct(); if (location.hash === "#profil") { profilOuvert = false; route(); } });
-$("logout").onclick = $("logout-2").onclick = async () => { closeAcct(); resetOtp(); await api.signOut(); profilPrenom = ""; compteACreer = false; bienvenue = null; isAdmin = canLeaders = canEntraide = isReferent = false; session = null; acces = []; messages = []; contactsOf = {}; respOf = {}; contactRows = []; respRows = []; route(); render(); };
+$("logout").onclick = $("logout-2").onclick = async () => { closeAcct(); resetOtp(); await api.signOut(); profilPrenom = ""; compteACreer = false; bienvenue = null; isAdmin = canLeaders = canEntraide = canBilletteries = isReferent = false; session = null; acces = []; messages = []; contactsOf = {}; respOf = {}; contactRows = []; respRows = []; route(); render(); };
 
 const poleNames = () => Object.keys(poles).sort(byPole);
 const isPoleTab = () => adminTab === "poles";
@@ -545,9 +556,9 @@ function showTab(t) {
   $("sw-admin").setAttribute("href", HASH_OF[t]); // retour sur le même onglet depuis Propositions ou Leaders
   for (const k of ADMIN_ONGLETS) $("tab-" + k).setAttribute("aria-selected", String(t === k));
   $("admin-nav-sel").value = t;
-  $("add-btn").hidden = t === "messages" || t === "enoria" || t === "billetteries";
-  $("admin-tools").hidden = t === "enoria" || t === "billetteries";
-  $("admin-list").classList.toggle("en-vue", t === "enoria" || t === "billetteries");
+  $("add-btn").hidden = t === "messages" || t === "enoria";
+  $("admin-tools").hidden = t === "enoria";
+  $("admin-list").classList.toggle("en-vue", t === "enoria");
   $("add-btn").textContent = { services: "Ajouter un staff", poles: "Ajouter un pôle", contacts: "Ajouter un contact" }[t] || "";
 }
 function setTab(t) {
@@ -560,7 +571,6 @@ $("tab-poles").onclick = () => setTab("poles");
 $("tab-contacts").onclick = () => setTab("contacts");
 $("tab-messages").onclick = async () => { messages = await api.messages().catch(() => messages); setTab("messages"); };
 $("tab-enoria").onclick = () => setTab("enoria");
-$("tab-billetteries").onclick = () => setTab("billetteries");
 // Téléphone : les onglets deviennent une liste déroulante (mêmes libellés, compteurs compris)
 function adminNavSel() {
   const sel = $("admin-nav-sel");
@@ -594,7 +604,6 @@ function renderAdmin() {
   $("tab-contacts").querySelector(".tab-lbl").textContent = "Contacts (" + fiches().length + ")"; // l'icône reste
   adminNavSel();
   if (adminTab === "enoria") { if (typeof renderEnoria === "function") renderEnoria(); return; } // enoria.js, chargé après
-  if (adminTab === "billetteries") { if (typeof renderBilletteries === "function") renderBilletteries(); return; } // billetteries.js, chargé après
   if (adminTab === "contacts") {
     const all = fiches();
     // Filtres par droit (choix multiple) : un contact s'affiche s'il correspond à l'un des droits cochés

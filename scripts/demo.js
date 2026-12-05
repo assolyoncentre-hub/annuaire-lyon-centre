@@ -1,10 +1,10 @@
 // Corps de demo.js (version de test /dev/), assemblé par scripts/site.sh après tests/fake-api.js (fake)
 // et tests/data.js (data). Les modifications sont gardées dans ce navigateur (localStorage).
-// Connexion : administrateur « admin@example.org » ou adresses des responsables du site (droits Voir et Modérer l'entraide),
+// Connexion : administrateur « admin@example.org » ou adresses des responsables du site (droits Voir et Modérer l'entraide, Billetteries),
 // ou un leader des données ; code 123456.
 // Clé versionnée : changer de version efface les données de démo enregistrées par une version précédente.
-const KEY = "annuaire-dev:donnees-v7";
-try { for (const k of ["", "-v2", "-v3", "-v4", "-v5", "-v6"]) localStorage.removeItem("annuaire-dev:donnees" + k); } catch { /* stockage indisponible */ }
+const KEY = "annuaire-dev:donnees-v8";
+try { for (const k of ["", "-v2", "-v3", "-v4", "-v5", "-v6", "-v7"]) localStorage.removeItem("annuaire-dev:donnees" + k); } catch { /* stockage indisponible */ }
 // Connexion gardée d'un rechargement à l'autre, comme Supabase garde la session dans le navigateur
 const SESSION = "annuaire-dev:session";
 let saved = null, moi = null;
@@ -13,7 +13,7 @@ try { saved = JSON.parse(localStorage.getItem(KEY)); moi = localStorage.getItem(
 fake.exports({
   data: saved ? { ...data.exports, ...saved } : data.exports,
   user: moi ? { email: moi } : null,
-  acces: saved?.acces || [{ email: "admin@example.org", droit: "admin", civilite: "", prenom: "Admin", nom: "Démo", telephone: "", entraide_voir: true, entraide_moderer: true }],
+  acces: saved?.acces || [{ email: "admin@example.org", droit: "admin", civilite: "", prenom: "Admin", nom: "Démo", telephone: "", entraide_voir: true, entraide_moderer: true, billetteries: true }],
 });
 // Adresses des responsables du site reconnues comme administrateurs (droits Voir et Modérer l'entraide). Le dépôt
 // étant public, seule leur empreinte SHA-256 figure ici, avec le prénom affiché.
@@ -26,7 +26,7 @@ async function reconnaitre(email) {
   const e = String(email || "").trim().toLowerCase();
   if (!e || !crypto.subtle || window.__S.acces?.some(a => a.email === e)) return;
   const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(e)))].map(b => b.toString(16).padStart(2, "0")).join("");
-  if (h in RESPONSABLES) reconnus.set(e, { email: e, droit: "admin", civilite: "", prenom: RESPONSABLES[h], nom: "", telephone: "", entraide_voir: true, entraide_moderer: true });
+  if (h in RESPONSABLES) reconnus.set(e, { email: e, droit: "admin", civilite: "", prenom: RESPONSABLES[h], nom: "", telephone: "", entraide_voir: true, entraide_moderer: true, billetteries: true });
   ajouterReconnus();
 }
 const reconnus = new Map();

@@ -1,6 +1,7 @@
-// Onglet « Billetteries » de l'administration : tableau de bord des événements HelloAsso, en lecture seule
+// Page « Billetteries » (#billetteries, droit « billetteries ») : tableau de bord des événements HelloAsso, en lecture seule
 // (fonction « billetteries », imitée par le faux serveur avec les données de tests/data.js).
 const { test, expect, ADMIN, calls } = require("./helpers");
+const BIL = { ...ADMIN, billetteries: true }; // administrateur avec le droit « billetteries »
 const axePath = require.resolve("axe-core/axe.min.js");
 const audit = async page => {
   await page.addScriptTag({ path: axePath });
@@ -10,10 +11,13 @@ const audit = async page => {
 };
 
 test("billetteries : sélection des conférences, indicateurs, pop-in des cartes et export @mobile", async ({ open, page }) => {
-  await open({ user: ADMIN, hash: "#admin/billetteries" });
-  await expect(page.locator("#tab-billetteries")).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator("#admin-tools")).toBeHidden();
-  await expect(page.locator("#add-btn")).toBeHidden();
+  await open({ user: BIL, hash: "#admin/billetteries" }); // ancienne adresse, dans l'Administration
+  await expect(page).toHaveURL(/#billetteries$/);
+  await expect(page.locator("#sw-bil")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#h1")).toHaveText("Billetteries");
+  // Onglet entre Leaders et Administration ; plus dans le menu de l'Administration
+  expect(await page.locator("#switch a:not([hidden])").evaluateAll(l => l.map(a => a.id))).toEqual(["sw-prop", "sw-serv", "sw-bil", "sw-admin"]);
+  await expect(page.locator("#tab-billetteries")).toHaveCount(0);
   const carte = l => page.locator(".en-carte", { hasText: l }).locator(".n");
   // Sélection multiple : les conférences Lyon Centre seulement (la plus récente en tête), toutes cochées au départ
   const puce = n => page.locator(".bi-choix .chip", { hasText: n });
@@ -143,9 +147,9 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
 });
 
 test("billetteries : clés API pas encore enregistrées", async ({ open, page }) => {
-  await open({ user: ADMIN, hash: "#admin/contacts" });
+  await open({ user: BIL, hash: "#admin/contacts" });
   await page.evaluate(() => { window.__S.billetteriesNonConfigure = true; });
-  await page.locator("#tab-billetteries").click();
+  await page.locator("#sw-bil").click();
   await expect(page.locator(".en-depot h2")).toHaveText("Connecter HelloAsso");
   await expect(page.locator(".bi-etapes")).toContainText("HELLOASSO_CLIENT_SECRET");
   await page.evaluate(() => { window.__S.billetteriesNonConfigure = false; });
@@ -153,8 +157,20 @@ test("billetteries : clés API pas encore enregistrées", async ({ open, page })
   await expect(page.locator("#bi-chaine")).toBeVisible();
 });
 
-test("billetteries : réservées aux administrateurs", async ({ open, page }) => {
-  await open({ user: { email: "damien@example.org" }, hash: "#admin/billetteries" });
-  await expect(page.locator("#tab-billetteries")).toBeHidden();
+test("billetteries : réservées au droit « billetteries », même pour un administrateur", async ({ open, page }) => {
+  await open({ user: ADMIN, hash: "#billetteries" });
+  await expect(page.locator("#sw-admin")).toBeVisible();
+  await expect(page.locator("#sw-bil")).toBeHidden();
+  await expect(page.locator("#admin-denied")).toContainText("n'a pas accès aux billetteries.");
+  await expect(page.locator("#bil-view")).toBeHidden();
+  expect(await calls(page, "billetteries")).toEqual([]);
+  // Le faux serveur refuse aussi, comme la fonction
+  expect(await page.evaluate(() => window.__api.billetteries().then(() => "lu", e => e.message))).toBe("Accès réservé.");
+});
+
+test("billetteries : un leader sans le droit n'a pas l'onglet", async ({ open, page }) => {
+  await open({ user: { email: "damien@example.org" }, hash: "#billetteries" });
+  await expect(page.locator("#sw-bil")).toBeHidden();
+  await expect(page.locator("#admin-denied")).toContainText("n'a pas accès aux billetteries.");
   expect(await calls(page, "billetteries")).toEqual([]);
 });
