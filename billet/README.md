@@ -33,7 +33,7 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 
 1. `01_billet_schema.sql` → `billet_schema` (appliquée le 5 décembre 2026)
 2. `02_billet_fonctions_lecture.sql` → `billet_fonctions_lecture` (appliquée le 5 décembre 2026)
-3. `03_billet_fonctions_admin.sql` → `billet_fonctions_admin` (back-office, étape 1)
+3. `03_billet_fonctions_admin.sql` → `billet_fonctions_admin` (back-office, étape 1 ; exécutée le 6 décembre 2026 dans le SQL Editor, donc absente de la liste des migrations)
 
 ## Retrait complet
 
