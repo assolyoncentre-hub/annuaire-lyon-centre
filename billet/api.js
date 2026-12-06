@@ -33,5 +33,11 @@ window.makeBilletApi = function () {
     // champs : colonnes de la billetterie à enregistrer (absente = inchangée) ; id vide : création
     adminEnregistrer: (id, champs) => sbRpc("billet_admin_enregistrer", { p_id: id || null, p: champs }),
     adminSupprimer: id => sbRpc("billet_admin_supprimer", { p_id: id }),
+    // Étape 2 : tarifs, options, questions et codes promo d'une billetterie. Chaque écriture renvoie le catalogue.
+    // type : "tarif" | "option" | "question" | "code" ; id vide : création ; champs absents : inchangés
+    adminCatalogue: billetterie => sbRpc("billet_admin_catalogue", { p_billetterie: billetterie }),
+    adminElementEnregistrer: (type, billetterie, id, champs) => sbRpc("billet_admin_" + type + "_enregistrer", { p_billetterie: billetterie, p_id: id || null, p: champs }),
+    adminElementSupprimer: (type, billetterie, id) => sbRpc("billet_admin_element_supprimer", { p_billetterie: billetterie, p_type: type, p_id: id }),
+    adminOrdonner: (type, billetterie, ids) => sbRpc("billet_admin_ordonner", { p_billetterie: billetterie, p_type: type, p_ids: ids }),
   };
 };

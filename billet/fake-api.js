@@ -30,6 +30,90 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
     "vignette_url", "banniere_url", "message_remerciement", "don_propose", "don_suggere_centimes", "etat"];
   const TEXTE = new Set(["type_campagne", "presentation", "description", "lieu_nom", "lieu_adresse", "lieu_code_postal", "lieu_ville", "lieu_pays", "contact_telephone", "vignette_url", "banniere_url", "message_remerciement"]);
   let n = S.billetteries.length + 1;
+  for (const k of ["tarifs", "options", "questions", "codes_promo", "commandes", "participants", "options_choisies", "reponses"]) S[k] ||= [];
+  let nElement = 1;
+  // Étape 2 (comme billet/sql/04_billet_fonctions_catalogue.sql). Liens tarifs / options gardés dans l'élément (tarif_ids, option_ids).
+  const TABLES = { tarif: "tarifs", option: "options", question: "questions", code: "codes_promo" };
+  const contrainte = (table, nom) => { throw new Error("new row for relation \"" + table + "\" violates check constraint \"" + nom + "\""); };
+  const vendus = id => S.participants.filter(p => p.tarif_id === id && ["valide", "hors_ligne"].includes(p.etat)).length;
+  const catalogue = b => JSON.parse(JSON.stringify({
+    tarifs: S.tarifs.filter(x => x.billetterie_id === b).sort(parOrdre("nom")).map(x => ({ description: null, minimum_centimes: null, quantite_max: null,
+      max_par_commande: null, quantite_restante_affichee: false, actif: true, ordre: 0, ...x, vendus: vendus(x.id) })),
+    options: S.options.filter(x => x.billetterie_id === b).sort(parOrdre("nom")).map(x => ({ description: null, quantite_max: null, obligatoire: false, ordre: 0, tarif_ids: [], ...x,
+      choisies: S.options_choisies.filter(c => c.option_id === x.id && ["valide", "hors_ligne"].includes(S.participants.find(p => p.id === c.participant_id)?.etat)).length })),
+    questions: S.questions.filter(x => x.billetterie_id === b).sort(parOrdre("intitule")).map(x => ({ valeurs: null, obligatoire: false, ordre: 0, tarif_ids: [], option_ids: [], ...x })),
+    codes: S.codes_promo.filter(x => x.billetterie_id === b).sort((a, c) => a.code.localeCompare(c.code)).map(x => ({ debut: null, fin: null, utilisations_max: null, tarif_ids: [], ...x,
+      utilisations: S.commandes.filter(c => c.code_promo_id === x.id && ["en_attente", "validee"].includes(c.etat)).length })),
+  }));
+  function parOrdre(k) { return (a, c) => (a.ordre || 0) - (c.ordre || 0) || String(a[k]).localeCompare(String(c[k])); }
+  // Comme billet.controler
+  const controler = (b, table, id) => {
+    if (!b || !peutGerer(b)) refuse();
+    if (!S.billetteries.some(x => x.id === b)) throw new Error("Billetterie introuvable.");
+    if (id && !S[table].some(x => x.id === id && x.billetterie_id === b)) throw new Error("Élément introuvable.");
+  };
+  // Comme billet.ids
+  const ids = (b, table, v) => {
+    const r = [...new Set(Array.isArray(v) ? v.map(String) : [])];
+    if (r.some(i => !S[table].some(x => x.id === i && x.billetterie_id === b))) throw new Error("Élément inconnu pour cette billetterie.");
+    return r;
+  };
+  const texte = v => (v == null ? null : String(v).trim() || null);
+  const entier = v => (v == null || v === "" ? null : Math.trunc(Number(v)));
+  const ENREGISTRER = {
+    tarif(b, x, p) {
+      for (const k of ["nom", "type", "quantite_restante_affichee", "actif"]) if (k in p) x[k] = typeof p[k] === "string" ? p[k].trim() : p[k];
+      if ("description" in p) x.description = texte(p.description);
+      for (const k of ["montant_centimes", "minimum_centimes", "quantite_max", "max_par_commande"]) if (k in p) x[k] = entier(p[k]);
+      x.montant_centimes = x.type === "gratuit" ? 0 : x.montant_centimes || 0;
+      if (x.type !== "libre") x.minimum_centimes = null;
+      if (!x.nom || x.nom.length > 80) contrainte("tarifs", "tarifs_nom_check");
+      if (x.description && x.description.length > 250) contrainte("tarifs", "tarifs_description_check");
+      if (!["fixe", "libre", "gratuit"].includes(x.type)) contrainte("tarifs", "tarifs_type_check");
+      if (x.montant_centimes < 0) contrainte("tarifs", "tarifs_montant_centimes_check");
+      if (x.minimum_centimes != null && x.minimum_centimes < 0) contrainte("tarifs", "tarifs_minimum_centimes_check");
+      if (x.quantite_max != null && !(x.quantite_max > 0)) contrainte("tarifs", "tarifs_quantite_max_check");
+      if (x.max_par_commande != null && !(x.max_par_commande > 0)) contrainte("tarifs", "tarifs_max_par_commande_check");
+    },
+    option(b, x, p) {
+      const t = "tarif_ids" in p ? ids(b, "tarifs", p.tarif_ids) : null;
+      for (const k of ["nom", "type", "obligatoire"]) if (k in p) x[k] = typeof p[k] === "string" ? p[k].trim() : p[k];
+      if ("description" in p) x.description = texte(p.description);
+      for (const k of ["prix_centimes", "quantite_max"]) if (k in p) x[k] = entier(p[k]);
+      x.prix_centimes = x.type === "gratuit" ? 0 : x.prix_centimes || 0;
+      if (t) x.tarif_ids = t;
+      if (!x.nom || x.nom.length > 80) contrainte("options", "options_nom_check");
+      if (x.description && x.description.length > 250) contrainte("options", "options_description_check");
+      if (!["fixe", "gratuit"].includes(x.type)) contrainte("options", "options_type_check");
+      if (x.prix_centimes < 0) contrainte("options", "options_prix_centimes_check");
+      if (x.quantite_max != null && !(x.quantite_max > 0)) contrainte("options", "options_quantite_max_check");
+    },
+    question(b, x, p) {
+      const t = "tarif_ids" in p ? ids(b, "tarifs", p.tarif_ids) : null;
+      const o = "option_ids" in p ? ids(b, "options", p.option_ids) : null;
+      for (const k of ["intitule", "type", "obligatoire"]) if (k in p) x[k] = typeof p[k] === "string" ? p[k].trim() : p[k];
+      if ("valeurs" in p) { const v = (Array.isArray(p.valeurs) ? p.valeurs : []).map(s => String(s).trim()).filter(Boolean); x.valeurs = v.length ? v : null; }
+      if (!x.intitule || x.intitule.length > 250) contrainte("questions", "questions_intitule_check");
+      if (!["telephone", "code_postal", "date", "fichier", "liste", "nombre", "oui_non", "texte_court", "texte_long"].includes(x.type)) contrainte("questions", "questions_type_check");
+      if (x.type === "liste" && !x.valeurs) throw new Error("Une liste de choix a besoin d'au moins un choix.");
+      if (x.type !== "liste") x.valeurs = null;
+      if (t) x.tarif_ids = t;
+      if (o) x.option_ids = o;
+    },
+    code(b, x, p) {
+      const t = "tarif_ids" in p ? ids(b, "tarifs", p.tarif_ids) : null;
+      if ("code" in p) x.code = String(p.code ?? "").trim().toUpperCase();
+      if ("reduction_type" in p) x.reduction_type = p.reduction_type;
+      for (const k of ["valeur", "utilisations_max"]) if (k in p) x[k] = entier(p[k]);
+      for (const k of ["debut", "fin"]) if (k in p) x[k] = p[k] || null;
+      if (t) x.tarif_ids = t;
+      if (!/^[A-Z0-9]{1,10}$/.test(x.code || "")) contrainte("codes_promo", "codes_promo_code_check");
+      if (!["euros", "pourcent"].includes(x.reduction_type)) contrainte("codes_promo", "codes_promo_reduction_type_check");
+      if (!(x.valeur > 0) || (x.reduction_type === "pourcent" && x.valeur > 100)) contrainte("codes_promo", "codes_promo_check");
+      if (x.utilisations_max != null && !(x.utilisations_max > 0)) contrainte("codes_promo", "codes_promo_utilisations_max_check");
+      if (S.codes_promo.some(c => c.billetterie_id === b && c.code === x.code && c.id !== x.id)) throw new Error("Ce code existe déjà pour cette billetterie.");
+    },
+  };
   window.__billetApi = {
     async moi() { return moi(); },
     async monDroit() { log("monDroit"); return monDroit(); },
@@ -81,6 +165,52 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       if (!peutGerer(id)) refuse();
       if (S.commandes.some(c => c.billetterie_id === id)) throw new Error("Cette billetterie a des commandes : archivez-la plutôt.");
       S.billetteries = S.billetteries.filter(b => b.id !== id);
+    },
+    async adminCatalogue(b) {
+      log("adminCatalogue", b);
+      controler(b, "tarifs", null);
+      return catalogue(b);
+    },
+    // Comme billet_admin_<type>_enregistrer : nouvel ordre à la fin, une clé absente garde la valeur actuelle
+    async adminElementEnregistrer(type, b, id, p) {
+      log("adminElementEnregistrer", { type, b, id, p });
+      const table = TABLES[type];
+      if (!table) throw new Error("Type inconnu.");
+      controler(b, table, id);
+      const ancien = id ? S[table].find(x => x.id === id) : null;
+      const x = ancien ? JSON.parse(JSON.stringify(ancien))
+        : { id: type[0] + "n" + nElement++, billetterie_id: b, ordre: Math.max(0, ...S[table].filter(e => e.billetterie_id === b).map(e => e.ordre || 0)) + 1,
+          ...(type === "tarif" ? { type: "fixe", actif: true } : type === "option" ? { type: "fixe" } : type === "question" ? { type: "texte_court" } : {}) };
+      if (type === "code") delete x.ordre;
+      ENREGISTRER[type](b, x, p || {});
+      if (ancien) Object.assign(ancien, x); else S[table].push(x);
+      return catalogue(b);
+    },
+    // Comme billet_admin_element_supprimer : seulement un élément qui n'a jamais servi
+    async adminElementSupprimer(type, b, id) {
+      log("adminElementSupprimer", { type, b, id });
+      const table = TABLES[type];
+      if (!table) throw new Error("Type inconnu.");
+      controler(b, table, id || "-");
+      if (type === "tarif" && S.participants.some(p => p.tarif_id === id)) throw new Error("Ce tarif a déjà des billets : désactivez-le plutôt.");
+      if (type === "option" && S.options_choisies.some(c => c.option_id === id)) throw new Error("Cette option a déjà été choisie : retirez-la plutôt de tous les tarifs.");
+      if (type === "question" && S.reponses.some(r => r.question_id === id)) throw new Error("Cette question a déjà des réponses : retirez-la plutôt de tous les tarifs et options.");
+      if (type === "code" && S.commandes.some(c => c.code_promo_id === id)) throw new Error("Ce code a déjà servi : fixez plutôt sa date de fin.");
+      S[table] = S[table].filter(x => x.id !== id);
+      // Liens supprimés en cascade, comme les tables options_tarifs, questions_tarifs…
+      const retirer = (k, v) => [...S.options, ...S.questions, ...S.codes_promo].forEach(e => { if (Array.isArray(e[k])) e[k] = e[k].filter(i => i !== v); });
+      if (type === "tarif") retirer("tarif_ids", id);
+      if (type === "option") retirer("option_ids", id);
+      return catalogue(b);
+    },
+    // Comme billet_admin_ordonner
+    async adminOrdonner(type, b, liste) {
+      log("adminOrdonner", { type, b, ids: liste });
+      const table = { tarif: "tarifs", option: "options", question: "questions" }[type];
+      if (!table) throw new Error("Type inconnu.");
+      controler(b, table, null);
+      liste.forEach((id, i) => { const x = S[table].find(e => e.id === id && e.billetterie_id === b); if (x) x.ordre = i + 1; });
+      return catalogue(b);
     },
     // Comme billet_evenement
     async evenement(slug, jeton) {
