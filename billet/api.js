@@ -47,6 +47,13 @@ window.makeBilletApi = function () {
     // champs : colonnes de la billetterie à enregistrer (absente = inchangée) ; id vide : création
     adminEnregistrer: (id, champs) => sbRpc("billet_admin_enregistrer", { p_id: id || null, p: champs }),
     adminSupprimer: id => sbRpc("billet_admin_supprimer", { p_id: id }),
+    // Photo (bannière ou vignette) déposée dans l'espace « billet-images », dossier de la billetterie : renvoie son adresse publique
+    async adminImage(billetterie, nom, blob) {
+      const sb = await getSb(), chemin = billetterie + "/" + nom + "-" + Date.now() + ".jpg";
+      const { error } = await sb.storage.from("billet-images").upload(chemin, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
+      if (error) throw error;
+      return sb.storage.from("billet-images").getPublicUrl(chemin).data.publicUrl;
+    },
     // Étape 2 : tarifs, options, questions et codes promo d'une billetterie. Chaque écriture renvoie le catalogue.
     // type : "date" | "formule" | "tarif" | "option" | "question" | "code" ; id vide : création ; champs absents : inchangés
     adminCatalogue: billetterie => sbRpc("billet_admin_catalogue", { p_billetterie: billetterie }),

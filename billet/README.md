@@ -47,6 +47,7 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 6. `06_billet_fonctions_paiement.sql` → `billet_fonctions_paiement` (paiement Stripe : fonctions `billet_paiement_*`, réservées à la clé de service, donc à la fonction Edge ; exécutée le 6 décembre 2026 dans le SQL Editor)
 7. `07_billet_formules_jauges.sql` → `billet_formules_jauges` (formules et jauges : tables `formules`, `jauges`, `jauges_formules`, colonne `tarifs.formule_id`, déclencheur sur les billets ; exécutée le 6 décembre 2026 dans le SQL Editor)
 8. `08_billet_dates.sql` → `billet_dates` (les jauges deviennent les dates de l'événement : tables `dates` (nom, début, fin, quota facultatif) et `formules_dates`, déclencheur `controler_dates`, `billet_admin_date_enregistrer` ; la formule porte ses dates ; `billet_evenement` donne les dates de chaque formule)
+9. `09_billet_images.sql` → `billet_images` (photos de bannière et de vignette : espace de stockage public `billet-images`, un dossier par billetterie, dépôt réservé à ceux qui la gèrent via `billet_image_autorisee` ; à exécuter)
 
 ### Dates et formules
 

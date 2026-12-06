@@ -64,7 +64,7 @@ a { color: var(--brand); }
 .ba-form legend { padding: 0 6px; margin-left: -6px; font: 700 13px/1 Montserrat, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); }
 .field { margin: 0 0 14px; }
 .field label, .field .lbl { display: block; margin-bottom: 6px; font: 600 12px/1.2 Montserrat, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.field label .opt { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.field label .opt, .field .lbl .opt { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .field input:not([type=checkbox]):not([type=radio]):not([type=color]), .field textarea, .field select { width: 100%; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 6px;
   background: #fff; color: var(--text); font: 16px/1.4 "DM Sans", system-ui, sans-serif; }
 .field textarea { min-height: 96px; resize: vertical; }
@@ -84,6 +84,14 @@ a { color: var(--brand); }
 .ba-toast.on { opacity: 1; }
 @media (max-width: 640px) { .ba-duo { grid-template-columns: 1fr; } .ba-liste li, .ba-form fieldset { padding-left: 16px; padding-right: 16px; } }
 .ba-form fieldset.ba-choix { margin: 0 0 14px; padding: 0; border: 0; background: none; border-radius: 0; }
+/* Photos de la billetterie (bannière, vignette) : aperçu et boutons */
+.ba-image-apercu { display: block; max-width: 100%; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; object-fit: cover; }
+.ba-image-apercu.banniere { width: 100%; max-height: 180px; }
+.ba-image-apercu.vignette { width: 160px; height: 120px; }
+.ba-image-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.field label.ba-image-choisir { display: inline-flex; margin: 0; font: 600 14px/1.2 Montserrat, sans-serif; letter-spacing: 0; text-transform: none; color: var(--text); cursor: pointer; }
+.ba-image-choisir:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
+.ba-image-choisir.occupe { opacity: .5; pointer-events: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [hidden] { display: none !important; }
 

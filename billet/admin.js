@@ -61,6 +61,27 @@
   const champ = (id, label, val, extra = "", aide = "") => '<div class="field"><label for="f-' + id + '">' + label + "</label>" +
     '<input id="f-' + id + '" name="' + id + '" value="' + esc(val ?? "") + '" ' + extra + ">" + (aide ? '<span class="aide" id="f-' + id + '-aide">' + aide + "</span>" : "") + "</div>";
   const zone = (id, label, val, extra = "") => '<div class="field"><label for="f-' + id + '">' + label + '</label><textarea id="f-' + id + '" name="' + id + '" ' + extra + ">" + esc(val ?? "") + "</textarea></div>";
+  // Photo (bannière ou vignette) : aperçu, « Choisir une photo », « Retirer » ; l'adresse est gardée dans un champ caché
+  const IMAGES = { banniere_url: { nom: "banniere", largeur: 1600, label: "Bannière", aide: "en haut de la page, large" },
+    vignette_url: { nom: "vignette", largeur: 800, label: "Vignette", aide: "petite image de l'événement" } };
+  const image = (id, val) => { const im = IMAGES[id];
+    return '<div class="field ba-image" data-image="' + id + '"><span class="lbl" id="f-' + id + '-lbl">' + im.label + ' <span class="opt">(' + im.aide + ", facultatif)</span></span>" +
+      '<img class="ba-image-apercu ' + im.nom + '" id="f-' + id + '-apercu" alt="Aperçu : ' + im.label.toLowerCase() + '"' + (val ? ' src="' + esc(val) + '"' : " hidden") + ">" +
+      '<span class="ba-image-actions"><label class="btn btn-ghost ba-image-choisir">' + (val ? "Changer de photo" : "Choisir une photo") +
+      '<input type="file" class="sr" id="f-' + id + '-fichier" accept="image/jpeg,image/png,image/webp" aria-describedby="f-' + id + '-lbl"></label>' +
+      '<button type="button" class="btn btn-ghost ba-image-retirer"' + (val ? "" : " hidden") + ">Retirer</button></span>" +
+      '<input type="hidden" name="' + id + '" value="' + esc(val ?? "") + '"></div>'; };
+  // Photo réduite (largeur max), en JPEG
+  async function reduire(fichier, largeur) {
+    const url = URL.createObjectURL(fichier);
+    try {
+      const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("Ce fichier n'est pas une image lisible.")); i.src = url; });
+      const k = Math.min(1, largeur / img.naturalWidth), c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      return await new Promise(ok => c.toBlob(ok, "image/jpeg", .85));
+    } finally { URL.revokeObjectURL(url); }
+  }
   const case_ = (id, label, val) => '<div class="field"><label class="check"><input type="checkbox" id="f-' + id + '" name="' + id + '"' + (val ? " checked" : "") + "> " + label + "</label></div>";
 
   async function afficherFiche(id) {
@@ -92,8 +113,7 @@
       "</fieldset>" +
       '<fieldset><legend>Personnalisation</legend>' +
         '<div class="field"><label for="f-couleur">Couleur principale</label><input type="color" class="ba-couleur" id="f-couleur" name="couleur" value="' + esc(b.couleur || "#0060aa") + '"></div>' +
-        champ("banniere_url", 'Bannière <span class="opt">(adresse d\'une image, https)</span>', b.banniere_url, 'type="url" placeholder="https://…"') +
-        champ("vignette_url", 'Vignette <span class="opt">(adresse d\'une image, https)</span>', b.vignette_url, 'type="url" placeholder="https://…"') +
+        image("banniere_url", b.banniere_url) + image("vignette_url", b.vignette_url) +
       "</fieldset>" +
       '<fieldset><legend>Vente</legend>' +
         '<div class="ba-duo">' + champ("jauge", 'Jauge <span class="opt">(places au total, vide : sans limite)</span>', b.jauge, 'type="number" min="1" step="1" inputmode="numeric"') +
@@ -117,6 +137,28 @@
       "</form>";
 
     const f = $("ba-form");
+    // Photos : déposées tout de suite pour une billetterie existante, après la création sinon (en attente)
+    const enAttente = {};
+    f.querySelectorAll(".ba-image").forEach(zoneImg => {
+      const id = zoneImg.dataset.image, cache = f.elements[id], apercu = zoneImg.querySelector("img"), choisir = zoneImg.querySelector(".ba-image-choisir");
+      const montrer = src => { apercu.hidden = !src; if (src) apercu.src = src; else apercu.removeAttribute("src");
+        zoneImg.querySelector(".ba-image-retirer").hidden = !src; choisir.firstChild.textContent = src ? "Changer de photo" : "Choisir une photo"; };
+      zoneImg.querySelector("input[type=file]").addEventListener("change", async ev => {
+        const fichier = ev.target.files[0]; ev.target.value = "";
+        if (!fichier) return;
+        $("ba-erreur").hidden = true;
+        try {
+          const blob = await reduire(fichier, IMAGES[id].largeur);
+          if (nouvelle) { enAttente[id] = blob; montrer(URL.createObjectURL(blob)); return; }
+          choisir.classList.add("occupe");
+          cache.value = await bapi.adminImage(b.id, IMAGES[id].nom, blob);
+          montrer(cache.value);
+          toast("Photo prête : enregistrez pour la publier");
+        } catch (e) { montrerErreur("La photo n'a pas pu être envoyée : " + erreur(e)); }
+        finally { choisir.classList.remove("occupe"); }
+      });
+      zoneImg.querySelector(".ba-image-retirer").addEventListener("click", () => { cache.value = ""; delete enAttente[id]; montrer(null); choisir.querySelector("input").focus(); });
+    });
     // Adresse web proposée d'après le nom, tant qu'on ne l'a pas modifiée à la main
     let slugMain = !nouvelle;
     f.slug.addEventListener("input", () => { slugMain = true; });
@@ -151,10 +193,16 @@
         don_propose: f.don_propose.checked, don_suggere_centimes: f.don_propose.checked && nombre(f.don_suggere.value) ? Math.round(nombre(f.don_suggere.value) * 100) : null,
         contact_email: f.contact_email.value, contact_telephone: f.contact_telephone.value, etat: f.etat.value,
       };
-      for (const k of ["banniere_url", "vignette_url"]) if (champs[k] && !/^https:\/\//.test(champs[k].trim())) return montrerErreur("L'adresse d'une image doit commencer par https://", f[k]);
+      for (const k of ["banniere_url", "vignette_url"]) if (champs[k] && !/^(https:\/\/|data:image\/)/.test(champs[k].trim())) return montrerErreur("L'adresse d'une image doit commencer par https://");
       $("ba-enregistrer").disabled = true;
       try {
-        const r = await bapi.adminEnregistrer(b.id, champs);
+        let r = await bapi.adminEnregistrer(b.id, champs);
+        // Création : les photos choisies sont déposées dans le dossier de la nouvelle billetterie, puis enregistrées
+        if (Object.keys(enAttente).length) {
+          const photos = {};
+          for (const [k, blob] of Object.entries(enAttente)) photos[k] = await bapi.adminImage(r.id, IMAGES[k].nom, blob);
+          r = await bapi.adminEnregistrer(r.id, photos);
+        }
         toast(nouvelle ? "Billetterie créée : ajoutez maintenant ses tarifs" : "Modifications enregistrées");
         if (nouvelle) location.hash = "b/" + r.id + "/catalogue"; else afficherFiche(r.id);
       } catch (e) { montrerErreur(erreur(e)); }

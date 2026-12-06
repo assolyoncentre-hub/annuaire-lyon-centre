@@ -202,6 +202,12 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       if (id) Object.assign(b, v); else S.billetteries.push(b = v);
       return fiche(b);
     },
+    // Comme billet_images (espace de stockage) : l'image est gardée telle quelle, en adresse data:
+    async adminImage(id, nom, blob) {
+      log("adminImage", { id, nom, type: blob.type, taille: blob.size });
+      if (!id || !S.billetteries.some(b => b.id === id) || !peutGerer(id)) refuse();
+      return await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
+    },
     async adminSupprimer(id) {
       log("adminSupprimer", id);
       if (!peutGerer(id)) refuse();

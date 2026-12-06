@@ -73,7 +73,7 @@
     // Formules simples : la commande part de quantites, le panier n'est rempli qu'au moment de réserver
     if (formulesSimples()) panier = [];
     enTete(e);
-    if (e.banniere_url && /^https:\/\//.test(e.banniere_url) && !document.querySelector("#bt-hero img.banniere")) {
+    if (e.banniere_url && /^(https:\/\/|data:image\/)/.test(e.banniere_url) && !document.querySelector("#bt-hero img.banniere")) {
       const img = document.createElement("img");
       img.className = "banniere"; img.alt = ""; img.src = e.banniere_url;
       $("bt-hero").prepend(img);

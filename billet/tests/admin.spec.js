@@ -128,3 +128,42 @@ test("ce que la fiche enregistre est lu par la page publique", async ({ ouvrirAd
   const e = await page.evaluate(() => window.__billetApi.evenement("brouillon-kermesse"));
   expect(e.nom).toBe("Kermesse (brouillon)");
 });
+
+// Petite image PNG (2 × 1 px) pour les dépôts de photos
+const PNG = { name: "photo.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHwQZYCwAX6wH+Wc3LEQAAAAASUVORK5CYII=", "base64") };
+
+test("photos : bannière déposée, aperçu, retirer, affichée sur la page publique @mobile", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#b/b1");
+  await expect(page.locator("#f-banniere_url-apercu")).toBeHidden();
+  await page.locator("#f-banniere_url-fichier").setInputFiles(PNG);
+  await expect(page.locator("#ba-toast")).toHaveText("Photo prête : enregistrez pour la publier");
+  await expect(page.locator("#f-banniere_url-apercu")).toBeVisible();
+  const [{ arg }] = await appels(page, "adminImage");
+  expect(arg).toMatchObject({ id: "b1", nom: "banniere", type: "image/jpeg" });
+  // Vignette choisie puis retirée
+  await page.locator("#f-vignette_url-fichier").setInputFiles(PNG);
+  await expect(page.locator("#f-vignette_url-apercu")).toBeVisible();
+  await page.locator(".ba-image[data-image=vignette_url]").getByRole("button", { name: "Retirer" }).click();
+  await expect(page.locator("#f-vignette_url-apercu")).toBeHidden();
+  expect(await audit(page)).toEqual([]);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
+  const b1 = await page.evaluate(() => window.__billetS.billetteries.find(b => b.id === "b1"));
+  expect(b1.banniere_url).toMatch(/^data:image\/jpeg/);
+  expect(b1.vignette_url).toBeNull();
+});
+
+test("photos : à la création, la bannière est déposée une fois la billetterie créée", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#nouvelle");
+  await page.getByLabel("Nom de l'événement").fill("Fête paroissiale");
+  await page.getByLabel("Début", { exact: true }).fill("2027-06-24T19:30");
+  await page.locator("#f-banniere_url-fichier").setInputFiles(PNG);
+  await expect(page.locator("#f-banniere_url-apercu")).toBeVisible();
+  expect(await appels(page, "adminImage")).toHaveLength(0);
+  await page.getByRole("button", { name: "Créer la billetterie" }).click();
+  await expect(page).toHaveURL(/#b\/b6\/catalogue$/);
+  const [{ arg }] = await appels(page, "adminImage");
+  expect(arg.id).toBe("b6");
+  const b6 = await page.evaluate(() => window.__billetS.billetteries.find(b => b.id === "b6"));
+  expect(b6.banniere_url).toMatch(/^data:image\/jpeg/);
+});
