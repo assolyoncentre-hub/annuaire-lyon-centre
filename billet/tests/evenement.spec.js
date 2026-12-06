@@ -74,3 +74,10 @@ test("le nom est échappé, la couleur n'est reprise que si elle est valide", as
   await expect(page.locator(".bt-presentation b")).toHaveCount(0);
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#0060aa");
 });
+
+test("bannière : affichée juste au-dessus des billets, pas dans le bandeau du haut", async ({ ouvrir, page }) => {
+  const d = { ...data, billetteries: data.billetteries.map(b => (b.id === "b1" ? { ...b, banniere_url: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" } : b)) };
+  await ouvrir("?e=concert-de-noel", { data: d });
+  await expect(page.locator("#bt-hero img")).toHaveCount(0);
+  await expect(page.locator("#bt-main img.bt-banniere + h2")).toHaveText("Billets");
+});
