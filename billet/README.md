@@ -12,7 +12,8 @@ Tout le module est identifiable et peut être retiré sans toucher au reste de l
 
 - **Code** : tout dans ce dossier `billet/`. Page publique : `…/billet/?e=<slug>` (`&k=<jeton>` pour un lien privé).
   Back-office : `…/billet/admin.html`, page à part qui reprend la session de l'annuaire (administrateurs de l'annuaire et
-  gestionnaires de `billet.gestionnaires`).
+  gestionnaires de `billet.gestionnaires`). Adresses : `#nouvelle`, `#b/<id>` (la billetterie), `#b/<id>/catalogue`
+  (tarifs, options, questions et codes promo ; une création mène directement à cette 2e étape).
 - **Base** : tables dans le schéma `billet` ; fonctions appelables (RPC) dans `public`, toutes nommées `billet_*` ;
   pas de colonne ajoutée aux tables de l'annuaire (les gestionnaires sont dans `billet.gestionnaires`).
 - **Fonctions Edge** (à venir : paiement Stripe, e-mails Brevo) : nommées `billet-*`. Secrets : `BILLET_*`.
@@ -34,6 +35,7 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 1. `01_billet_schema.sql` → `billet_schema` (appliquée le 5 décembre 2026)
 2. `02_billet_fonctions_lecture.sql` → `billet_fonctions_lecture` (appliquée le 5 décembre 2026)
 3. `03_billet_fonctions_admin.sql` → `billet_fonctions_admin` (back-office, étape 1 ; exécutée le 6 décembre 2026 dans le SQL Editor, donc absente de la liste des migrations)
+4. `04_billet_fonctions_catalogue.sql` → `billet_fonctions_catalogue` (back-office, étape 2 : tarifs, options, questions, codes promo ; exécutée le 6 décembre 2026 dans le SQL Editor)
 
 ## Retrait complet
 

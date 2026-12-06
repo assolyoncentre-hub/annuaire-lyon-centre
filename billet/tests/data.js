@@ -25,8 +25,18 @@ module.exports = {
     { id: "t5", billetterie_id: "b2", nom: "Servant", type: "gratuit", montant_centimes: 0 },
     { id: "t6", billetterie_id: "b4", nom: "Entrée", type: "gratuit", montant_centimes: 0 },
   ],
+  options: [
+    { id: "o1", billetterie_id: "b1", nom: "Vin chaud", type: "fixe", prix_centimes: 300, ordre: 1, tarif_ids: ["t1", "t3"] },
+    { id: "o2", billetterie_id: "b1", nom: "Programme imprimé", type: "gratuit", prix_centimes: 0, ordre: 2, tarif_ids: ["t1"] },
+  ],
+  questions: [
+    { id: "q1", billetterie_id: "b1", intitule: "Allergies ou régime particulier", type: "texte_court", ordre: 1, tarif_ids: [], option_ids: ["o1"] },
+  ],
+  codes_promo: [
+    { id: "k1", billetterie_id: "b1", code: "CHORALE", reduction_type: "pourcent", valeur: 50, tarif_ids: ["t1"] },
+  ],
   commandes: [
-    { id: "c1", billetterie_id: "b1", etat: "validee" },
+    { id: "c1", billetterie_id: "b1", etat: "validee", code_promo_id: "k1" },
     { id: "c2", billetterie_id: "b4", etat: "validee" },
   ],
   participants: [
@@ -35,4 +45,6 @@ module.exports = {
     { id: "p3", commande_id: "c2", tarif_id: "t6", etat: "valide" },
     { id: "p4", commande_id: "c2", tarif_id: "t6", etat: "valide" },
   ],
+  options_choisies: [{ participant_id: "p2", option_id: "o1", montant_centimes: 300 }],
+  reponses: [],
 };

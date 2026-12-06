@@ -83,6 +83,32 @@ a { color: var(--brand); }
 .ba-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 8px; background: #0b1b2b; color: #fff; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .ba-toast.on { opacity: 1; }
 @media (max-width: 640px) { .ba-duo { grid-template-columns: 1fr; } .ba-liste li, .ba-form fieldset { padding-left: 16px; padding-right: 16px; } }
-.ba-form fieldset.ba-choix { padding: 0; border: 0; background: none; border-radius: 0; }
+.ba-form fieldset.ba-choix { margin: 0 0 14px; padding: 0; border: 0; background: none; border-radius: 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [hidden] { display: none !important; }
+
+/* Back-office, étape 2 : onglets de la billetterie, catalogue (tarifs, options, questions, codes promo) */
+.ba-onglets { display: flex; gap: 28px; margin: 0 0 20px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.ba-onglets a { flex: none; padding: 12px 2px 10px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--muted);
+  font: 600 14px/1.2 Montserrat, sans-serif; text-decoration: none; }
+.ba-onglets a[aria-current="page"] { color: var(--text); border-bottom-color: var(--brand); }
+.ba-onglets a:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.ba-section { margin: 0 0 28px; }
+.ba-section .ba-barre { margin-bottom: 12px; }
+.ba-vide { margin: 0; }
+button.ba-lien { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.ba-element.inactif .ba-lien { color: var(--muted); }
+.ba-ordre { display: flex; gap: 6px; flex: none; }
+.ba-ordre .btn { min-width: 40px; padding: 8px 10px; }
+.ba-dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 0; border-radius: 12px; background: var(--surface); color: var(--text); }
+.ba-dialog::backdrop { background: rgba(11, 27, 43, .45); }
+.ba-dialog .ba-form { gap: 0; padding: 20px; }
+.ba-dialog h2 { margin: 0 0 18px; color: var(--text); font: 700 22px/1.2 Phudu, Montserrat, sans-serif; letter-spacing: 0; text-transform: none; }
+.ba-dialog .ba-erreur { margin: 0 0 14px; }
+.ba-form fieldset.ba-cases { display: grid; gap: 8px; padding: 0; margin: 0 0 16px; border: 0; background: none; border-radius: 0; }
+.ba-form fieldset.ba-cases legend, .ba-form fieldset.ba-choix legend.lbl { padding: 0; margin: 0 0 8px; font: 600 12px/1.2 Montserrat, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.ba-form fieldset.ba-choix legend.lbl { width: 100%; }
+.ba-cases .aide { font-size: 13px; color: var(--muted); }
+.ba-cases label.check, .ba-choix label.check { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; }
+.ba-cases input, .ba-choix input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); }
+@media (max-width: 640px) { .ba-dialog .ba-form { padding: 16px; } }

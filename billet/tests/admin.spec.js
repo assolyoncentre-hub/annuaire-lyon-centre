@@ -53,13 +53,17 @@ test("créer une billetterie : adresse proposée d'après le nom, dates, lieu, b
   await page.getByLabel("Jauge").fill("150");
   expect(await audit(page)).toEqual([]);
   await page.getByRole("button", { name: "Créer la billetterie" }).click();
-  await expect(page.locator("#ba-toast")).toHaveText("Billetterie créée");
-  await expect(page).toHaveURL(/#b\/b5$/);
+  await expect(page.locator("#ba-toast")).toHaveText("Billetterie créée : ajoutez maintenant ses tarifs");
+  // Étape 2 ensuite : tarifs et options
+  await expect(page).toHaveURL(/#b\/b5\/catalogue$/);
+  await expect(page.locator("#ba-tarifs")).toContainText("Aucun tarif");
   const [{ arg }] = await appels(page, "adminEnregistrer");
   expect(arg.id).toBeUndefined();
   expect(arg.p).toMatchObject({ nom: "Fête de la Saint-Jean !", slug: "fete-de-la-saint-jean", duree: "journee", jauge: 150, etat: "brouillon", lieu_ville: "Lyon", don_suggere_centimes: null });
   expect(new Date(arg.p.debut).getTime()).toBe(new Date("2027-06-24T19:30").getTime());
   // Brouillon : ni lien ni bouton « Voir la page »
+  await page.getByRole("link", { name: "1. La billetterie" }).click();
+  await expect(page.getByLabel("Nom de l'événement")).toHaveValue("Fête de la Saint-Jean !");
   await expect(page.locator("#ba-lien")).toHaveCount(0);
   await expect(page.locator("#ba-voir")).toHaveCount(0);
 });

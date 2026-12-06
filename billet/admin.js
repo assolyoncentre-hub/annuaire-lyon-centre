@@ -1,6 +1,6 @@
-// [module billet] Back-office, étape 1 : liste des billetteries et fiche d'une billetterie (informations, dates, lieu,
-// présentation, personnalisation, paramètres de vente, diffusion). Tarifs, options, questions et codes promo : étape 2.
-// Adresses : admin.html (liste), #nouvelle, #b/<id>.
+// [module billet] Back-office : liste des billetteries, fiche d'une billetterie (étape 1 : informations, dates, lieu,
+// présentation, personnalisation, paramètres de vente, diffusion) et son catalogue (étape 2 : tarifs, options,
+// questions, codes promo). Adresses : admin.html (liste), #nouvelle, #b/<id>, #b/<id>/catalogue.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -22,7 +22,13 @@
     const CONTRAINTES = { billetteries_slug_check: "L'adresse web ne doit contenir que des minuscules, des chiffres et des tirets (3 caractères au moins).",
       billetteries_nom_check: "Le nom est obligatoire (80 caractères au plus).", billetteries_presentation_check: "La présentation courte fait 500 caractères au plus.",
       billetteries_jauge_check: "La jauge doit être un nombre positif.", billetteries_couleur_check: "La couleur n'est pas valide.",
-      billetteries_don_suggere_centimes_check: "Le don suggéré doit être positif.", '"billetteries_check"': "La fin doit être après le début." };
+      billetteries_don_suggere_centimes_check: "Le don suggéré doit être positif.", '"billetteries_check"': "La fin doit être après le début.",
+      tarifs_nom_check: "Le nom est obligatoire (80 caractères au plus).", options_nom_check: "Le nom est obligatoire (80 caractères au plus).",
+      tarifs_description_check: "La description fait 250 caractères au plus.", options_description_check: "La description fait 250 caractères au plus.",
+      questions_intitule_check: "La question est obligatoire (250 caractères au plus).", _quantite_max_check: "La quantité doit être un nombre positif.",
+      tarifs_max_par_commande_check: "Le maximum par commande doit être un nombre positif.", _centimes_check: "Le montant ne peut pas être négatif.",
+      codes_promo_code_check: "Le code : de 1 à 10 lettres ou chiffres, sans espace ni accent.", '"codes_promo_check"': "La réduction doit être positive (100 % au plus).",
+      codes_promo_utilisations_max_check: "Le nombre d'utilisations doit être positif." };
     for (const [k, v] of Object.entries(CONTRAINTES)) if (m.includes(k)) return v;
     return m || "L'enregistrement a échoué.";
   }
@@ -59,8 +65,7 @@
     const nouvelle = !id;
     $("ba-sous-titre").textContent = nouvelle ? "Nouvelle billetterie" : b.nom;
     document.title = (nouvelle ? "Nouvelle billetterie" : b.nom) + " – Billetterie";
-    $("ba-main").innerHTML =
-      '<div class="ba-barre"><a class="btn btn-ghost" href="#">← Toutes les billetteries</a>' + (!nouvelle && b.etat !== "brouillon" ? '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lienPublic(b)) + '">Voir la page</a>' : "") + "</div>" +
+    $("ba-main").innerHTML = entete(b, nouvelle ? null : "fiche") +
       '<form class="ba-form" id="ba-form" novalidate>' +
       '<fieldset><legend>Informations</legend>' +
         champ("nom", "Nom de l'événement", b.nom, 'required maxlength="80" autocomplete="off"') +
@@ -147,21 +152,203 @@
       $("ba-enregistrer").disabled = true;
       try {
         const r = await bapi.adminEnregistrer(b.id, champs);
-        toast(nouvelle ? "Billetterie créée" : "Modifications enregistrées");
-        if (nouvelle) location.hash = "b/" + r.id; else afficherFiche(r.id);
+        toast(nouvelle ? "Billetterie créée : ajoutez maintenant ses tarifs" : "Modifications enregistrées");
+        if (nouvelle) location.hash = "b/" + r.id + "/catalogue"; else afficherFiche(r.id);
       } catch (e) { montrerErreur(erreur(e)); }
       finally { if ($("ba-enregistrer")) $("ba-enregistrer").disabled = false; }
     });
+  }
+  // Barre du haut et onglets d'une billetterie (étape 1 / étape 2)
+  function entete(b, onglet) {
+    return '<div class="ba-barre"><a class="btn btn-ghost" href="#">← Toutes les billetteries</a>' + (b.id && b.etat !== "brouillon" ? '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lienPublic(b)) + '">Voir la page</a>' : "") + "</div>" +
+      (onglet ? '<nav class="ba-onglets" aria-label="Étapes de la billetterie"><a href="#b/' + esc(b.id) + '"' + (onglet === "fiche" ? ' aria-current="page"' : "") + ">1. La billetterie</a>" +
+        '<a href="#b/' + esc(b.id) + '/catalogue"' + (onglet === "catalogue" ? ' aria-current="page"' : "") + ">2. Tarifs et options</a></nav>" : "");
   }
   function montrerErreur(msg, champ) {
     const p = $("ba-erreur"); p.textContent = msg; p.hidden = false;
     if (champ) champ.focus(); else p.scrollIntoView({ block: "center" });
   }
 
+  // Étape 2 : tarifs, options, questions et codes promo d'une billetterie
+  const euros = c => (c / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: c % 100 ? 2 : 0 });
+  const versCentimes = v => (String(v ?? "").trim() === "" ? null : Math.round(Number(String(v).replace(",", ".")) * 100));
+  const entierOuVide = v => (String(v ?? "").trim() === "" ? null : Number(v));
+  const QUESTIONS = { texte_court: "Texte court", texte_long: "Texte long", liste: "Liste de choix", oui_non: "Oui / non", nombre: "Nombre",
+    date: "Date", telephone: "Téléphone", code_postal: "Code postal", fichier: "Fichier" };
+  const SECTIONS = [
+    { type: "tarif", cle: "tarifs", titre: "Tarifs", ajout: "Ajouter un tarif", vide: "Aucun tarif : ajoutez-en au moins un pour ouvrir la vente.", ordre: true },
+    { type: "option", cle: "options", titre: "Options", ajout: "Ajouter une option", vide: "Aucune option (repas, hébergement, t-shirt…).", ordre: true },
+    { type: "question", cle: "questions", titre: "Questions aux participants", ajout: "Ajouter une question", vide: "Seuls le prénom et le nom sont demandés.", ordre: true },
+    { type: "code", cle: "codes", titre: "Codes promo", ajout: "Ajouter un code", vide: "Aucun code promo." },
+  ];
+  let cat = null, billetterie = null;
+
+  const nomsTarifs = ids => ids.map(i => cat.tarifs.find(t => t.id === i)?.nom).filter(Boolean);
+  function resume(type, x) {
+    if (type === "tarif") return [x.type === "gratuit" ? "Gratuit" : x.type === "libre" ? "Prix libre" + (x.minimum_centimes ? ", " + euros(x.minimum_centimes) + " minimum" : "") : euros(x.montant_centimes),
+      x.quantite_max ? x.vendus + " / " + x.quantite_max + " vendus" : x.vendus + (x.vendus > 1 ? " vendus" : " vendu"), x.actif ? "" : "Désactivé"];
+    if (type === "option") return [x.type === "gratuit" ? "Gratuite" : euros(x.prix_centimes), x.obligatoire ? "Obligatoire" : "",
+      x.tarif_ids.length ? "Tarifs : " + nomsTarifs(x.tarif_ids).join(", ") : "Proposée à aucun tarif"];
+    if (type === "question") {
+      const sur = [...nomsTarifs(x.tarif_ids), ...x.option_ids.map(i => cat.options.find(o => o.id === i)?.nom).filter(Boolean)];
+      return [QUESTIONS[x.type] + (x.type === "liste" && x.valeurs ? " (" + x.valeurs.join(", ") + ")" : ""), x.obligatoire ? "Obligatoire" : "Facultative",
+        sur.length ? "Pour : " + sur.join(", ") : "Posée à personne"];
+    }
+    const fin = x.fin && Date.parse(x.fin) < Date.now();
+    return [x.reduction_type === "pourcent" ? "−" + x.valeur + " %" : "−" + euros(x.valeur), x.tarif_ids.length ? "Tarifs : " + nomsTarifs(x.tarif_ids).join(", ") : "Tous les tarifs",
+      x.utilisations + (x.utilisations_max ? " / " + x.utilisations_max : "") + (x.utilisations > 1 ? " utilisations" : " utilisation"), fin ? "Terminé" : ""];
+  }
+  const nomDe = (type, x) => (type === "question" ? x.intitule : type === "code" ? x.code : x.nom);
+
+  async function afficherCatalogue(id) {
+    billetterie = await bapi.adminLire(id);
+    cat = await bapi.adminCatalogue(id);
+    $("ba-sous-titre").textContent = billetterie.nom;
+    document.title = "Tarifs et options – " + billetterie.nom;
+    dessinerCatalogue();
+  }
+  function dessinerCatalogue() {
+    $("ba-main").innerHTML = entete(billetterie, "catalogue") + SECTIONS.map(sec => {
+      const liste = cat[sec.cle];
+      return '<section class="ba-section" id="ba-' + sec.cle + '" aria-labelledby="ba-' + sec.cle + '-titre"><div class="ba-barre"><h2 id="ba-' + sec.cle + '-titre">' + sec.titre + " (" + liste.length + ")</h2>" +
+        '<button type="button" class="btn btn-ghost" data-ajout="' + sec.type + '">' + sec.ajout + "</button></div>" +
+        (liste.length ? '<ul class="ba-liste">' + liste.map((x, i) => '<li class="ba-element' + (sec.type === "tarif" && !x.actif ? " inactif" : "") + '"><span class="ba-titre">' +
+          '<button type="button" class="ba-lien" data-modifier="' + sec.type + '" data-id="' + esc(x.id) + '">' + esc(nomDe(sec.type, x)) + "</button>" +
+          '<span class="ba-meta">' + resume(sec.type, x).filter(Boolean).map(esc).join(" · ") + "</span></span>" +
+          (sec.ordre && liste.length > 1 ? '<span class="ba-ordre">' +
+            '<button type="button" class="btn btn-ghost" data-monter="' + sec.type + '" data-i="' + i + '" aria-label="Monter « ' + esc(nomDe(sec.type, x)) + ' »"' + (i ? "" : " disabled") + ">↑</button>" +
+            '<button type="button" class="btn btn-ghost" data-descendre="' + sec.type + '" data-i="' + i + '" aria-label="Descendre « ' + esc(nomDe(sec.type, x)) + ' »"' + (i < liste.length - 1 ? "" : " disabled") + ">↓</button></span>" : "") +
+          "</li>").join("") + "</ul>" : '<p class="bt-etat ba-vide">' + sec.vide + "</p>") + "</section>";
+    }).join("") + '<dialog class="ba-dialog" id="ba-dialog" aria-labelledby="ba-d-titre"></dialog>';
+    const main = $("ba-main");
+    main.querySelectorAll("[data-ajout]").forEach(b => b.addEventListener("click", () => ouvrirElement(b.dataset.ajout, null)));
+    main.querySelectorAll("[data-modifier]").forEach(b => b.addEventListener("click", () => ouvrirElement(b.dataset.modifier, b.dataset.id)));
+    const deplacer = async (type, i, d) => {
+      const cle = SECTIONS.find(x => x.type === type).cle, ids = cat[cle].map(x => x.id);
+      [ids[i], ids[i + d]] = [ids[i + d], ids[i]];
+      try { cat = await bapi.adminOrdonner(type, billetterie.id, ids); dessinerCatalogue(); main.querySelector("[data-" + (d < 0 ? "monter" : "descendre") + '="' + type + '"][data-i="' + (i + d) + '"]:not(:disabled)')?.focus(); }
+      catch (e) { toast(erreur(e)); }
+    };
+    main.querySelectorAll("[data-monter]").forEach(b => b.addEventListener("click", () => deplacer(b.dataset.monter, +b.dataset.i, -1)));
+    main.querySelectorAll("[data-descendre]").forEach(b => b.addEventListener("click", () => deplacer(b.dataset.descendre, +b.dataset.i, 1)));
+  }
+
+  // Cases à cocher des tarifs ou des options d'un élément
+  const cases = (nom, legende, elements, coches, aide = "") => elements.length ? '<fieldset class="ba-cases"><legend>' + legende + "</legend>" + (aide ? '<span class="aide">' + aide + "</span>" : "") +
+    elements.map(e => '<label class="check"><input type="checkbox" name="' + nom + '" value="' + esc(e.id) + '"' + (coches.includes(e.id) ? " checked" : "") + "> " + esc(e.nom) + "</label>").join("") + "</fieldset>" : "";
+  const radios = (nom, legende, choix, val) => '<fieldset class="ba-choix"><legend class="lbl">' + legende + "</legend>" +
+    choix.map(([v, l]) => '<label class="check"><input type="radio" name="' + nom + '" value="' + v + '"' + (val === v ? " checked" : "") + "> " + l + "</label>").join("") + "</fieldset>";
+  const enEuros = c => (c == null ? "" : String(c / 100).replace(".", ","));
+  const coches = (f, nom) => [...f.querySelectorAll("input[name=" + nom + "]:checked")].map(c => c.value);
+
+  function ouvrirElement(type, id) {
+    const sec = SECTIONS.find(x => x.type === type);
+    const x = id ? cat[sec.cle].find(e => e.id === id) : null;
+    const d = $("ba-dialog");
+    const titres = { tarif: ["Nouveau tarif", "Modifier le tarif"], option: ["Nouvelle option", "Modifier l'option"], question: ["Nouvelle question", "Modifier la question"], code: ["Nouveau code promo", "Modifier le code promo"] };
+    let corps = "";
+    if (type === "tarif") {
+      const t = x || { type: "fixe", actif: true, montant_centimes: null };
+      corps = champ("nom", "Nom du tarif", t.nom, 'required maxlength="80" autocomplete="off"') +
+        zone("description", 'Description <span class="opt">(250 caractères)</span>', t.description, 'maxlength="250" rows="2"') +
+        radios("type", "Type de tarif", [["fixe", "Prix fixe"], ["libre", "Prix libre"], ["gratuit", "Gratuit"]], t.type) +
+        '<div class="ba-duo">' + champ("montant", "Prix (€)", t.type === "fixe" ? enEuros(t.montant_centimes) : "", 'type="number" min="0" step="0.01" inputmode="decimal"') +
+        champ("minimum", 'Minimum (€) <span class="opt">(facultatif)</span>', enEuros(t.minimum_centimes), 'type="number" min="0" step="0.01" inputmode="decimal"') + "</div>" +
+        '<div class="ba-duo">' + champ("quantite_max", 'Quantité <span class="opt">(vide : sans limite)</span>', t.quantite_max, 'type="number" min="1" step="1" inputmode="numeric"') +
+        champ("max_par_commande", 'Maximum par commande <span class="opt">(facultatif)</span>', t.max_par_commande, 'type="number" min="1" step="1" inputmode="numeric"') + "</div>" +
+        case_("quantite_restante_affichee", "Afficher la quantité restante", t.quantite_restante_affichee) +
+        case_("actif", "Proposé à la vente", t.actif);
+    } else if (type === "option") {
+      const o = x || { type: "fixe", prix_centimes: null, tarif_ids: cat.tarifs.filter(t => t.actif).map(t => t.id) };
+      corps = champ("nom", "Nom de l'option", o.nom, 'required maxlength="80" autocomplete="off"') +
+        zone("description", 'Description <span class="opt">(250 caractères)</span>', o.description, 'maxlength="250" rows="2"') +
+        radios("type", "Type d'option", [["fixe", "Payante"], ["gratuit", "Gratuite"]], o.type) +
+        '<div class="ba-duo">' + champ("prix", "Prix (€)", o.type === "fixe" ? enEuros(o.prix_centimes) : "", 'type="number" min="0" step="0.01" inputmode="decimal"') +
+        champ("quantite_max", 'Quantité <span class="opt">(vide : sans limite)</span>', o.quantite_max, 'type="number" min="1" step="1" inputmode="numeric"') + "</div>" +
+        case_("obligatoire", "Obligatoire (ajoutée à chaque billet des tarifs cochés)", o.obligatoire) +
+        cases("tarif", "Proposée avec les tarifs", cat.tarifs, o.tarif_ids);
+    } else if (type === "question") {
+      const q = x || { type: "texte_court", obligatoire: false, tarif_ids: cat.tarifs.filter(t => t.actif).map(t => t.id), option_ids: [] };
+      corps = champ("intitule", "Question", q.intitule, 'required maxlength="250" autocomplete="off"') +
+        '<div class="field"><label for="f-qtype">Type de réponse</label><select id="f-qtype" name="qtype">' + Object.entries(QUESTIONS).map(([v, l]) => '<option value="' + v + '"' + (q.type === v ? " selected" : "") + ">" + l + "</option>").join("") + "</select></div>" +
+        zone("valeurs", 'Choix proposés <span class="opt">(un par ligne)</span>', (q.valeurs || []).join("\n"), 'rows="4"') +
+        case_("obligatoire", "Réponse obligatoire", q.obligatoire) +
+        cases("tarif", "Posée aux participants des tarifs", cat.tarifs, q.tarif_ids) +
+        cases("option", "… et à ceux qui choisissent les options", cat.options, q.option_ids);
+    } else {
+      const c = x || { reduction_type: "pourcent", tarif_ids: [] };
+      corps = champ("code", "Code", c.code, 'required maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="f-code-aide"', "De 1 à 10 lettres ou chiffres, sans espace.") +
+        radios("reduction_type", "Réduction", [["pourcent", "En pourcentage"], ["euros", "En euros"]], c.reduction_type) +
+        champ("valeur", c.reduction_type === "euros" ? "Montant (€)" : "Pourcentage", c.valeur == null ? "" : c.reduction_type === "euros" ? enEuros(c.valeur) : c.valeur, 'type="number" min="0.01" step="0.01" inputmode="decimal"') +
+        '<div class="ba-duo">' + champ("cdebut", 'Valable à partir du <span class="opt">(facultatif)</span>', versLocal(c.debut), 'type="datetime-local"') +
+        champ("cfin", 'Jusqu\'au <span class="opt">(facultatif)</span>', versLocal(c.fin), 'type="datetime-local"') + "</div>" +
+        champ("utilisations_max", 'Nombre d\'utilisations <span class="opt">(vide : sans limite)</span>', c.utilisations_max, 'type="number" min="1" step="1" inputmode="numeric"') +
+        cases("tarif", "Tarifs concernés", cat.tarifs, c.tarif_ids, "Aucun coché : tous les tarifs.");
+    }
+    const utilise = x && ((type === "tarif" && x.vendus) || (type === "option" && x.choisies) || (type === "code" && x.utilisations));
+    d.innerHTML = '<form method="dialog" class="ba-form" id="ba-d-form" novalidate><h2 id="ba-d-titre">' + titres[type][x ? 1 : 0] + "</h2>" + corps +
+      '<p class="ba-erreur" id="ba-d-erreur" role="alert" hidden></p>' +
+      '<div class="ba-actions"><button type="submit" class="btn btn-primary">Enregistrer</button><button type="button" class="btn btn-ghost" id="ba-d-annuler">Annuler</button><span class="esp"></span>' +
+      (x ? '<button type="button" class="btn btn-danger" id="ba-d-supprimer">Supprimer</button>' : "") + "</div></form>";
+    const f = $("ba-d-form");
+    // Champs qui dépendent du type choisi
+    const ajuster = () => {
+      if (type === "tarif") { const t = f.querySelector("input[name=type]:checked").value; f.montant.closest(".field").hidden = t !== "fixe"; f.minimum.closest(".field").hidden = t !== "libre"; }
+      if (type === "option") f.prix.closest(".field").hidden = f.querySelector("input[name=type]:checked").value !== "fixe";
+      if (type === "question") f.valeurs.closest(".field").hidden = f.qtype.value !== "liste";
+      if (type === "code") f.querySelector("label[for=f-valeur]").textContent = f.querySelector("input[name=reduction_type]:checked").value === "euros" ? "Montant (€)" : "Pourcentage";
+    };
+    f.addEventListener("change", ajuster); ajuster();
+    $("ba-d-annuler").addEventListener("click", () => d.close());
+    const echec = (e, champ) => { const p = $("ba-d-erreur"); p.textContent = typeof e === "string" ? e : erreur(e); p.hidden = false; if (champ) champ.focus(); };
+    $("ba-d-supprimer")?.addEventListener("click", async () => {
+      if (!window.confirm("Supprimer « " + nomDe(type, x) + " » ?")) return;
+      try { cat = await bapi.adminElementSupprimer(type, billetterie.id, x.id); d.close(); dessinerCatalogue(); toast("Supprimé"); } catch (e) { echec(e); }
+    });
+    if (utilise) $("ba-d-supprimer").title = "Déjà utilisé : la suppression sera refusée.";
+    f.addEventListener("submit", async ev => {
+      ev.preventDefault();
+      $("ba-d-erreur").hidden = true;
+      let p;
+      if (type === "tarif") {
+        const t = f.querySelector("input[name=type]:checked").value;
+        if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
+        if (t === "fixe" && !(versCentimes(f.montant.value) > 0)) return echec("Indiquez le prix (ou choisissez « Gratuit »).", f.montant);
+        p = { nom: f.nom.value, description: f.description.value, type: t, montant_centimes: t === "fixe" ? versCentimes(f.montant.value) : 0,
+          minimum_centimes: t === "libre" ? versCentimes(f.minimum.value) : null, quantite_max: entierOuVide(f.quantite_max.value), max_par_commande: entierOuVide(f.max_par_commande.value),
+          quantite_restante_affichee: f.quantite_restante_affichee.checked, actif: f.actif.checked };
+      } else if (type === "option") {
+        const t = f.querySelector("input[name=type]:checked").value;
+        if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
+        if (t === "fixe" && !(versCentimes(f.prix.value) > 0)) return echec("Indiquez le prix (ou choisissez « Gratuite »).", f.prix);
+        p = { nom: f.nom.value, description: f.description.value, type: t, prix_centimes: t === "fixe" ? versCentimes(f.prix.value) : 0,
+          quantite_max: entierOuVide(f.quantite_max.value), obligatoire: f.obligatoire.checked, tarif_ids: coches(f, "tarif") };
+      } else if (type === "question") {
+        if (!f.intitule.value.trim()) return echec("Écrivez la question.", f.intitule);
+        const valeurs = f.valeurs.value.split("\n").map(v => v.trim()).filter(Boolean);
+        if (f.qtype.value === "liste" && !valeurs.length) return echec("Indiquez au moins un choix.", f.valeurs);
+        p = { intitule: f.intitule.value, type: f.qtype.value, valeurs: f.qtype.value === "liste" ? valeurs : null, obligatoire: f.obligatoire.checked,
+          tarif_ids: coches(f, "tarif"), option_ids: coches(f, "option") };
+      } else {
+        const rt = f.querySelector("input[name=reduction_type]:checked").value;
+        const code = f.code.value.trim().toUpperCase();
+        if (!/^[A-Z0-9]{1,10}$/.test(code)) return echec("Le code : de 1 à 10 lettres ou chiffres, sans espace ni accent.", f.code);
+        const valeur = rt === "euros" ? versCentimes(f.valeur.value) : entierOuVide(f.valeur.value);
+        if (!(valeur > 0) || (rt === "pourcent" && (valeur > 100 || !Number.isInteger(valeur)))) return echec(rt === "euros" ? "Indiquez le montant de la réduction." : "Le pourcentage va de 1 à 100.", f.valeur);
+        p = { code, reduction_type: rt, valeur, debut: versIso(f.cdebut.value), fin: versIso(f.cfin.value), utilisations_max: entierOuVide(f.utilisations_max.value), tarif_ids: coches(f, "tarif") };
+      }
+      try { cat = await bapi.adminElementEnregistrer(type, billetterie.id, x?.id, p); d.close(); dessinerCatalogue(); toast("Enregistré"); }
+      catch (e) { echec(e); }
+    });
+    d.showModal();
+    f.querySelector("input:not([type=hidden]), select, textarea")?.focus();
+  }
+
   async function route() {
     const h = location.hash;
     try {
       if (h === "#nouvelle") await afficherFiche(null);
+      else if (/^#b\/[^/]+\/catalogue$/.test(h)) await afficherCatalogue(decodeURIComponent(h.slice(3, -10)));
       else if (h.startsWith("#b/")) await afficherFiche(decodeURIComponent(h.slice(3)));
       else await afficherListe();
       window.scrollTo(0, 0);
