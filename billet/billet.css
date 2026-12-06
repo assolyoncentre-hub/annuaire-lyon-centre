@@ -10,7 +10,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "DM
 .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
 .hero { background: var(--page); color: var(--brand-ink); }
 .hero .wrap { padding-top: 28px; padding-bottom: 32px; }
-.hero img.banniere { display: block; width: 100%; max-height: 280px; object-fit: cover; }
+.hero img.banniere { display: block; width: 100%; aspect-ratio: 3; max-height: 320px; object-fit: cover; }
 .brand { font: 700 14px/1.2 Montserrat, sans-serif; letter-spacing: .16em; text-transform: uppercase; opacity: .9; }
 h1 { margin: 6px 0 8px; font: 700 clamp(34px, 7vw, 60px)/1 Phudu, Montserrat, sans-serif; text-transform: uppercase; letter-spacing: .01em; overflow-wrap: anywhere; }
 .sub { margin: 0; font-weight: 500; }
@@ -86,12 +86,20 @@ a { color: var(--brand); }
 .ba-form fieldset.ba-choix { margin: 0 0 14px; padding: 0; border: 0; background: none; border-radius: 0; }
 /* Photos de la billetterie (bannière, vignette) : aperçu et boutons */
 .ba-image-apercu { display: block; max-width: 100%; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; object-fit: cover; }
-.ba-image-apercu.banniere { width: 100%; max-height: 180px; }
-.ba-image-apercu.vignette { width: 160px; height: 120px; }
+.ba-image-apercu.banniere { width: 100%; aspect-ratio: 3; }
+.ba-image-apercu.vignette { width: 160px; aspect-ratio: 4 / 3; }
 .ba-image-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .field label.ba-image-choisir { display: inline-flex; margin: 0; font: 600 14px/1.2 Montserrat, sans-serif; letter-spacing: 0; text-transform: none; color: var(--text); cursor: pointer; }
 .ba-image-choisir:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
 .ba-image-choisir.occupe { opacity: .5; pointer-events: none; }
+/* Recadrage : la photo glisse sous un cadre au format voulu */
+.ba-recadrage .aide { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+.ba-r-cadre { position: relative; width: 100%; overflow: hidden; border-radius: 8px; background: #0b1b2b; cursor: grab; touch-action: none; user-select: none; }
+.ba-r-cadre:active { cursor: grabbing; }
+.ba-r-cadre:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.ba-r-cadre img { position: absolute; top: 0; left: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+.ba-r-zoom { margin: 14px 0 18px; }
+.ba-r-zoom input { width: 100%; min-height: 0; height: 28px; padding: 0; border: 0; background: none; box-shadow: none; accent-color: var(--brand); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [hidden] { display: none !important; }
 

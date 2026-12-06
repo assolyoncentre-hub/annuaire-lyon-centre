@@ -129,19 +129,43 @@ test("ce que la fiche enregistre est lu par la page publique", async ({ ouvrirAd
   expect(e.nom).toBe("Kermesse (brouillon)");
 });
 
-// Petite image PNG (2 × 1 px) pour les dépôts de photos
-const PNG = { name: "photo.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHwQZYCwAX6wH+Wc3LEQAAAAASUVORK5CYII=", "base64") };
+// Photo PNG de 600 × 400 px, dessinée dans la page (moitié gauche rouge, moitié droite bleue)
+async function photo(page) {
+  const b64 = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 600; c.height = 400; const g = c.getContext("2d");
+    g.fillStyle = "#d00"; g.fillRect(0, 0, 300, 400); g.fillStyle = "#00d"; g.fillRect(300, 0, 300, 400); return c.toDataURL("image/png").split(",")[1]; });
+  return { name: "photo.png", mimeType: "image/png", buffer: Buffer.from(b64, "base64") };
+}
+// Taille et couleur (centre) d'une image data: de la page
+const mesure = (page, src) => page.evaluate(src => new Promise(ok => { const i = new Image(); i.onload = () => {
+  const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const g = c.getContext("2d"); g.drawImage(i, 0, 0);
+  const [r, , b] = g.getImageData(i.width / 2, i.height / 2, 1, 1).data; ok({ w: i.width, h: i.height, rouge: r > b }); }; i.src = src; }), src);
 
-test("photos : bannière déposée, aperçu, retirer, affichée sur la page publique @mobile", async ({ ouvrirAdmin, page }) => {
+test("photos : recadrer la bannière, aperçu, retirer, enregistrée @mobile", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin("#b/b1");
+  const PNG = await photo(page);
   await expect(page.locator("#f-banniere_url-apercu")).toBeHidden();
   await page.locator("#f-banniere_url-fichier").setInputFiles(PNG);
+  // Fenêtre de recadrage au format de la bannière (3 : 1) ; la photo se déplace au clavier
+  const fenetre = page.getByRole("dialog", { name: "Recadrer la bannière" });
+  await expect(fenetre).toBeVisible();
+  expect(await audit(page)).toEqual([]);
+  await page.getByLabel("Zoom").fill("2");
+  const cadre = fenetre.getByRole("img", { name: "Partie gardée de la photo" });
+  await cadre.focus();
+  for (let i = 0; i < 30; i++) await page.keyboard.press("Shift+ArrowLeft");
+  await fenetre.getByRole("button", { name: "Recadrer" }).click();
+  await expect(fenetre).toHaveCount(0);
   await expect(page.locator("#ba-toast")).toHaveText("Photo prête : enregistrez pour la publier");
   await expect(page.locator("#f-banniere_url-apercu")).toBeVisible();
   const [{ arg }] = await appels(page, "adminImage");
   expect(arg).toMatchObject({ id: "b1", nom: "banniere", type: "image/jpeg" });
-  // Vignette choisie puis retirée
+  // Vignette : recadrage annulé (rien n'est envoyé), puis choisie et retirée
   await page.locator("#f-vignette_url-fichier").setInputFiles(PNG);
+  await page.getByRole("dialog", { name: "Recadrer la vignette" }).getByRole("button", { name: "Annuler" }).click();
+  await expect(page.locator("#f-vignette_url-apercu")).toBeHidden();
+  expect(await appels(page, "adminImage")).toHaveLength(1);
+  await page.locator("#f-vignette_url-fichier").setInputFiles(PNG);
+  await page.getByRole("dialog", { name: "Recadrer la vignette" }).getByRole("button", { name: "Recadrer" }).click();
   await expect(page.locator("#f-vignette_url-apercu")).toBeVisible();
   await page.locator(".ba-image[data-image=vignette_url]").getByRole("button", { name: "Retirer" }).click();
   await expect(page.locator("#f-vignette_url-apercu")).toBeHidden();
@@ -149,15 +173,20 @@ test("photos : bannière déposée, aperçu, retirer, affichée sur la page publ
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
   const b1 = await page.evaluate(() => window.__billetS.billetteries.find(b => b.id === "b1"));
-  expect(b1.banniere_url).toMatch(/^data:image\/jpeg/);
   expect(b1.vignette_url).toBeNull();
+  // Bannière au format 3 : 1, et la photo poussée vers la gauche montre sa moitié droite (bleue)
+  const m = await mesure(page, b1.banniere_url);
+  expect(Math.abs(m.w / m.h - 3)).toBeLessThan(.05);
+  expect(m.rouge).toBe(false);
 });
 
 test("photos : à la création, la bannière est déposée une fois la billetterie créée", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin("#nouvelle");
+  const PNG = await photo(page);
   await page.getByLabel("Nom de l'événement").fill("Fête paroissiale");
   await page.getByLabel("Début", { exact: true }).fill("2027-06-24T19:30");
   await page.locator("#f-banniere_url-fichier").setInputFiles(PNG);
+  await page.getByRole("button", { name: "Recadrer" }).click();
   await expect(page.locator("#f-banniere_url-apercu")).toBeVisible();
   expect(await appels(page, "adminImage")).toHaveLength(0);
   await page.getByRole("button", { name: "Créer la billetterie" }).click();

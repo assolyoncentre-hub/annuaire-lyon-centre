@@ -62,8 +62,8 @@
     '<input id="f-' + id + '" name="' + id + '" value="' + esc(val ?? "") + '" ' + extra + ">" + (aide ? '<span class="aide" id="f-' + id + '-aide">' + aide + "</span>" : "") + "</div>";
   const zone = (id, label, val, extra = "") => '<div class="field"><label for="f-' + id + '">' + label + '</label><textarea id="f-' + id + '" name="' + id + '" ' + extra + ">" + esc(val ?? "") + "</textarea></div>";
   // Photo (bannière ou vignette) : aperçu, « Choisir une photo », « Retirer » ; l'adresse est gardée dans un champ caché
-  const IMAGES = { banniere_url: { nom: "banniere", largeur: 1600, label: "Bannière", aide: "en haut de la page, large" },
-    vignette_url: { nom: "vignette", largeur: 800, label: "Vignette", aide: "petite image de l'événement" } };
+  const IMAGES = { banniere_url: { nom: "banniere", largeur: 1800, ratio: 3, label: "Bannière", aide: "en haut de la page, large" },
+    vignette_url: { nom: "vignette", largeur: 800, ratio: 4 / 3, label: "Vignette", aide: "petite image de l'événement" } };
   const image = (id, val) => { const im = IMAGES[id];
     return '<div class="field ba-image" data-image="' + id + '"><span class="lbl" id="f-' + id + '-lbl">' + im.label + ' <span class="opt">(' + im.aide + ", facultatif)</span></span>" +
       '<img class="ba-image-apercu ' + im.nom + '" id="f-' + id + '-apercu" alt="Aperçu : ' + im.label.toLowerCase() + '"' + (val ? ' src="' + esc(val) + '"' : " hidden") + ">" +
@@ -71,14 +71,58 @@
       '<input type="file" class="sr" id="f-' + id + '-fichier" accept="image/jpeg,image/png,image/webp" aria-describedby="f-' + id + '-lbl"></label>' +
       '<button type="button" class="btn btn-ghost ba-image-retirer"' + (val ? "" : " hidden") + ">Retirer</button></span>" +
       '<input type="hidden" name="' + id + '" value="' + esc(val ?? "") + '"></div>'; };
-  // Photo réduite (largeur max), en JPEG
-  async function reduire(fichier, largeur) {
+  // Recadrage d'une photo au format voulu (ratio largeur / hauteur) : on déplace la photo sous le cadre (souris, doigt
+  // ou flèches du clavier) et on zoome avec le curseur ; renvoie le JPEG recadré (largeur max), ou null si on annule
+  async function recadrer(fichier, ratio, largeur, titre) {
     const url = URL.createObjectURL(fichier);
     try {
       const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("Ce fichier n'est pas une image lisible.")); i.src = url; });
-      const k = Math.min(1, largeur / img.naturalWidth), c = document.createElement("canvas");
-      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      const iw = img.naturalWidth, ih = img.naturalHeight;
+      if (!iw || !ih) throw new Error("Ce fichier n'est pas une image lisible.");
+      const d = document.createElement("dialog");
+      d.className = "ba-dialog ba-recadrage"; d.setAttribute("aria-labelledby", "ba-r-titre");
+      d.innerHTML = '<form method="dialog" class="ba-form"><h2 id="ba-r-titre">' + esc(titre) + "</h2>" +
+        '<p class="aide" id="ba-r-aide">Faites glisser la photo, ou utilisez les flèches du clavier, pour choisir la partie gardée.</p>' +
+        '<div class="ba-r-cadre" id="ba-r-cadre" tabindex="0" role="img" aria-label="Partie gardée de la photo" aria-describedby="ba-r-aide" style="aspect-ratio:' + ratio + '"><img alt="" draggable="false" src="' + url + '"></div>' +
+        '<div class="field ba-r-zoom"><label for="ba-r-zoom">Zoom</label><input type="range" id="ba-r-zoom" min="1" max="4" step="0.01" value="1"></div>' +
+        '<div class="ba-actions"><button type="submit" class="btn btn-primary" id="ba-r-ok">Recadrer</button><button type="button" class="btn btn-ghost" id="ba-r-annuler">Annuler</button></div></form>';
+      document.body.append(d);
+      const cadre = d.querySelector("#ba-r-cadre"), photo = cadre.querySelector("img"), zoom = d.querySelector("#ba-r-zoom");
+      // Position : x, y (coin haut gauche de la photo dans le cadre, en px du cadre), échelle s ; la photo couvre toujours le cadre
+      let W = 0, H = 0, s = 1, x = 0, y = 0;
+      const borner = () => { x = Math.min(0, Math.max(W - iw * s, x)); y = Math.min(0, Math.max(H - ih * s, y)); };
+      const dessiner = () => { borner(); photo.style.width = iw * s + "px"; photo.style.transform = "translate(" + x + "px," + y + "px)"; };
+      const echelle = z => { const avant = s, base = Math.max(W / iw, H / ih); s = base * z;
+        // On zoome autour du centre du cadre
+        x = W / 2 - (W / 2 - x) * (s / avant); y = H / 2 - (H / 2 - y) * (s / avant); dessiner(); };
+      const mesurer = () => { const av = W; W = cadre.clientWidth; H = cadre.clientHeight;
+        if (!av) { s = Math.max(W / iw, H / ih); x = (W - iw * s) / 2; y = (H - ih * s) / 2; dessiner(); } else { x *= W / av; y *= W / av; echelle(+zoom.value); } };
+      d.showModal(); mesurer();
+      const suivi = new ResizeObserver(() => mesurer()); suivi.observe(cadre);
+      zoom.addEventListener("input", () => echelle(+zoom.value));
+      let glisse = null;
+      cadre.addEventListener("pointerdown", e => { glisse = { px: e.clientX, py: e.clientY, x, y }; cadre.setPointerCapture(e.pointerId); });
+      cadre.addEventListener("pointermove", e => { if (!glisse) return; x = glisse.x + e.clientX - glisse.px; y = glisse.y + e.clientY - glisse.py; dessiner(); });
+      cadre.addEventListener("pointerup", () => { glisse = null; });
+      cadre.addEventListener("wheel", e => { e.preventDefault(); zoom.value = Math.min(4, Math.max(1, +zoom.value - e.deltaY / 500)); echelle(+zoom.value); }, { passive: false });
+      cadre.addEventListener("keydown", e => {
+        const pas = e.shiftKey ? 40 : 10, dx = { ArrowLeft: -pas, ArrowRight: pas }[e.key] || 0, dy = { ArrowUp: -pas, ArrowDown: pas }[e.key] || 0;
+        if (!dx && !dy) return;
+        e.preventDefault(); x += dx; y += dy; dessiner();
+      });
+      const choix = await new Promise(ok => {
+        d.querySelector("#ba-r-annuler").addEventListener("click", () => ok(false));
+        d.addEventListener("cancel", () => ok(false));
+        d.querySelector("form").addEventListener("submit", e => { e.preventDefault(); ok(true); });
+      });
+      suivi.disconnect(); d.close(); d.remove();
+      if (!choix) return null;
+      // Partie gardée, en pixels de la photo d'origine, puis réduite à la largeur voulue
+      const sw = W / s, sh = H / s, sx = -x / s, sy = -y / s;
+      const c = document.createElement("canvas");
+      c.width = Math.round(Math.min(largeur, sw)); c.height = Math.round(c.width / ratio);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
       return await new Promise(ok => c.toBlob(ok, "image/jpeg", .85));
     } finally { URL.revokeObjectURL(url); }
   }
@@ -148,7 +192,8 @@
         if (!fichier) return;
         $("ba-erreur").hidden = true;
         try {
-          const blob = await reduire(fichier, IMAGES[id].largeur);
+          const blob = await recadrer(fichier, IMAGES[id].ratio, IMAGES[id].largeur, "Recadrer la " + IMAGES[id].label.toLowerCase());
+          if (!blob) return choisir.querySelector("input").focus();
           if (nouvelle) { enAttente[id] = blob; montrer(URL.createObjectURL(blob)); return; }
           choisir.classList.add("occupe");
           cache.value = await bapi.adminImage(b.id, IMAGES[id].nom, blob);
