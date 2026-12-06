@@ -59,7 +59,7 @@ Avec des formules, les tarifs se saisissent dans une **grille des prix** : un ta
 « PMR »), une formule par colonne, le prix dans chaque case (vide : non proposé ; 0 : gratuit). Chaque case remplie est
 un tarif en base (nom de la ligne, formule de la colonne) ; « … » ouvre ses réglages (quota, description, prix libre).
 Une case vidée supprime le tarif, ou le désactive s'il a déjà des billets.
-Dès qu'une billetterie a des formules, la page publique passe en parcours en étapes : 1. formule (avec ses dates),
+Dès qu'une billetterie a des formules, la page publique passe en parcours en étapes : 1. formule (sans ses dates, qui ne servent qu'aux quotas),
 2. tarifs de la formule (quantités), 3. options proposées avec ces tarifs (« combien avec Carré Or ? »), « Ajouter au
 panier » ; le panier peut mêler plusieurs formules, puis « Réserver » mène au formulaire des participants. Sans
 formule, la liste simple des tarifs reste.

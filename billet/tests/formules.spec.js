@@ -17,7 +17,8 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(cartes).toHaveCount(3);
   await expect(cartes.nth(0)).toContainText("Samedi + Dimanche");
   await expect(cartes.nth(0)).toContainText("Repas non compris.");
-  await expect(cartes.nth(1).locator(".bt-formule-dates > span")).toHaveText([/^Vendredi · .+, 19:00 – 23:00$/, /^Samedi \+ Dimanche · .+, 09:00 – .+, 17:00$/]);
+  // Les dates couvertes par une formule ne sont pas affichées à l'acheteur
+  await expect(cartes.nth(1)).not.toContainText("19:00");
   await expect(cartes.nth(0)).toContainText("À partir de 40 €");
   await expect(cartes.nth(2)).toContainText("Vendredi seul");
   await expect(cartes.nth(2)).toContainText("4 places restantes");
