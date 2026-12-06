@@ -77,6 +77,9 @@ a { color: var(--brand); }
 .ba-couleur { width: 56px; height: 40px; padding: 2px; border: 1.5px solid var(--border); border-radius: 6px; background: #fff; }
 .ba-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .ba-actions .esp { flex: 1; }
+/* Fiche de la billetterie : boutons du bas dans une barre qui reste visible au défilement */
+#ba-form > .ba-actions { position: sticky; bottom: 0; z-index: 5; margin: 0 -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: rgba(244, 247, 251, .96); border-top: 1px solid var(--border); box-shadow: 0 -6px 16px rgba(11, 27, 43, .06); }
 .ba-erreur { margin: 0; padding: 12px 16px; border-radius: 10px; background: #fdecea; color: var(--alerte); font-weight: 500; }
 .ba-diffusion { display: flex; gap: 8px; align-items: center; margin: 0 0 14px; }
 .ba-diffusion input { flex: 1; min-width: 0; }
