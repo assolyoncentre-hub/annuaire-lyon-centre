@@ -15,7 +15,7 @@ async function payeur(page) {
   await page.getByLabel("E-mail").fill("Jeanne@Example.org");
 }
 
-test("commande payante : options, question, code promo, don ; places réservées en attente du paiement @mobile", async ({ ouvrir, page }) => {
+test("commande payante : options, question, code promo, don ; puis page de paiement Stripe @mobile", async ({ ouvrir, page }) => {
   await ouvrir("?e=concert-de-noel");
   await page.getByRole("button", { name: "Réserver" }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Choisissez au moins un billet.");
@@ -53,18 +53,17 @@ test("commande payante : options, question, code promo, don ; places réservées
   await expect(page.locator("#bt-total")).toHaveText("40 €");
   expect(await audit(page)).toEqual([]);
 
+  // La commande part, puis direction la page de paiement Stripe (simulée)
+  const envoyees = [];
+  await page.exposeFunction("__noter", a => envoyees.push(JSON.parse(a)));
+  await page.evaluate(() => { const f = window.__billetApi.commander; window.__billetApi.commander = async (...a) => { await window.__noter(JSON.stringify(a)); return f(...a); }; });
+  await page.route("https://checkout.stripe.com/**", r => r.fulfill({ contentType: "text/html", body: "<title>Stripe</title><h1>Paiement</h1>" }));
   await page.getByRole("button", { name: "Valider et payer 40 €" }).click();
-  await expect(page.locator("#bt-confirmation h2")).toHaveText("Commande en attente de paiement");
-  await expect(page).toHaveURL(/\?c=[0-9a-f]{48}$/);
-  await expect(page.locator(".bt-recap .bt-total")).toContainText("40 €");
-  await expect(page.locator(".bt-recap")).toContainText("Don à la paroisse");
-  const [{ arg }] = await appels(page, "commander");
-  expect(arg.p).toMatchObject({ code: "CHORALE", don_centimes: 500, payeur: { prenom: "Jeanne", nom: "Martin", email: "Jeanne@Example.org" } });
-  expect(arg.p.participants[0]).toMatchObject({ tarif_id: "t1", prenom: "Jeanne", options: ["o1"], reponses: { q1: "Noix" } });
-  expect(arg.p.participants[2]).toMatchObject({ tarif_id: "t3", montant_centimes: 2000 });
-  // Places réservées : 118 → 115
-  const e = await page.evaluate(() => window.__billetApi.evenement("concert-de-noel"));
-  expect(e.places_restantes).toBe(115);
+  await expect(page).toHaveURL("https://checkout.stripe.com/c/pay/cs_simule_1");
+  const [[, , p]] = envoyees;
+  expect(p).toMatchObject({ code: "CHORALE", don_centimes: 500, payeur: { prenom: "Jeanne", nom: "Martin", email: "Jeanne@Example.org" } });
+  expect(p.participants[0]).toMatchObject({ tarif_id: "t1", prenom: "Jeanne", options: ["o1"], reponses: { q1: "Noix" } });
+  expect(p.participants[2]).toMatchObject({ tarif_id: "t3", montant_centimes: 2000 });
 });
 
 test("inscription gratuite (billetterie privée) : confirmée tout de suite", async ({ ouvrir, page }) => {
@@ -111,4 +110,44 @@ test("vente fermée ou complète : pas de choix de billets", async ({ ouvrir, pa
 test("lien de commande inconnu", async ({ ouvrir, page }) => {
   await ouvrir("?c=0123456789abcdef0123456789abcdef0123456789abcdef");
   await expect(page.locator("h2")).toHaveText("Commande introuvable");
+});
+
+// Commande en attente de paiement, avec une session Stripe ouverte
+const JETON = "ab".repeat(24);
+function avecCommande(data, { payee = false, expire = 20 } = {}) {
+  const d = JSON.parse(JSON.stringify(data));
+  d.commandes.push({ id: "cx", numero: 1042, billetterie_id: "b1", etat: "en_attente", jeton: JETON, payeur_prenom: "Jeanne", payeur_nom: "Martin",
+    payeur_email: "jeanne@example.org", total_centimes: 2400, reduction_centimes: 0, don_centimes: 0, expire_le: new Date(Date.now() + expire * 6e4).toISOString() });
+  d.participants.push({ id: "px1", commande_id: "cx", tarif_id: "t1", prenom: "Jeanne", nom: "Martin", montant_centimes: 1200, etat: "en_attente" },
+    { id: "px2", commande_id: "cx", tarif_id: "t1", prenom: "Paul", nom: "Martin", montant_centimes: 1200, etat: "en_attente" });
+  d.paiements = [{ id: "pa1", commande_id: "cx", montant_centimes: 2400, etat: "en_attente", stripe_session: "cs_ok" }];
+  d.stripe_payees = payee ? ["cs_ok"] : [];
+  return d;
+}
+
+test("retour de Stripe : paiement confirmé, billets validés @mobile", async ({ ouvrir, page }) => {
+  const { data } = require("./helpers");
+  await ouvrir("?c=" + JETON + "&paiement=ok", { data: avecCommande(data, { payee: true }) });
+  await expect(page.locator("#bt-confirmation h2")).toHaveText("Merci, c'est confirmé !");
+  await expect(page.locator("#bt-confirmation")).toContainText("n° 1042");
+  await expect(page).toHaveURL(new RegExp("\\?c=" + JETON + "$"));
+  const etats = await page.evaluate(() => window.__billetS.participants.filter(p => p.commande_id === "cx").map(p => p.etat));
+  expect(etats).toEqual(["valide", "valide"]);
+  expect(await audit(page)).toEqual([]);
+});
+
+test("paiement abandonné : la commande attend, le bouton relance le paiement", async ({ ouvrir, page }) => {
+  const { data } = require("./helpers");
+  await ouvrir("?c=" + JETON, { data: avecCommande(data) });
+  await expect(page.locator("#bt-confirmation h2")).toHaveText("Commande en attente de paiement");
+  await page.route("https://checkout.stripe.com/**", r => r.fulfill({ contentType: "text/html", body: "<title>Stripe</title>" }));
+  await page.getByRole("button", { name: "Payer 24 € par carte" }).click();
+  await expect(page).toHaveURL(/checkout\.stripe\.com\/c\/pay\/cs_simule_2$/);
+});
+
+test("réservation expirée : plus de paiement possible", async ({ ouvrir, page }) => {
+  const { data } = require("./helpers");
+  await ouvrir("?c=" + JETON, { data: avecCommande(data, { expire: -5 }) });
+  await expect(page.locator("#bt-confirmation h2")).toHaveText("Commande expirée");
+  await expect(page.locator("#bt-payer")).toHaveCount(0);
 });

@@ -6,7 +6,15 @@ let saved = null, moi = null;
 try { saved = JSON.parse(localStorage.getItem(KEY)); moi = localStorage.getItem("annuaire-dev:session"); } catch { /* stockage indisponible */ }
 fake.exports({ data: saved || data.exports, user: moi, gestion: moi ? { [moi.toLowerCase()]: "admin" } : {} });
 const garder = () => { try { localStorage.setItem(KEY, JSON.stringify(window.__billetS)); } catch { /* stockage indisponible */ } };
-for (const nom of ["adminEnregistrer", "adminSupprimer", "adminElementEnregistrer", "adminElementSupprimer", "adminOrdonner", "commander"]) {
+for (const nom of ["adminEnregistrer", "adminSupprimer", "adminElementEnregistrer", "adminElementSupprimer", "adminOrdonner", "commander", "verifierPaiement"]) {
   const fn = window.__billetApi[nom];
   window.__billetApi[nom] = async (...args) => { const r = await fn(...args); garder(); return r; };
 }
+// Paiement simulé : pas de page Stripe, la session est aussitôt « payée » et on revient sur la commande
+const payer = window.__billetApi.payer;
+window.__billetApi.payer = async jeton => {
+  const r = await payer(jeton);
+  window.__billetS.stripe_payees.push(r.url.split("/").pop());
+  garder();
+  return { url: location.pathname + "?c=" + encodeURIComponent(jeton) + "&paiement=ok" };
+};

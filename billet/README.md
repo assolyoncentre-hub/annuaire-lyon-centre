@@ -17,7 +17,13 @@ Tout le module est identifiable et peut être retiré sans toucher au reste de l
   (tarifs, options, questions et codes promo ; une création mène directement à cette 2e étape).
 - **Base** : tables dans le schéma `billet` ; fonctions appelables (RPC) dans `public`, toutes nommées `billet_*` ;
   pas de colonne ajoutée aux tables de l'annuaire (les gestionnaires sont dans `billet.gestionnaires`).
-- **Fonctions Edge** (à venir : paiement Stripe, e-mails Brevo) : nommées `billet-*`. Secrets : `BILLET_*`.
+- **Fonctions Edge** : nommées `billet-*`, source dans `edge/<nom>/index.ts`. Secrets : `BILLET_*`.
+  - `billet-paiement` (verify_jwt désactivé) : paiement Stripe Checkout (`ouvrir`, `verifier`) et webhook Stripe.
+    Secrets : `BILLET_STRIPE_SECRET_KEY` (clé secrète, `sk_test_…` puis `sk_live_…`), `BILLET_STRIPE_WEBHOOK_SECRET`
+    (`whsec_…`, facultatif ; webhook Stripe vers `…/functions/v1/billet-paiement`, événements `checkout.session.completed`,
+    `checkout.session.async_payment_succeeded`, `checkout.session.expired`). Sans webhook, la commande est confirmée au
+    retour de la page Stripe.
+  - E-mails Brevo : à venir.
 - **Crochets hors du dossier** : chaque ligne ajoutée ailleurs porte la mention `[module billet]`.
   `grep -rn "module billet" --exclude-dir=billet --exclude-dir=node_modules .` les liste tous.
 
@@ -38,6 +44,7 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 3. `03_billet_fonctions_admin.sql` → `billet_fonctions_admin` (back-office, étape 1 ; exécutée le 6 décembre 2026 dans le SQL Editor, donc absente de la liste des migrations)
 4. `04_billet_fonctions_catalogue.sql` → `billet_fonctions_catalogue` (back-office, étape 2 : tarifs, options, questions, codes promo ; exécutée le 6 décembre 2026 dans le SQL Editor)
 5. `05_billet_fonctions_achat.sql` → `billet_fonctions_achat` (parcours d'achat : `billet_evenement` complété par les options et questions, `billet_code_verifier`, `billet_commander`, `billet_commande` ; exécutée le 6 décembre 2026 dans le SQL Editor)
+6. `06_billet_fonctions_paiement.sql` → `billet_fonctions_paiement` (paiement Stripe : fonctions `billet_paiement_*`, réservées à la clé de service, donc à la fonction Edge)
 
 ## Retrait complet
 

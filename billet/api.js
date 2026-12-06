@@ -12,6 +12,12 @@ window.makeBilletApi = function () {
     if (!r.ok) throw Object.assign(new Error(data?.message || "HTTP " + r.status), { status: r.status, body: data });
     return data;
   }
+  async function edge(name, body) {
+    const r = await fetch(supabaseUrl + "/functions/v1/" + name, { method: "POST", headers: { ...headers, Authorization: "Bearer " + supabaseKey }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => null);
+    if (!r.ok) throw Object.assign(new Error(data?.error || "HTTP " + r.status), { status: r.status, body: data });
+    return data;
+  }
   // Bibliothèque Supabase (session), chargée seulement pour le back-office, avec les mêmes réglages que l'annuaire
   let sbPromise = null;
   const getSb = () => sbPromise ||= new Promise((resolve, reject) => {
@@ -29,6 +35,10 @@ window.makeBilletApi = function () {
     codeVerifier: (slug, jeton, code) => rpc("billet_code_verifier", { p_slug: slug, p_jeton: jeton || null, p_code: code }),
     commander: (slug, jeton, commande) => rpc("billet_commander", { p_slug: slug, p_jeton: jeton || null, p: commande }),
     commande: jeton => rpc("billet_commande", { p_jeton: jeton }),
+    // Paiement par carte (fonction Edge billet-paiement, Stripe Checkout) : { url } de la page de paiement Stripe
+    payer: jeton => edge("billet-paiement", { action: "ouvrir", jeton, retour: location.href }),
+    // Au retour de la page Stripe : confirme la commande si Stripe dit qu'elle est payée
+    verifierPaiement: jeton => edge("billet-paiement", { action: "verifier", jeton }),
     // Back-office
     async moi() { const s = (await (await getSb()).auth.getSession()).data.session; return s ? s.user.email : null; },
     monDroit: () => sbRpc("billet_mon_droit"),

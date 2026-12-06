@@ -248,13 +248,25 @@
       const r = await bapi.commander(slug, jeton, c);
       quantites = {}; code = null;
       history.replaceState(null, "", "?c=" + encodeURIComponent(r.jeton));
+      // Commande payante : direction la page de paiement Stripe
+      if (r.etat === "en_attente") return await payer(r.jeton);
       await afficherCommande(r.jeton, true);
     } catch (ex) { montrer(erreurTexte(ex)); }
     finally { if ($("bt-valider")) $("bt-valider").disabled = false; }
   }
 
+  // Ouvre la page de paiement Stripe ; en cas d'échec, la commande s'affiche avec le message
+  async function payer(jc) {
+    try {
+      const { url } = await bapi.payer(jc);
+      location.assign(url);
+    } catch (e) {
+      await afficherCommande(jc, false, erreurTexte(e));
+    }
+  }
+
   // Commande (lien secret) : confirmation après l'achat, ou retour plus tard
-  async function afficherCommande(jc, apresAchat = false) {
+  async function afficherCommande(jc, apresAchat = false, alerte = "") {
     const c = await bapi.commande(jc);
     if (!c) return introuvable("Commande introuvable", "Ce lien ne mène à aucune commande. Vérifiez l'adresse reçue par e-mail.");
     enTete(c.billetterie);
@@ -263,11 +275,13 @@
     const texte = {
       validee: "Votre commande n° " + c.numero + " est enregistrée. Une confirmation sera envoyée à " + c.payeur.email + ".",
       en_attente: "Votre commande n° " + c.numero + " est enregistrée et vos places sont réservées jusqu'à " + heureFmt.format(new Date(c.expire_le)) +
-        ". Le paiement en ligne par carte arrive bientôt sur cette page.",
+        ". Réglez-la par carte pour la confirmer.",
       expiree: "Le paiement n'a pas été fait à temps : les places ont été libérées. Vous pouvez refaire une commande.",
     }[c.etat] || "";
     $("bt-main").innerHTML = '<section class="bt-carte bt-confirmation" id="bt-confirmation"><h2>' + esc(titre) + "</h2><p>" + esc(texte) + "</p>" +
-      (c.etat === "validee" && c.billetterie.message_remerciement ? '<p class="bt-description">' + esc(c.billetterie.message_remerciement) + "</p>" : "") + "</section>" +
+      (c.etat === "validee" && c.billetterie.message_remerciement ? '<p class="bt-description">' + esc(c.billetterie.message_remerciement) + "</p>" : "") +
+      (alerte ? '<p class="ba-erreur" id="bt-erreur" role="alert">' + esc(alerte) + "</p>" : "") +
+      (c.etat === "en_attente" ? '<p><button type="button" class="btn btn-primary" id="bt-payer">Payer ' + esc(euros(c.total_centimes)) + " par carte</button></p>" : "") + "</section>" +
       '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre">Récapitulatif</h2><ul>' +
       c.participants.map(p => "<li><span>" + esc(p.tarif) + " · " + esc(p.prenom + " " + p.nom) + (p.options.length ? '<span class="bt-tarif-desc">+ ' + p.options.map(esc).join(", ") + "</span>" : "") +
         "</span><span>" + esc(euros(p.montant_centimes)) + "</span></li>").join("") +
@@ -275,7 +289,23 @@
       '</ul><p class="bt-total"><span>Total</span><strong>' + esc(euros(c.total_centimes)) + "</strong></p>" +
       (c.reduction_centimes ? '<p class="bt-tarif-desc">Dont réduction : ' + esc(euros(c.reduction_centimes)) + "</p>" : "") + "</section>" +
       '<p><a href="./?e=' + encodeURIComponent(c.billetterie.slug) + '">Retour à l\'événement</a></p>';
+    $("bt-payer")?.addEventListener("click", async ev2 => { ev2.target.disabled = true; await payer(jc); });
     window.scrollTo(0, 0);
+  }
+
+  // Retour de la page Stripe : on demande la confirmation (Stripe peut mettre quelques secondes à la donner)
+  async function retourPaiement(jc) {
+    $("bt-main").innerHTML = '<p class="bt-etat" id="bt-verification">Confirmation du paiement…</p>';
+    for (let i = 0; i < 4; i++) {
+      const c = await bapi.commande(jc);
+      if (!c || c.etat !== "en_attente") break;
+      let r = null;
+      try { r = (await bapi.verifierPaiement(jc))?.resultat; } catch { /* on réessaie */ }
+      if (r?.etat === "validee") break;
+      await new Promise(f => setTimeout(f, 1500));
+    }
+    history.replaceState(null, "", "?c=" + encodeURIComponent(jc));
+    await afficherCommande(jc, true);
   }
 
   function introuvable(titre = "Événement introuvable", texte = "Ce lien ne mène à aucun événement ouvert. Vérifiez l'adresse, ou demandez le bon lien à l'organisateur.") {
@@ -285,6 +315,7 @@
 
   async function charger() {
     try {
+      if (q.get("c") && q.get("paiement") === "ok") return await retourPaiement(q.get("c"));
       if (q.get("c")) return await afficherCommande(q.get("c"));
       if (!slug) return introuvable();
       ev = await bapi.evenement(slug, jeton);

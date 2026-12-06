@@ -30,7 +30,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
     "vignette_url", "banniere_url", "message_remerciement", "don_propose", "don_suggere_centimes", "etat"];
   const TEXTE = new Set(["type_campagne", "presentation", "description", "lieu_nom", "lieu_adresse", "lieu_code_postal", "lieu_ville", "lieu_pays", "contact_telephone", "vignette_url", "banniere_url", "message_remerciement"]);
   let n = S.billetteries.length + 1;
-  for (const k of ["tarifs", "options", "questions", "codes_promo", "commandes", "participants", "options_choisies", "reponses"]) S[k] ||= [];
+  for (const k of ["tarifs", "options", "questions", "codes_promo", "commandes", "participants", "options_choisies", "reponses", "paiements", "stripe_payees"]) S[k] ||= [];
   let nElement = 1;
   // Étape 2 (comme billet/sql/04_billet_fonctions_catalogue.sql). Liens tarifs / options gardés dans l'élément (tarif_ids, option_ids).
   // Comme billet.visible, billet.etat_vente, billet.options_prises et billet.code_valable
@@ -334,6 +334,33 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       if (!total) nouveaux.forEach(x => { x.etat = "valide"; });
       S.commandes.push(c); S.participants.push(...nouveaux); S.options_choisies.push(...choix); S.reponses.push(...reps);
       return { numero: c.numero, jeton: c.jeton, etat: c.etat, total_centimes: c.total_centimes, reduction_centimes: c.reduction_centimes, don_centimes: c.don_centimes, expire_le: c.expire_le };
+    },
+    // Comme la fonction Edge billet-paiement (action « ouvrir ») et billet_paiement_ouvrir : session Stripe simulée.
+    // S.stripe_payees : sessions que « Stripe » dira payées (les tests et la version de test les y ajoutent).
+    async payer(jeton) {
+      log("payer", jeton);
+      const c = S.commandes.find(x => x.jeton === jeton);
+      if (!c) throw new Error("Commande introuvable.");
+      if (c.etat === "validee") throw new Error("Cette commande est déjà payée.");
+      if (c.etat !== "en_attente" || t(c.expire_le) <= now()) throw new Error("Cette commande a expiré : refaites-la depuis la page de l'événement.");
+      c.expire_le = new Date(Math.max(t(c.expire_le), now() + 35 * 6e4)).toISOString();
+      const session = "cs_simule_" + (S.paiements.length + 1);
+      S.paiements.push({ id: "pa" + (S.paiements.length + 1), commande_id: c.id, montant_centimes: c.total_centimes, moyen: "carte", en_ligne: true, etat: "en_attente", stripe_session: session, cree_le: new Date().toISOString() });
+      return { url: "https://checkout.stripe.com/c/pay/" + session };
+    },
+    // Comme l'action « verifier » : confirme la commande si une de ses sessions est payée
+    async verifierPaiement(jeton) {
+      log("verifierPaiement", jeton);
+      const c = S.commandes.find(x => x.jeton === jeton);
+      if (!c) throw new Error("Commande introuvable.");
+      const pa = S.paiements.find(x => x.commande_id === c.id && x.etat === "en_attente" && S.stripe_payees.includes(x.stripe_session));
+      if (!pa) return { resultat: null };
+      Object.assign(pa, { etat: "paye", paye_le: new Date().toISOString(), stripe_paiement: "pi_simule" });
+      if (["en_attente", "expiree"].includes(c.etat)) {
+        S.participants.filter(x => x.commande_id === c.id && x.etat === "en_attente").forEach(x => { x.etat = "valide"; });
+        Object.assign(c, { etat: "validee", expire_le: null });
+      }
+      return { resultat: { numero: c.numero, etat: c.etat } };
     },
     // Comme billet_commande : la commande vue par son acheteur (lien secret)
     async commande(jeton) {
