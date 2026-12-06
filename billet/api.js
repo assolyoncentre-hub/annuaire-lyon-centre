@@ -25,6 +25,10 @@ window.makeBilletApi = function () {
   return {
     // Page publique d'un événement (billetterie publique, ou privée avec son jeton) ; null si introuvable
     evenement: (slug, jeton) => rpc("billet_evenement", { p_slug: slug, p_jeton: jeton || null }),
+    // Achat (sans connexion) : le prix est recalculé par la base
+    codeVerifier: (slug, jeton, code) => rpc("billet_code_verifier", { p_slug: slug, p_jeton: jeton || null, p_code: code }),
+    commander: (slug, jeton, commande) => rpc("billet_commander", { p_slug: slug, p_jeton: jeton || null, p: commande }),
+    commande: jeton => rpc("billet_commande", { p_jeton: jeton }),
     // Back-office
     async moi() { const s = (await (await getSb()).auth.getSession()).data.session; return s ? s.user.email : null; },
     monDroit: () => sbRpc("billet_mon_droit"),

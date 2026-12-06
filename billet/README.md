@@ -10,7 +10,8 @@ des billetteries HelloAsso, qui n'appartient pas à ce module.
 
 Tout le module est identifiable et peut être retiré sans toucher au reste de l'annuaire :
 
-- **Code** : tout dans ce dossier `billet/`. Page publique : `…/billet/?e=<slug>` (`&k=<jeton>` pour un lien privé).
+- **Code** : tout dans ce dossier `billet/`. Page publique : `…/billet/?e=<slug>` (`&k=<jeton>` pour un lien privé),
+  avec le parcours d'achat ; commande vue par son acheteur : `…/billet/?c=<jeton de la commande>` (lien secret).
   Back-office : `…/billet/admin.html`, page à part qui reprend la session de l'annuaire (administrateurs de l'annuaire et
   gestionnaires de `billet.gestionnaires`). Adresses : `#nouvelle`, `#b/<id>` (la billetterie), `#b/<id>/catalogue`
   (tarifs, options, questions et codes promo ; une création mène directement à cette 2e étape).
@@ -36,6 +37,7 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 2. `02_billet_fonctions_lecture.sql` → `billet_fonctions_lecture` (appliquée le 5 décembre 2026)
 3. `03_billet_fonctions_admin.sql` → `billet_fonctions_admin` (back-office, étape 1 ; exécutée le 6 décembre 2026 dans le SQL Editor, donc absente de la liste des migrations)
 4. `04_billet_fonctions_catalogue.sql` → `billet_fonctions_catalogue` (back-office, étape 2 : tarifs, options, questions, codes promo ; exécutée le 6 décembre 2026 dans le SQL Editor)
+5. `05_billet_fonctions_achat.sql` → `billet_fonctions_achat` (parcours d'achat : `billet_evenement` complété par les options et questions, `billet_code_verifier`, `billet_commander`, `billet_commande` ; exécutée le 6 décembre 2026 dans le SQL Editor)
 
 ## Retrait complet
 

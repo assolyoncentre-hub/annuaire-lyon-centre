@@ -33,6 +33,17 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
   for (const k of ["tarifs", "options", "questions", "codes_promo", "commandes", "participants", "options_choisies", "reponses"]) S[k] ||= [];
   let nElement = 1;
   // Étape 2 (comme billet/sql/04_billet_fonctions_catalogue.sql). Liens tarifs / options gardés dans l'élément (tarif_ids, option_ids).
+  // Comme billet.visible, billet.etat_vente, billet.options_prises et billet.code_valable
+  const visible = (slug, jeton) => S.billetteries.find(x => x.slug === String(slug || "").trim().toLowerCase() && (x.etat === "public" || (x.etat === "prive" && jeton && jeton === x.jeton_prive))) || null;
+  const etatVente = b => { const fin = t(b.fin || b.debut);
+    return b.vente_debut && now() < t(b.vente_debut) ? "pas_ouverte" : (b.vente_fin && now() > t(b.vente_fin)) || (fin && now() > fin) ? "terminee" : b.jauge && prises(b.id) >= b.jauge ? "complet" : "ouverte"; };
+  const optionsPrises = o => S.options_choisies.filter(oc => {
+    const p = S.participants.find(x => x.id === oc.participant_id), c = p && S.commandes.find(x => x.id === p.commande_id);
+    return oc.option_id === o && p && (["valide", "hors_ligne"].includes(p.etat) || (p.etat === "en_attente" && c?.etat === "en_attente" && t(c.expire_le) > now()));
+  }).length;
+  const codeValable = (b, code) => S.codes_promo.find(k => k.billetterie_id === b && k.code === String(code || "").trim().toUpperCase()
+    && (!k.debut || now() >= t(k.debut)) && (!k.fin || now() <= t(k.fin))
+    && (!k.utilisations_max || k.utilisations_max > S.commandes.filter(c => c.code_promo_id === k.id && (c.etat === "validee" || (c.etat === "en_attente" && t(c.expire_le) > now()))).length)) || null;
   const TABLES = { tarif: "tarifs", option: "options", question: "questions", code: "codes_promo" };
   const contrainte = (table, nom) => { throw new Error("new row for relation \"" + table + "\" violates check constraint \"" + nom + "\""); };
   const vendus = id => S.participants.filter(p => p.tarif_id === id && ["valide", "hors_ligne"].includes(p.etat)).length;
@@ -215,30 +226,131 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
     // Comme billet_evenement
     async evenement(slug, jeton) {
       log("evenement", { slug, jeton });
-      const b = S.billetteries.find(x => x.slug === String(slug || "").trim().toLowerCase());
-      if (!b || !(b.etat === "public" || (b.etat === "prive" && jeton && jeton === b.jeton_prive))) return null;
-      const pris = prises(b.id), fin = t(b.fin || b.debut);
-      const vente = b.vente_debut && now() < t(b.vente_debut) ? "pas_ouverte"
-        : (b.vente_fin && now() > t(b.vente_fin)) || (fin && now() > fin) ? "terminee"
-        : b.jauge && pris >= b.jauge ? "complet" : "ouverte";
+      const b = visible(slug, jeton);
+      if (!b) return null;
+      const pris = prises(b.id);
       const lieu = b.lieu_nom || b.lieu_adresse || b.lieu_ville ? { nom: b.lieu_nom || null, adresse: b.lieu_adresse || null, code_postal: b.lieu_code_postal || null, ville: b.lieu_ville || null, pays: b.lieu_pays || null } : null;
       const tarifs = S.tarifs.filter(x => x.billetterie_id === b.id && x.actif !== false)
-        .sort((a, c) => (a.ordre || 0) - (c.ordre || 0) || a.nom.localeCompare(c.nom))
+        .sort(parOrdre("nom"))
         .map(x => ({
           id: x.id, nom: x.nom, description: x.description || null, type: x.type, montant_centimes: x.montant_centimes || 0,
           minimum_centimes: x.minimum_centimes ?? null, max_par_commande: x.max_par_commande ?? null,
           complet: !!x.quantite_max && prises(b.id, x.id) >= x.quantite_max,
           restants: x.quantite_restante_affichee && x.quantite_max ? Math.max(x.quantite_max - prises(b.id, x.id), 0) : null,
         }));
+      const options = S.options.filter(x => x.billetterie_id === b.id).sort(parOrdre("nom")).map(o => ({
+        id: o.id, nom: o.nom, description: o.description || null, type: o.type, prix_centimes: o.prix_centimes || 0, obligatoire: !!o.obligatoire,
+        complet: !!o.quantite_max && optionsPrises(o.id) >= o.quantite_max, tarif_ids: o.tarif_ids || [] }));
+      const questions = S.questions.filter(x => x.billetterie_id === b.id && x.type !== "fichier").sort(parOrdre("intitule")).map(q => ({
+        id: q.id, intitule: q.intitule, type: q.type, valeurs: q.valeurs || null, obligatoire: !!q.obligatoire, tarif_ids: q.tarif_ids || [], option_ids: q.option_ids || [] }));
       return JSON.parse(JSON.stringify({
         slug: b.slug, nom: b.nom, type_campagne: b.type_campagne || null, presentation: b.presentation || null, description: b.description || null,
         duree: b.duree || "journee", debut: b.debut || null, fin: b.fin || null, lieu,
         contact_email: b.contact_email || null, contact_telephone: b.contact_telephone || null, couleur: b.couleur || null,
         vignette_url: b.vignette_url || null, banniere_url: b.banniere_url || null,
         don_propose: !!b.don_propose, don_suggere_centimes: b.don_suggere_centimes || null,
-        vente, vente_debut: b.vente_debut || null, vente_fin: b.vente_fin || null,
+        vente: etatVente(b), vente_debut: b.vente_debut || null, vente_fin: b.vente_fin || null,
         places_restantes: b.places_restantes_affichees && b.jauge ? Math.max(b.jauge - pris, 0) : null,
-        tarifs,
+        tarifs, options, questions, codes_promo: S.codes_promo.some(k => k.billetterie_id === b.id),
+      }));
+    },
+    // Comme billet_code_verifier
+    async codeVerifier(slug, jeton, code) {
+      log("codeVerifier", { slug, jeton, code });
+      const b = visible(slug, jeton);
+      if (!b) throw new Error("Événement introuvable.");
+      const k = codeValable(b.id, code);
+      if (!k) throw new Error("Ce code n'est pas valable.");
+      return { code: k.code, reduction_type: k.reduction_type, valeur: k.valeur, tarif_ids: k.tarif_ids || [] };
+    },
+    // Comme billet_commander : prix recalculé ici, places vérifiées, commande à 0 € validée tout de suite
+    async commander(slug, jeton, p) {
+      log("commander", { slug, jeton, p });
+      const b = visible(slug, jeton);
+      if (!b) throw new Error("Événement introuvable.");
+      if (etatVente(b) !== "ouverte") throw new Error("La vente n'est pas ouverte.");
+      const payeur = p?.payeur || {}, pr = String(payeur.prenom || "").trim(), nm = String(payeur.nom || "").trim(), email = String(payeur.email || "").trim().toLowerCase();
+      if (!pr || !nm || pr.length > 80 || nm.length > 80) throw new Error("Indiquez le prénom et le nom du payeur.");
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("L'adresse e-mail du payeur n'est pas valide.");
+      const parts = Array.isArray(p.participants) ? p.participants : [];
+      if (!parts.length) throw new Error("Choisissez au moins un billet.");
+      if (parts.length > 20) throw new Error("Pas plus de 20 billets par commande.");
+      const nb = {};
+      for (const x of parts) nb[x.tarif_id] = (nb[x.tarif_id] || 0) + 1;
+      for (const [id, n] of Object.entries(nb)) {
+        const t = S.tarifs.find(x => x.id === id && x.billetterie_id === b.id && x.actif !== false);
+        if (!t) throw new Error("Ce tarif n'est plus proposé.");
+        if (t.max_par_commande && n > t.max_par_commande) throw new Error("Pas plus de " + t.max_par_commande + " billet(s) « " + t.nom + " » par commande.");
+        if (t.quantite_max && prises(b.id, t.id) + n > t.quantite_max) throw new Error("Il ne reste plus assez de billets « " + t.nom + " ».");
+      }
+      if (b.jauge && prises(b.id) + parts.length > b.jauge) throw new Error("Il ne reste plus assez de places.");
+      let k = null;
+      if (String(p.code || "").trim()) { k = codeValable(b.id, p.code); if (!k) throw new Error("Ce code n'est pas valable."); }
+      let don = 0;
+      if (b.don_propose && p.don_centimes != null && p.don_centimes !== "") {
+        don = Math.trunc(Number(p.don_centimes));
+        if (!(don >= 0 && don <= 1000000)) throw new Error("Le montant du don n'est pas valide.");
+      }
+      // Tout est vérifié avant d'écrire (la base annule tout en cas d'erreur)
+      const id = "cmd" + (S.commandes.length + 1), nouveaux = [], choix = [], reps = [];
+      let total = 0, reduc = 0;
+      for (const [i, x] of parts.entries()) {
+        const t = S.tarifs.find(e => e.id === x.tarif_id);
+        const xp = String(x.prenom || "").trim(), xn = String(x.nom || "").trim();
+        if (!xp || !xn || xp.length > 80 || xn.length > 80) throw new Error("Indiquez le prénom et le nom de chaque participant.");
+        const initial = t.type === "fixe" ? t.montant_centimes : t.type === "gratuit" ? 0 : (x.montant_centimes == null || x.montant_centimes === "" ? -1 : Math.trunc(Number(x.montant_centimes)));
+        if (t.type === "libre" && !(initial >= (t.minimum_centimes || 0) && initial <= 1000000))
+          throw new Error("Le prix libre de « " + t.nom + " » doit être d'au moins " + ((t.minimum_centimes || 0) / 100).toFixed(2).replace(".", ",") + " €.");
+        const r = k && (!(k.tarif_ids || []).length || k.tarif_ids.includes(t.id))
+          ? Math.min(initial, k.reduction_type === "pourcent" ? Math.round(initial * k.valeur / 100) : k.valeur) : 0;
+        const pid = id + "-p" + (i + 1);
+        nouveaux.push({ id: pid, commande_id: id, tarif_id: t.id, prenom: xp, nom: xn, montant_initial_centimes: initial, montant_centimes: initial - r, etat: "en_attente", code_qr: Math.random().toString(16).slice(2) });
+        total += initial - r; reduc += r;
+        const opts = [...new Set([...(Array.isArray(x.options) ? x.options : []), ...S.options.filter(o => o.obligatoire && (o.tarif_ids || []).includes(t.id)).map(o => o.id)])];
+        for (const oid of opts) {
+          const o = S.options.find(e => e.id === oid);
+          if (!o) throw new Error("Option inconnue.");
+          if (o.billetterie_id !== b.id || !(o.tarif_ids || []).includes(t.id)) throw new Error("L'option « " + o.nom + " » n'est pas proposée avec ce tarif.");
+          if (o.quantite_max && optionsPrises(o.id) + choix.filter(c => c.option_id === o.id).length >= o.quantite_max) throw new Error("Il ne reste plus d'option « " + o.nom + " ».");
+          choix.push({ participant_id: pid, option_id: o.id, montant_centimes: o.prix_centimes || 0 });
+          total += o.prix_centimes || 0;
+        }
+        const questions = S.questions.filter(q => q.billetterie_id === b.id && q.type !== "fichier" && ((q.tarif_ids || []).includes(t.id) || (q.option_ids || []).some(o => opts.includes(o))));
+        for (const q of questions) {
+          const val = String(x.reponses?.[q.id] ?? "").trim();
+          if (!val) { if (q.obligatoire) throw new Error("Réponse obligatoire : « " + q.intitule + " »."); continue; }
+          const ok = { liste: () => (q.valeurs || []).includes(val), oui_non: () => ["oui", "non"].includes(val), nombre: () => /^-?[0-9]{1,9}([.,][0-9]{1,4})?$/.test(val),
+            date: () => /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(val) && new Date(val + "T00:00:00Z").toISOString().slice(0, 10) === val,
+            code_postal: () => /^[0-9A-Za-z -]{3,10}$/.test(val), telephone: () => /^[0-9 +().-]{6,20}$/.test(val),
+            texte_court: () => val.length <= 250, texte_long: () => val.length <= 2000 }[q.type];
+          if (ok && !ok()) throw new Error("Réponse non valable : « " + q.intitule + " ».");
+          reps.push({ participant_id: pid, question_id: q.id, valeur: val });
+        }
+      }
+      total += don;
+      const c = { id, numero: 1000 + S.commandes.length + 1, billetterie_id: b.id, payeur_prenom: pr, payeur_nom: nm, payeur_email: email, code_promo_id: k?.id || null,
+        jeton: Array.from({ length: 48 }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join(""), cree_le: new Date().toISOString(),
+        total_centimes: total, reduction_centimes: reduc, don_centimes: total ? don : 0, etat: total ? "en_attente" : "validee", expire_le: total ? new Date(now() + 30 * 6e4).toISOString() : null };
+      if (!total) nouveaux.forEach(x => { x.etat = "valide"; });
+      S.commandes.push(c); S.participants.push(...nouveaux); S.options_choisies.push(...choix); S.reponses.push(...reps);
+      return { numero: c.numero, jeton: c.jeton, etat: c.etat, total_centimes: c.total_centimes, reduction_centimes: c.reduction_centimes, don_centimes: c.don_centimes, expire_le: c.expire_le };
+    },
+    // Comme billet_commande : la commande vue par son acheteur (lien secret)
+    async commande(jeton) {
+      log("commande", jeton);
+      const c = jeton && String(jeton).length >= 32 ? S.commandes.find(x => x.jeton === jeton) : null;
+      if (!c) return null;
+      const b = S.billetteries.find(x => x.id === c.billetterie_id);
+      const ordre = t => S.tarifs.find(x => x.id === t)?.ordre || 0;
+      return JSON.parse(JSON.stringify({
+        numero: c.numero, etat: c.etat === "en_attente" && t(c.expire_le) <= now() ? "expiree" : c.etat,
+        total_centimes: c.total_centimes, reduction_centimes: c.reduction_centimes, don_centimes: c.don_centimes, expire_le: c.expire_le, cree_le: c.cree_le,
+        payeur: { prenom: c.payeur_prenom, nom: c.payeur_nom, email: c.payeur_email },
+        billetterie: { nom: b.nom, slug: b.slug, debut: b.debut || null, fin: b.fin || null, duree: b.duree || "journee", lieu_nom: b.lieu_nom || null, lieu_ville: b.lieu_ville || null,
+          couleur: b.couleur || null, message_remerciement: b.message_remerciement || null },
+        participants: S.participants.filter(x => x.commande_id === c.id).sort((a, d) => ordre(a.tarif_id) - ordre(d.tarif_id)).map(x => ({
+          prenom: x.prenom, nom: x.nom, tarif: S.tarifs.find(e => e.id === x.tarif_id)?.nom, montant_centimes: x.montant_centimes, etat: x.etat,
+          options: S.options_choisies.filter(oc => oc.participant_id === x.id).map(oc => S.options.find(o => o.id === oc.option_id)?.nom) })),
       }));
     },
   };

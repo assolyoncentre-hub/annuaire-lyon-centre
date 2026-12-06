@@ -112,3 +112,22 @@ button.ba-lien { padding: 0; border: 0; background: none; font: inherit; font-we
 .ba-cases label.check, .ba-choix label.check { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; }
 .ba-cases input, .ba-choix input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); }
 @media (max-width: 640px) { .ba-dialog .ba-form { padding: 16px; } }
+
+/* Parcours d'achat (page publique) */
+.bt-droite { display: flex; align-items: center; gap: 12px; flex: none; }
+.bt-qte { min-width: 64px; min-height: 40px; padding: 6px 8px; border: 1.5px solid var(--border); border-radius: 6px; background: #fff; color: var(--text); font: 600 16px/1.2 "DM Sans", system-ui, sans-serif; }
+.bt-qte:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--tint); }
+.bt-suite { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin: 16px 0 0; }
+.bt-nb { color: var(--muted); font-weight: 500; }
+#bt-erreur { margin: 16px 0 0; }
+.bt-commande legend { color: var(--page); }
+.bt-commande .btn-primary, .bt-suite .btn-primary { background: var(--page); }
+.bt-aide { display: block; margin: -8px 0 14px; font-size: 13px; color: var(--muted); }
+.bt-recap h2 { margin-top: 0; }
+.bt-recap ul { list-style: none; margin: 0; padding: 0; }
+.bt-recap li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.bt-total { display: flex; justify-content: space-between; margin: 12px 0 0; font: 700 18px/1.2 Montserrat, sans-serif; }
+.bt-confirmation { margin-bottom: 20px; }
+.bt-confirmation h2 { margin: 0 0 8px; color: var(--text); font: 700 24px/1.2 Phudu, Montserrat, sans-serif; letter-spacing: 0; text-transform: none; }
+.bt-confirmation p { margin: 0 0 8px; }
+@media (max-width: 640px) { .bt-tarifs li { flex-wrap: wrap; } .bt-suite { justify-content: space-between; } }
