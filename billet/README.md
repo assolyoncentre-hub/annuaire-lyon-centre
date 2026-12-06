@@ -45,17 +45,20 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 4. `04_billet_fonctions_catalogue.sql` → `billet_fonctions_catalogue` (back-office, étape 2 : tarifs, options, questions, codes promo ; exécutée le 6 décembre 2026 dans le SQL Editor)
 5. `05_billet_fonctions_achat.sql` → `billet_fonctions_achat` (parcours d'achat : `billet_evenement` complété par les options et questions, `billet_code_verifier`, `billet_commander`, `billet_commande` ; exécutée le 6 décembre 2026 dans le SQL Editor)
 6. `06_billet_fonctions_paiement.sql` → `billet_fonctions_paiement` (paiement Stripe : fonctions `billet_paiement_*`, réservées à la clé de service, donc à la fonction Edge ; exécutée le 6 décembre 2026 dans le SQL Editor)
-7. `07_billet_formules_jauges.sql` → `billet_formules_jauges` (formules et jauges : tables `formules`, `jauges`, `jauges_formules`, colonne `tarifs.formule_id`, déclencheur `controler_jauges` sur les billets, `billet_admin_formule_enregistrer`, `billet_admin_jauge_enregistrer` ; redéfinit le catalogue, `billet_evenement` et `billet_commande`)
+7. `07_billet_formules_jauges.sql` → `billet_formules_jauges` (formules et jauges : tables `formules`, `jauges`, `jauges_formules`, colonne `tarifs.formule_id`, déclencheur sur les billets ; exécutée le 6 décembre 2026 dans le SQL Editor)
+8. `08_billet_dates.sql` → `billet_dates` (les jauges deviennent les dates de l'événement : tables `dates` (nom, début, fin, quota facultatif) et `formules_dates`, déclencheur `controler_dates`, `billet_admin_date_enregistrer` ; la formule porte ses dates ; `billet_evenement` donne les dates de chaque formule)
 
-### Formules et jauges
+### Dates et formules
 
-Une **formule** (« Samedi + Dimanche ») regroupe des tarifs, avec un texte explicatif. Dès qu'une billetterie en a,
-la page publique passe en parcours en étapes : 1. formule, 2. tarifs de la formule (quantités), 3. options proposées
-avec ces tarifs (« combien avec Carré Or ? »), « Ajouter au panier » ; le panier peut mêler plusieurs formules, puis
-« Réserver » mène au formulaire des participants. Sans formule, la liste simple des tarifs reste.
-Une **jauge** nommée (« Vendredi », 300 places) compte les billets des formules qu'on y rattache ; une formule peut
-compter dans plusieurs jauges (« Vendredi + Samedi + Dimanche » prend une place dans « Vendredi » et dans
-« Samedi-Dimanche »). La jauge de la billetterie reste la limite d'ensemble.
+Les **dates** de l'événement (« Vendredi », « Samedi + Dimanche ») ont un début, une fin et un quota de places
+facultatif ; elles se règlent en tête de l'étape 2 (« Dates, tarifs et options »). Une **formule** (« Vendredi +
+Samedi + Dimanche ») regroupe des tarifs, avec un texte explicatif, et coche la ou les dates qu'elle couvre : chacun
+de ses billets prend une place sur chacune de ces dates. Le quota d'un tarif (« Quantité ») et la jauge de la
+billetterie restent des limites en plus.
+Dès qu'une billetterie a des formules, la page publique passe en parcours en étapes : 1. formule (avec ses dates),
+2. tarifs de la formule (quantités), 3. options proposées avec ces tarifs (« combien avec Carré Or ? »), « Ajouter au
+panier » ; le panier peut mêler plusieurs formules, puis « Réserver » mène au formulaire des participants. Sans
+formule, la liste simple des tarifs reste.
 
 ## Retrait complet
 

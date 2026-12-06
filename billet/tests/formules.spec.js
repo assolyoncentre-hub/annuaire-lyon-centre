@@ -1,4 +1,4 @@
-// [module billet] Formules et jauges : parcours d'achat en étapes (formule, tarif, option, panier) et jauges partagées.
+// [module billet] Dates et formules : parcours d'achat en étapes (formule, tarif, option, panier) et quotas par date.
 const { test, expect, data } = require("./helpers");
 const axePath = require.resolve("axe-core/axe.min.js");
 
@@ -17,6 +17,7 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(cartes).toHaveCount(3);
   await expect(cartes.nth(0)).toContainText("Samedi + Dimanche");
   await expect(cartes.nth(0)).toContainText("Repas non compris.");
+  await expect(cartes.nth(1).locator(".bt-formule-dates > span")).toHaveText([/^Vendredi · .+, 19:00 – 23:00$/, /^Samedi \+ Dimanche · .+, 09:00 – .+, 17:00$/]);
   await expect(cartes.nth(0)).toContainText("À partir de 40 €");
   await expect(cartes.nth(2)).toContainText("Vendredi seul");
   await expect(cartes.nth(2)).toContainText("4 places restantes");
@@ -83,7 +84,7 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   expect(p.participants.map(x => [x.tarif_id, x.options])).toEqual([["t11", ["o3"]], ["t11", []], ["t19", []]]);
 });
 
-test("jauge partagée : le billet des trois jours compte aussi pour le vendredi", async ({ ouvrir, page }) => {
+test("quota par date : le billet des trois jours compte aussi pour le vendredi", async ({ ouvrir, page }) => {
   await ouvrir("?e=rassemblement-de-printemps");
   const commander = tarifs => page.evaluate(([t, payeur]) => window.__billetApi.commander("rassemblement-de-printemps", null,
     { payeur, participants: t.map(tarif_id => ({ tarif_id, prenom: "X", nom: "Y" })) }).then(r => r.etat, e => e.message), [tarifs, PAYEUR]);
@@ -111,40 +112,55 @@ test("formule désactivée : n'est plus proposée ni vendue", async ({ ouvrir, p
   expect(r).toBe("La formule « Vendredi seul » n'est plus proposée.");
 });
 
-test("back-office : formules et jauges, tarif rattaché à une formule @mobile", async ({ ouvrirAdmin, page }) => {
+test("back-office : dates de l'événement, formules et tarifs rattachés @mobile", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin("#b/b5/catalogue");
+  await expect(page.locator("#ba-dates h2")).toHaveText("Dates (2)");
+  await expect(page.locator("#ba-dates li").first()).toContainText("Vendredi");
+  await expect(page.locator("#ba-dates li").first()).toContainText("19:00 – 23:00 · 0 / 4 places prises · Formules : Vendredi + Samedi + Dimanche, Vendredi seul");
   await expect(page.locator("#ba-formules h2")).toHaveText("Formules (3)");
-  await expect(page.locator("#ba-formules li").nth(1)).toContainText("3 tarifs · Jauges : Vendredi, Samedi-Dimanche");
-  await expect(page.locator("#ba-jauges li").first()).toContainText("0 / 4 places prises · Formules : Vendredi + Samedi + Dimanche, Vendredi seul");
+  await expect(page.locator("#ba-formules li").nth(1)).toContainText("Dates : Vendredi, Samedi + Dimanche · 3 tarifs");
   await expect(page.locator("#ba-tarifs li").first()).toContainText("Formule : Samedi + Dimanche · 60 €");
   await expect(page.locator("#ba-options li")).toContainText("Samedi + Dimanche · Tarif normal");
   expect(await audit(page)).toEqual([]);
 
-  // Nouvelle formule, puis un tarif rattaché, puis une jauge
+  // Nouvelle date sans quota, puis une formule qui la couvre, puis un tarif de cette formule
+  await page.getByRole("button", { name: "Ajouter une date" }).click();
+  expect(await audit(page)).toEqual([]);
+  await page.getByLabel("Nom de la date").fill("Dimanche");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-d-erreur")).toHaveText("Indiquez le jour et l'heure de début.");
+  await page.getByLabel("Début (jour et heure)").fill("2030-05-12T10:00");
+  await page.getByLabel(/^Fin/).fill("2030-05-12T09:00");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-d-erreur")).toHaveText("La fin doit être après le début.");
+  await page.getByLabel(/^Fin/).fill("2030-05-12T14:00");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-dates li").last()).toContainText(/dim\. 12 mai 2030, \d\d:00 – \d\d:00 · 0 place prise, sans limite · Aucune formule/);
+
   await page.getByRole("button", { name: "Ajouter une formule" }).click();
   await page.getByLabel("Nom de la formule").fill("Dimanche seul");
   await page.getByLabel(/Texte explicatif/).fill("Messe et repas partagé.");
+  await page.getByRole("checkbox", { name: /^Dimanche \(/ }).check();
   await page.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(page.locator("#ba-formules h2")).toHaveText("Formules (4)");
+  await expect(page.locator("#ba-formules li").last()).toContainText("Dates : Dimanche · 0 tarif");
   await page.getByRole("button", { name: "Ajouter un tarif" }).click();
   await page.getByLabel("Nom du tarif").fill("Tarif normal");
   await page.getByLabel("Formule", { exact: true }).selectOption({ label: "Dimanche seul" });
   await page.getByLabel("Prix (€)").fill("15");
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("#ba-tarifs li").last()).toContainText("Formule : Dimanche seul · 15 €");
-  await page.getByRole("button", { name: "Ajouter une jauge" }).click();
-  expect(await audit(page)).toEqual([]);
-  await page.getByLabel("Nom de la jauge").fill("Dimanche midi");
-  await page.getByLabel("Nombre de places").fill("80");
-  await page.locator("#ba-dialog").getByLabel("Dimanche seul").check();
-  await page.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(page.locator("#ba-jauges li").last()).toContainText("0 / 80 places prises · Formules : Dimanche seul");
   const e = await page.evaluate(() => window.__billetApi.evenement("rassemblement-de-printemps"));
-  expect(e.formules.map(f => f.nom)).toContain("Dimanche seul");
+  expect(e.formules.find(f => f.nom === "Dimanche seul").dates).toEqual([{ nom: "Dimanche", debut: expect.any(String), fin: expect.any(String) }]);
 
-  // Une formule qui a des tarifs ne se supprime pas
+  // Une formule qui a des tarifs ne se supprime pas ; une date, si
   await page.getByRole("button", { name: "Dimanche seul", exact: true }).click();
   page.once("dialog", d => d.accept());
   await page.getByRole("button", { name: "Supprimer" }).click();
   await expect(page.locator("#ba-d-erreur")).toHaveText("Cette formule a encore des tarifs : rattachez-les à une autre formule, ou désactivez-la plutôt.");
+  await page.getByRole("button", { name: "Annuler" }).click();
+  await page.getByRole("button", { name: "Dimanche", exact: true }).click();
+  page.once("dialog", d => d.accept());
+  await page.getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.locator("#ba-dates h2")).toHaveText("Dates (2)");
+  await expect(page.locator("#ba-formules li").last()).toContainText("Aucune date · 1 tarif");
 });

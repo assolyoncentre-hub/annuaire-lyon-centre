@@ -10,6 +10,10 @@
   const jourFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: TZ });
   const heureFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
   const memeJour = (a, b) => jourFmt.format(a) === jourFmt.format(b);
+  const jourCourt = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: TZ });
+  // Date d'une formule : « ven. 15 janv., 19:00 – 23:00 », ou « sam. 16 janv., 09:00 – dim. 17 janv., 17:00 »
+  const plage = d => { const a = new Date(d.debut), b = d.fin && new Date(d.fin);
+    return jourCourt.format(a) + ", " + heureFmt.format(a) + (!b ? "" : memeJour(a, b) ? " – " + heureFmt.format(b) : " – " + jourCourt.format(b) + ", " + heureFmt.format(b)); };
   const euros = c => (c / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: c % 100 ? 2 : 0 });
   const versCentimes = v => (String(v ?? "").trim() === "" ? null : Math.round(Number(String(v).replace(",", ".")) * 100));
   const MAX_COMMANDE = 20;
@@ -132,6 +136,7 @@
       return '<label class="bt-formule' + (ferme ? " ferme" : "") + '"><input type="radio" name="bt-formule" value="' + esc(f.id) + '"' + (ferme ? " disabled" : "") + (etape.formule === f.id && !ferme ? " checked" : "") + ">" +
         '<span class="bt-formule-corps"><span class="bt-formule-tete"><span class="bt-formule-nom">' + esc(f.nom) + "</span>" +
         '<span class="bt-prix' + (f.complet ? " bt-complet" : "") + '">' + esc(f.complet ? "Complet" : prixFormule(f)) + "</span></span>" +
+        ((f.dates || []).length ? '<span class="bt-formule-dates">' + f.dates.map(d => "<span>" + esc(d.nom) + " · " + esc(plage(d)) + "</span>").join("") + "</span>" : "") +
         (f.description ? '<span class="bt-formule-desc">' + esc(f.description) + "</span>" : "") +
         (f.restants != null && !f.complet ? '<span class="bt-reste">' + f.restants + (f.restants > 1 ? " places restantes" : " place restante") + "</span>" : "") +
         "</span></label>";

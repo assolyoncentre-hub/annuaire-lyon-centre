@@ -12,9 +12,9 @@ const dialogue = page => page.locator("#ba-dialog");
 
 test("catalogue : tarifs vendus, options, questions et codes, onglets @mobile", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin("#b/b1");
-  await page.getByRole("link", { name: "2. Tarifs et options" }).click();
+  await page.getByRole("link", { name: "2. Dates, tarifs et options" }).click();
   await expect(page).toHaveURL(/#b\/b1\/catalogue$/);
-  await expect(page.getByRole("link", { name: "2. Tarifs et options" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "2. Dates, tarifs et options" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("#ba-tarifs h2")).toHaveText("Tarifs (4)");
   const tarifs = page.locator("#ba-tarifs li");
   await expect(tarifs.filter({ hasText: "Enfant" })).toContainText("5 € · 1 / 10 vendus");

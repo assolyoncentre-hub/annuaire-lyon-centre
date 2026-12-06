@@ -1,6 +1,6 @@
 // [module billet] Back-office : liste des billetteries, fiche d'une billetterie (étape 1 : informations, dates, lieu,
 // présentation, personnalisation, paramètres de vente, diffusion) et son catalogue (étape 2 : tarifs, options,
-// questions, codes promo, et formules et jauges pour un parcours d'achat en étapes). Adresses : admin.html (liste), #nouvelle, #b/<id>, #b/<id>/catalogue.
+// questions, codes promo, et dates et formules pour un parcours d'achat en étapes). Adresses : admin.html (liste), #nouvelle, #b/<id>, #b/<id>/catalogue.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -30,7 +30,8 @@
       codes_promo_code_check: "Le code : de 1 à 10 lettres ou chiffres, sans espace ni accent.", '"codes_promo_check"': "La réduction doit être positive (100 % au plus).",
       codes_promo_utilisations_max_check: "Le nombre d'utilisations doit être positif.",
       formules_nom_check: "Le nom est obligatoire (80 caractères au plus).", formules_description_check: "Le texte explicatif fait 1 000 caractères au plus.",
-      jauges_nom_check: "Le nom est obligatoire (80 caractères au plus).", jauges_places_check: "Le nombre de places doit être positif." };
+      dates_nom_check: "Le nom est obligatoire (80 caractères au plus).", dates_places_check: "Le quota doit être un nombre positif.",
+      dates_fin_check: "La fin doit être après le début." };
     for (const [k, v] of Object.entries(CONTRAINTES)) if (m.includes(k)) return v;
     return m || "L'enregistrement a échoué.";
   }
@@ -164,7 +165,7 @@
   function entete(b, onglet) {
     return '<div class="ba-barre"><a class="btn btn-ghost" href="#">← Toutes les billetteries</a>' + (b.id && b.etat !== "brouillon" ? '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lienPublic(b)) + '">Voir la page</a>' : "") + "</div>" +
       (onglet ? '<nav class="ba-onglets" aria-label="Étapes de la billetterie"><a href="#b/' + esc(b.id) + '"' + (onglet === "fiche" ? ' aria-current="page"' : "") + ">1. La billetterie</a>" +
-        '<a href="#b/' + esc(b.id) + '/catalogue"' + (onglet === "catalogue" ? ' aria-current="page"' : "") + ">2. Tarifs et options</a></nav>" : "");
+        '<a href="#b/' + esc(b.id) + '/catalogue"' + (onglet === "catalogue" ? ' aria-current="page"' : "") + ">2. Dates, tarifs et options</a></nav>" : "");
   }
   function montrerErreur(msg, champ) {
     const p = $("ba-erreur"); p.textContent = msg; p.hidden = false;
@@ -178,12 +179,12 @@
   const QUESTIONS = { texte_court: "Texte court", texte_long: "Texte long", liste: "Liste de choix", oui_non: "Oui / non", nombre: "Nombre",
     date: "Date", telephone: "Téléphone", code_postal: "Code postal", fichier: "Fichier" };
   const SECTIONS = [
+    { type: "date", cle: "dates", titre: "Dates", ajout: "Ajouter une date", vide: "Aucune date : ajoutez-en (« Vendredi », « Samedi + Dimanche »…) pour les rattacher aux formules, chacune avec son quota de places." },
     { type: "formule", cle: "formules", titre: "Formules", ajout: "Ajouter une formule", vide: "Aucune formule : les tarifs sont proposés en une seule liste. Une formule (« Samedi + Dimanche »…) regroupe des tarifs : l'acheteur la choisit d'abord, puis son tarif.", ordre: true },
     { type: "tarif", cle: "tarifs", titre: "Tarifs", ajout: "Ajouter un tarif", vide: "Aucun tarif : ajoutez-en au moins un pour ouvrir la vente.", ordre: true },
     { type: "option", cle: "options", titre: "Options", ajout: "Ajouter une option", vide: "Aucune option (repas, hébergement, t-shirt…).", ordre: true },
     { type: "question", cle: "questions", titre: "Questions aux participants", ajout: "Ajouter une question", vide: "Seuls le prénom et le nom sont demandés.", ordre: true },
     { type: "code", cle: "codes", titre: "Codes promo", ajout: "Ajouter un code", vide: "Aucun code promo." },
-    { type: "jauge", cle: "jauges", titre: "Jauges", ajout: "Ajouter une jauge", vide: "Aucune jauge par formule : seule la jauge de la billetterie limite les places.", ordre: true },
   ];
   let cat = null, billetterie = null;
 
@@ -192,9 +193,15 @@
   const tarifsNommes = () => cat.tarifs.map(t => ({ id: t.id, nom: nomTarif(t) }));
   const nomsTarifs = ids => ids.map(i => cat.tarifs.find(t => t.id === i)).filter(Boolean).map(nomTarif);
   const nomsFormules = ids => ids.map(i => cat.formules.find(f => f.id === i)?.nom).filter(Boolean);
+  // « ven. 15 janv. 2027, 19:00 – 23:00 » ou « sam. 16 janv. 2027, 09:00 – dim. 17 janv. 2027, 17:00 »
+  const jourCourt = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: TZ });
+  const heureCourte = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+  const plage = d => { const a = new Date(d.debut), b = d.fin && new Date(d.fin);
+    return jourCourt.format(a) + ", " + heureCourte.format(a) + (!b ? "" : jourCourt.format(a) === jourCourt.format(b) ? " – " + heureCourte.format(b) : " – " + jourCourt.format(b) + ", " + heureCourte.format(b)); };
   function resume(type, x) {
-    if (type === "formule") return [x.tarifs + (x.tarifs > 1 ? " tarifs" : " tarif"), x.jauge_ids.length ? "Jauges : " + cat.jauges.filter(j => x.jauge_ids.includes(j.id)).map(j => j.nom).join(", ") : "", x.actif ? "" : "Désactivée"];
-    if (type === "jauge") return [x.prises + " / " + x.places + " places prises", x.formule_ids.length ? "Formules : " + nomsFormules(x.formule_ids).join(", ") : "Aucune formule"];
+    if (type === "formule") return [x.date_ids.length ? "Dates : " + cat.dates.filter(d => x.date_ids.includes(d.id)).map(d => d.nom).join(", ") : "Aucune date", x.tarifs + (x.tarifs > 1 ? " tarifs" : " tarif"), x.actif ? "" : "Désactivée"];
+    if (type === "date") return [plage(x), x.places ? x.prises + " / " + x.places + " places prises" : x.prises + (x.prises > 1 ? " places prises" : " place prise") + ", sans limite",
+      x.formule_ids.length ? "Formules : " + nomsFormules(x.formule_ids).join(", ") : "Aucune formule"];
     if (type === "tarif") return [x.formule_id ? "Formule : " + (cat.formules.find(f => f.id === x.formule_id)?.nom || "") : "", x.type === "gratuit" ? "Gratuit" : x.type === "libre" ? "Prix libre" + (x.minimum_centimes ? ", " + euros(x.minimum_centimes) + " minimum" : "") : euros(x.montant_centimes),
       x.quantite_max ? x.vendus + " / " + x.quantite_max + " vendus" : x.vendus + (x.vendus > 1 ? " vendus" : " vendu"), x.actif ? "" : "Désactivé"];
     if (type === "option") return [x.type === "gratuit" ? "Gratuite" : euros(x.prix_centimes), x.obligatoire ? "Obligatoire" : "",
@@ -214,11 +221,11 @@
     billetterie = await bapi.adminLire(id);
     cat = await bapi.adminCatalogue(id);
     $("ba-sous-titre").textContent = billetterie.nom;
-    document.title = "Tarifs et options – " + billetterie.nom;
+    document.title = "Dates, tarifs et options – " + billetterie.nom;
     dessinerCatalogue();
   }
   function dessinerCatalogue() {
-    cat.formules ||= []; cat.jauges ||= []; // base sans la migration 07
+    cat.formules ||= []; cat.dates ||= []; // base sans les migrations 07 et 08
     $("ba-main").innerHTML = entete(billetterie, "catalogue") + SECTIONS.map(sec => {
       const liste = cat[sec.cle];
       return '<section class="ba-section" id="ba-' + sec.cle + '" aria-labelledby="ba-' + sec.cle + '-titre"><div class="ba-barre"><h2 id="ba-' + sec.cle + '-titre">' + sec.titre + " (" + liste.length + ")</h2>" +
@@ -256,19 +263,21 @@
     const sec = SECTIONS.find(x => x.type === type);
     const x = id ? cat[sec.cle].find(e => e.id === id) : null;
     const d = $("ba-dialog");
-    const titres = { formule: ["Nouvelle formule", "Modifier la formule"], jauge: ["Nouvelle jauge", "Modifier la jauge"], tarif: ["Nouveau tarif", "Modifier le tarif"], option: ["Nouvelle option", "Modifier l'option"], question: ["Nouvelle question", "Modifier la question"], code: ["Nouveau code promo", "Modifier le code promo"] };
+    const titres = { formule: ["Nouvelle formule", "Modifier la formule"], date: ["Nouvelle date", "Modifier la date"], tarif: ["Nouveau tarif", "Modifier le tarif"], option: ["Nouvelle option", "Modifier l'option"], question: ["Nouvelle question", "Modifier la question"], code: ["Nouveau code promo", "Modifier le code promo"] };
     let corps = "";
     if (type === "formule") {
       const fo = x || { actif: true };
       corps = champ("nom", "Nom de la formule", fo.nom, 'required maxlength="80" autocomplete="off"') +
         zone("description", 'Texte explicatif <span class="opt">(1 000 caractères)</span>', fo.description, 'maxlength="1000" rows="4"') +
+        (cat.dates.length ? cases("date", "Dates couvertes", cat.dates.map(d => ({ id: d.id, nom: d.nom + " (" + plage(d) + ")" })), fo.date_ids || [],
+          "Un billet de cette formule prend une place sur chaque date cochée.") : '<p class="aide">Ajoutez d\'abord les dates de l\'événement pour les rattacher à cette formule.</p>') +
         case_("actif", "Proposée à la vente", fo.actif);
-    } else if (type === "jauge") {
-      const j = x || { formule_ids: [] };
-      corps = champ("nom", "Nom de la jauge", j.nom, 'required maxlength="80" autocomplete="off" aria-describedby="f-nom-aide"', "Par exemple « Vendredi », ou « Samedi-Dimanche ».") +
-        champ("places", "Nombre de places", j.places, 'type="number" min="1" step="1" inputmode="numeric" required') +
-        (cat.formules.length ? cases("formule", "Formules qui comptent dans cette jauge", cat.formules, j.formule_ids, "Un billet d'une formule cochée prend une place dans cette jauge ; une formule peut compter dans plusieurs jauges.")
-          : '<p class="aide">Ajoutez d\'abord des formules : une jauge compte les billets des formules qu\'on y rattache.</p>');
+    } else if (type === "date") {
+      const da = x || {};
+      corps = champ("nom", "Nom de la date", da.nom, 'required maxlength="80" autocomplete="off" aria-describedby="f-nom-aide"', "Par exemple « Vendredi », ou « Samedi + Dimanche ».") +
+        '<div class="ba-duo">' + champ("ddebut", "Début (jour et heure)", versLocal(da.debut), 'type="datetime-local" required') +
+        champ("dfin", 'Fin <span class="opt">(facultatif)</span>', versLocal(da.fin), 'type="datetime-local"') + "</div>" +
+        champ("places", 'Quota de places <span class="opt">(vide : sans limite)</span>', da.places, 'type="number" min="1" step="1" inputmode="numeric"');
     } else if (type === "tarif") {
       const t = x || { type: "fixe", actif: true, montant_centimes: null, formule_id: cat.formules.length === 1 ? cat.formules[0].id : null };
       corps = champ("nom", "Nom du tarif", t.nom, 'required maxlength="80" autocomplete="off"') +
@@ -336,11 +345,14 @@
       let p;
       if (type === "formule") {
         if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
-        p = { nom: f.nom.value, description: f.description.value, actif: f.actif.checked };
-      } else if (type === "jauge") {
+        p = { nom: f.nom.value, description: f.description.value, actif: f.actif.checked, ...(cat.dates.length ? { date_ids: coches(f, "date") } : {}) };
+      } else if (type === "date") {
         if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
-        if (!(Number.isInteger(entierOuVide(f.places.value)) && entierOuVide(f.places.value) > 0)) return echec("Indiquez le nombre de places.", f.places);
-        p = { nom: f.nom.value, places: entierOuVide(f.places.value), formule_ids: coches(f, "formule") };
+        if (!f.ddebut.value) return echec("Indiquez le jour et l'heure de début.", f.ddebut);
+        if (f.dfin.value && new Date(f.dfin.value) < new Date(f.ddebut.value)) return echec("La fin doit être après le début.", f.dfin);
+        const pl = entierOuVide(f.places.value);
+        if (pl != null && !(Number.isInteger(pl) && pl > 0)) return echec("Le quota doit être un nombre entier positif, ou vide.", f.places);
+        p = { nom: f.nom.value, debut: versIso(f.ddebut.value), fin: versIso(f.dfin.value), places: pl };
       } else if (type === "tarif") {
         const t = f.querySelector("input[name=type]:checked").value;
         if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);

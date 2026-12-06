@@ -20,15 +20,15 @@ module.exports = {
       presentation: "Trois jours de louange, d'enseignements et de rencontres.", debut: jour(40, 19), fin: jour(42, 17),
       places_restantes_affichees: true, couleur: "#7a3e9d", jeton_prive: "z" },
   ],
-  // Formules (parcours en étapes) et jauges partagées : le billet des trois jours compte dans les deux jauges
-  formules: [
-    { id: "f1", billetterie_id: "b5", nom: "Samedi + Dimanche", description: "Enseignements, ateliers et veillée.\nRepas non compris.", ordre: 1 },
-    { id: "f2", billetterie_id: "b5", nom: "Vendredi + Samedi + Dimanche", description: "Tout le rassemblement, dès la soirée d'ouverture du vendredi.", ordre: 2 },
-    { id: "f3", billetterie_id: "b5", nom: "Vendredi seul", description: "Soirée d'ouverture : concert et louange.", ordre: 3 },
+  // Dates de l'événement et formules (parcours en étapes) : la formule des trois jours couvre les deux dates
+  dates: [
+    { id: "d1", billetterie_id: "b5", nom: "Vendredi", debut: jour(40, 19), fin: jour(40, 23), places: 4 },
+    { id: "d2", billetterie_id: "b5", nom: "Samedi + Dimanche", debut: jour(41, 9), fin: jour(42, 17), places: 300 },
   ],
-  jauges: [
-    { id: "j1", billetterie_id: "b5", nom: "Vendredi", places: 4, ordre: 1, formule_ids: ["f2", "f3"] },
-    { id: "j2", billetterie_id: "b5", nom: "Samedi-Dimanche", places: 300, ordre: 2, formule_ids: ["f1", "f2"] },
+  formules: [
+    { id: "f1", billetterie_id: "b5", nom: "Samedi + Dimanche", description: "Enseignements, ateliers et veillée.\nRepas non compris.", ordre: 1, date_ids: ["d2"] },
+    { id: "f2", billetterie_id: "b5", nom: "Vendredi + Samedi + Dimanche", description: "Tout le rassemblement, dès la soirée d'ouverture du vendredi.", ordre: 2, date_ids: ["d1", "d2"] },
+    { id: "f3", billetterie_id: "b5", nom: "Vendredi seul", description: "Soirée d'ouverture : concert et louange.", ordre: 3, date_ids: ["d1"] },
   ],
   tarifs: [
     { id: "t1", billetterie_id: "b1", nom: "Adulte", type: "fixe", montant_centimes: 1200, ordre: 1 },
