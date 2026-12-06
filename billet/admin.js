@@ -227,6 +227,7 @@
   function dessinerCatalogue() {
     cat.formules ||= []; cat.dates ||= []; // base sans les migrations 07 et 08
     $("ba-main").innerHTML = entete(billetterie, "catalogue") + SECTIONS.map(sec => {
+      if (sec.type === "tarif" && cat.formules.length) return grille();
       const liste = cat[sec.cle];
       return '<section class="ba-section" id="ba-' + sec.cle + '" aria-labelledby="ba-' + sec.cle + '-titre"><div class="ba-barre"><h2 id="ba-' + sec.cle + '-titre">' + sec.titre + " (" + liste.length + ")</h2>" +
         '<button type="button" class="btn btn-ghost" data-ajout="' + sec.type + '">' + sec.ajout + "</button></div>" +
@@ -239,6 +240,7 @@
           "</li>").join("") + "</ul>" : '<p class="bt-etat ba-vide">' + sec.vide + "</p>") + "</section>";
     }).join("") + '<dialog class="ba-dialog" id="ba-dialog" aria-labelledby="ba-d-titre"></dialog>';
     const main = $("ba-main");
+    brancherGrille();
     main.querySelectorAll("[data-ajout]").forEach(b => b.addEventListener("click", () => ouvrirElement(b.dataset.ajout, null)));
     main.querySelectorAll("[data-modifier]").forEach(b => b.addEventListener("click", () => ouvrirElement(b.dataset.modifier, b.dataset.id)));
     const deplacer = async (type, i, d) => {
@@ -251,12 +253,79 @@
     main.querySelectorAll("[data-descendre]").forEach(b => b.addEventListener("click", () => deplacer(b.dataset.descendre, +b.dataset.i, 1)));
   }
 
+  // Grille des prix (billetterie avec formules) : un tarif par ligne (« Tarif normal »), une formule par colonne, le prix
+  // dans chaque case ; une case vide n'est pas proposée. Chaque case remplie est un tarif en base (nom de la ligne, formule
+  // de la colonne) : quota, description, prix libre… se règlent en ouvrant la case (bouton « … »).
+  const lignesGrille = () => [...new Set(cat.tarifs.filter(t => t.formule_id).map(t => t.nom))];
+  const caseGrille = (nom, f) => cat.tarifs.find(t => t.nom === nom && t.formule_id === f.id && t.actif) || cat.tarifs.find(t => t.nom === nom && t.formule_id === f.id);
+  function grille() {
+    const lignes = lignesGrille(), sans = cat.tarifs.filter(t => !t.formule_id);
+    const cellule = (nom, f) => {
+      const t = caseGrille(nom, f), lib = "« " + nom + " », « " + f.nom + " »";
+      const val = t && t.actif && t.type !== "libre" ? enEuros(t.montant_centimes) : "";
+      return "<td>" + (t?.type === "libre" && t.actif ? '<span class="ba-g-libre">Prix libre</span>'
+        : '<input class="ba-g-prix" type="number" min="0" step="0.01" inputmode="decimal" data-nom="' + esc(nom) + '" data-formule="' + esc(f.id) + '" value="' + esc(val) + '" aria-label="Prix ' + esc(lib) + ' (€)">') +
+        (t && t.actif ? '<button type="button" class="btn btn-ghost ba-g-plus" data-modifier="tarif" data-id="' + esc(t.id) + '" aria-label="Réglages de ' + esc(lib) + '">…</button>' +
+          '<span class="ba-g-meta">' + (t.quantite_max ? t.vendus + " / " + t.quantite_max : t.vendus + (t.vendus > 1 ? " vendus" : " vendu")) + "</span>" : "") + "</td>";
+    };
+    return '<section class="ba-section" id="ba-tarifs" aria-labelledby="ba-tarifs-titre"><div class="ba-barre"><h2 id="ba-tarifs-titre">Tarifs (' + cat.tarifs.filter(t => t.actif).length + ")</h2></div>" +
+      '<p class="aide ba-g-aide">Un tarif par ligne, une formule par colonne : indiquez le prix de chaque case (0 = gratuit), ou laissez-la vide si ce tarif n\'est pas proposé dans cette formule. « … » règle une case : quota de places, description, prix libre.</p>' +
+      '<div class="ba-g-cadre"><table class="ba-grille"><thead><tr><th scope="col">Tarif</th>' + cat.formules.map(f => '<th scope="col">' + esc(f.nom) + "</th>").join("") + "</tr></thead><tbody>" +
+      lignes.map(nom => '<tr><th scope="row">' + esc(nom) + "</th>" + cat.formules.map(f => cellule(nom, f)).join("") + "</tr>").join("") +
+      '<tr class="ba-g-nouveau"><th scope="row"><input id="ba-g-nom" maxlength="80" autocomplete="off" placeholder="Nouveau tarif" aria-label="Nom d\'un nouveau tarif"></th>' +
+      cat.formules.map(f => '<td><input class="ba-g-prix ba-g-prix-nouveau" type="number" min="0" step="0.01" inputmode="decimal" data-formule="' + esc(f.id) + '" aria-label="Prix du nouveau tarif, « ' + esc(f.nom) + ' » (€)"></td>').join("") + "</tr>" +
+      "</tbody></table></div>" +
+      '<p class="ba-erreur" id="ba-g-erreur" role="alert" hidden></p><div class="ba-actions"><button type="button" class="btn btn-primary" id="ba-g-enregistrer">Enregistrer les prix</button></div>' +
+      (sans.length ? '<h3 class="ba-g-sans">Tarifs sans formule</h3><ul class="ba-liste">' + sans.map(t => '<li class="ba-element' + (t.actif ? "" : " inactif") + '"><span class="ba-titre"><button type="button" class="ba-lien" data-modifier="tarif" data-id="' + esc(t.id) + '">' + esc(t.nom) + "</button>" +
+        '<span class="ba-meta">' + resume("tarif", t).filter(Boolean).map(esc).join(" · ") + "</span></span></li>").join("") + "</ul>" : "") + "</section>";
+  }
+  function brancherGrille() {
+    const b = $("ba-g-enregistrer");
+    if (!b) return;
+    b.addEventListener("click", async () => {
+      const err = $("ba-g-erreur"); err.hidden = true;
+      const echec = (msg, el) => { err.textContent = msg; err.hidden = false; el?.focus(); };
+      // Ce qu'il faut écrire : [champs du tarif, id ou null] ; une case vidée désactive (ou supprime, s'il n'a rien vendu)
+      const ecrire = [], supprimer = [];
+      for (const el of document.querySelectorAll(".ba-g-prix:not(.ba-g-prix-nouveau)")) {
+        const f = cat.formules.find(x => x.id === el.dataset.formule), t = caseGrille(el.dataset.nom, f), c = versCentimes(el.value);
+        if (c != null && !(c >= 0)) return echec("Le prix doit être un nombre positif.", el);
+        if (c == null) { if (t?.actif) (t.vendus ? ecrire.push([{ actif: false }, t.id]) : supprimer.push(t.id)); continue; }
+        const champs = { type: c ? "fixe" : "gratuit", montant_centimes: c, actif: true };
+        if (!t) ecrire.push([{ nom: el.dataset.nom, formule_id: f.id, ...champs }, null]);
+        else if (!t.actif || t.montant_centimes !== c || t.type !== champs.type) ecrire.push([champs, t.id]);
+      }
+      const nom = $("ba-g-nom").value.trim();
+      const nouveaux = [...document.querySelectorAll(".ba-g-prix-nouveau")].filter(el => el.value.trim() !== "");
+      if (nouveaux.length && !nom) return echec("Donnez un nom au nouveau tarif.", $("ba-g-nom"));
+      if (nom && !nouveaux.length) return echec("Indiquez le prix du nouveau tarif dans au moins une formule.", document.querySelector(".ba-g-prix-nouveau"));
+      if (nom && lignesGrille().includes(nom)) return echec("Ce tarif existe déjà : remplissez sa ligne.", $("ba-g-nom"));
+      for (const el of nouveaux) {
+        const c = versCentimes(el.value);
+        if (!(c >= 0)) return echec("Le prix doit être un nombre positif.", el);
+        ecrire.push([{ nom, formule_id: el.dataset.formule, type: c ? "fixe" : "gratuit", montant_centimes: c }, null]);
+      }
+      if (!ecrire.length && !supprimer.length) return toast("Aucun changement");
+      b.disabled = true;
+      try {
+        for (const [champs, id] of ecrire) cat = await bapi.adminElementEnregistrer("tarif", billetterie.id, id, champs);
+        for (const id of supprimer) cat = await bapi.adminElementSupprimer("tarif", billetterie.id, id);
+        dessinerCatalogue(); toast("Prix enregistrés");
+        $("ba-g-enregistrer")?.focus();
+      } catch (e) {
+        cat = await bapi.adminCatalogue(billetterie.id).catch(() => cat);
+        dessinerCatalogue(); const p = $("ba-g-erreur"); p.textContent = erreur(e); p.hidden = false;
+      } finally { if ($("ba-g-enregistrer")) $("ba-g-enregistrer").disabled = false; }
+    });
+  }
+
   // Cases à cocher des tarifs ou des options d'un élément
   const cases = (nom, legende, elements, coches, aide = "") => elements.length ? '<fieldset class="ba-cases"><legend>' + legende + "</legend>" + (aide ? '<span class="aide">' + aide + "</span>" : "") +
     elements.map(e => '<label class="check"><input type="checkbox" name="' + nom + '" value="' + esc(e.id) + '"' + (coches.includes(e.id) ? " checked" : "") + "> " + esc(e.nom) + "</label>").join("") + "</fieldset>" : "";
   const radios = (nom, legende, choix, val) => '<fieldset class="ba-choix"><legend class="lbl">' + legende + "</legend>" +
     choix.map(([v, l]) => '<label class="check"><input type="radio" name="' + nom + '" value="' + v + '"' + (val === v ? " checked" : "") + "> " + l + "</label>").join("") + "</fieldset>";
-  const enEuros = c => (c == null ? "" : String(c / 100).replace(".", ","));
+  // Valeur d'un champ number (point décimal : une virgule rendrait le champ vide)
+  const enEuros = c => (c == null ? "" : String(c / 100));
   const coches = (f, nom) => [...f.querySelectorAll("input[name=" + nom + "]:checked")].map(c => c.value);
 
   function ouvrirElement(type, id) {

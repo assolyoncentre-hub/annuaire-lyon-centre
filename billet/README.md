@@ -55,6 +55,10 @@ facultatif ; elles se règlent en tête de l'étape 2 (« Dates, tarifs et optio
 Samedi + Dimanche ») regroupe des tarifs, avec un texte explicatif, et coche la ou les dates qu'elle couvre : chacun
 de ses billets prend une place sur chacune de ces dates. Le quota d'un tarif (« Quantité ») et la jauge de la
 billetterie restent des limites en plus.
+Avec des formules, les tarifs se saisissent dans une **grille des prix** : un tarif par ligne (« Tarif normal », 
+« PMR »), une formule par colonne, le prix dans chaque case (vide : non proposé ; 0 : gratuit). Chaque case remplie est
+un tarif en base (nom de la ligne, formule de la colonne) ; « … » ouvre ses réglages (quota, description, prix libre).
+Une case vidée supprime le tarif, ou le désactive s'il a déjà des billets.
 Dès qu'une billetterie a des formules, la page publique passe en parcours en étapes : 1. formule (avec ses dates),
 2. tarifs de la formule (quantités), 3. options proposées avec ces tarifs (« combien avec Carré Or ? »), « Ajouter au
 panier » ; le panier peut mêler plusieurs formules, puis « Réserver » mène au formulaire des participants. Sans

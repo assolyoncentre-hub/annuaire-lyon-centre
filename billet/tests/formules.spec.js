@@ -119,7 +119,9 @@ test("back-office : dates de l'événement, formules et tarifs rattachés @mobil
   await expect(page.locator("#ba-dates li").first()).toContainText("19:00 – 23:00 · 0 / 4 places prises · Formules : Vendredi + Samedi + Dimanche, Vendredi seul");
   await expect(page.locator("#ba-formules h2")).toHaveText("Formules (3)");
   await expect(page.locator("#ba-formules li").nth(1)).toContainText("Dates : Vendredi, Samedi + Dimanche · 3 tarifs");
-  await expect(page.locator("#ba-tarifs li").first()).toContainText("Formule : Samedi + Dimanche · 60 €");
+  await expect(page.locator(".ba-grille thead th")).toHaveText(["Tarif", "Samedi + Dimanche", "Vendredi + Samedi + Dimanche", "Vendredi seul"]);
+  await expect(page.locator(".ba-grille tbody th")).toHaveText(["Tarif normal", "Tarif moins de 30 ans", "PMR", ""]);
+  await expect(page.getByLabel("Prix « Tarif normal », « Samedi + Dimanche » (€)")).toHaveValue("60");
   await expect(page.locator("#ba-options li")).toContainText("Samedi + Dimanche · Tarif normal");
   expect(await audit(page)).toEqual([]);
 
@@ -127,28 +129,27 @@ test("back-office : dates de l'événement, formules et tarifs rattachés @mobil
   await page.getByRole("button", { name: "Ajouter une date" }).click();
   expect(await audit(page)).toEqual([]);
   await page.getByLabel("Nom de la date").fill("Dimanche");
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.locator("#ba-d-erreur")).toHaveText("Indiquez le jour et l'heure de début.");
   await page.getByLabel("Début (jour et heure)").fill("2030-05-12T10:00");
   await page.getByLabel(/^Fin/).fill("2030-05-12T09:00");
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.locator("#ba-d-erreur")).toHaveText("La fin doit être après le début.");
   await page.getByLabel(/^Fin/).fill("2030-05-12T14:00");
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.locator("#ba-dates li").last()).toContainText(/dim\. 12 mai 2030, \d\d:00 – \d\d:00 · 0 place prise, sans limite · Aucune formule/);
 
   await page.getByRole("button", { name: "Ajouter une formule" }).click();
   await page.getByLabel("Nom de la formule").fill("Dimanche seul");
   await page.getByLabel(/Texte explicatif/).fill("Messe et repas partagé.");
   await page.getByRole("checkbox", { name: /^Dimanche \(/ }).check();
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.locator("#ba-formules li").last()).toContainText("Dates : Dimanche · 0 tarif");
-  await page.getByRole("button", { name: "Ajouter un tarif" }).click();
-  await page.getByLabel("Nom du tarif").fill("Tarif normal");
-  await page.getByLabel("Formule", { exact: true }).selectOption({ label: "Dimanche seul" });
-  await page.getByLabel("Prix (€)").fill("15");
-  await page.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(page.locator("#ba-tarifs li").last()).toContainText("Formule : Dimanche seul · 15 €");
+  // La nouvelle formule a sa colonne dans la grille
+  await page.getByLabel("Prix « Tarif normal », « Dimanche seul » (€)").fill("15");
+  await page.getByRole("button", { name: "Enregistrer les prix" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Prix enregistrés");
+  await expect(page.getByLabel("Prix « Tarif normal », « Dimanche seul » (€)")).toHaveValue("15");
   const e = await page.evaluate(() => window.__billetApi.evenement("rassemblement-de-printemps"));
   expect(e.formules.find(f => f.nom === "Dimanche seul").dates).toEqual([{ nom: "Dimanche", debut: expect.any(String), fin: expect.any(String) }]);
 
@@ -163,4 +164,36 @@ test("back-office : dates de l'événement, formules et tarifs rattachés @mobil
   await page.getByRole("button", { name: "Supprimer" }).click();
   await expect(page.locator("#ba-dates h2")).toHaveText("Dates (2)");
   await expect(page.locator("#ba-formules li").last()).toContainText("Aucune date · 1 tarif");
+});
+
+test("grille des prix : modifier, retirer, ajouter une ligne, régler le quota d'une case @mobile", async ({ ouvrirAdmin, page }) => {
+  const d = JSON.parse(JSON.stringify(data));
+  d.participants.push({ id: "px", commande_id: "c1", tarif_id: "t13", etat: "valide" });
+  await ouvrirAdmin("#b/b5/catalogue", { data: d });
+  expect(await audit(page)).toEqual([]);
+  await page.getByLabel("Prix « Tarif normal », « Vendredi seul » (€)").fill("27.5");
+  await page.getByLabel("Prix « Tarif moins de 30 ans », « Vendredi seul » (€)").fill("");
+  await page.getByLabel("Prix « PMR », « Samedi + Dimanche » (€)").fill("");
+  await page.getByLabel("Prix du nouveau tarif, « Vendredi seul » (€)").fill("0");
+  await page.getByRole("button", { name: "Enregistrer les prix" }).click();
+  await expect(page.locator("#ba-g-erreur")).toHaveText("Donnez un nom au nouveau tarif.");
+  await page.getByLabel("Nom d'un nouveau tarif").fill("Accompagnateur");
+  await page.getByRole("button", { name: "Enregistrer les prix" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Prix enregistrés");
+  const tarifs = await page.evaluate(() => window.__billetS.tarifs.filter(t => t.billetterie_id === "b5"));
+  const de = (nom, f) => tarifs.find(t => t.nom === nom && t.formule_id === f);
+  expect(de("Tarif normal", "f3")).toMatchObject({ montant_centimes: 2750, type: "fixe" });
+  expect(de("Tarif moins de 30 ans", "f3")).toBeUndefined(); // rien vendu : supprimé
+  expect(de("PMR", "f1")).toMatchObject({ actif: false }); // déjà vendu : désactivé
+  expect(de("Accompagnateur", "f3")).toMatchObject({ type: "gratuit", montant_centimes: 0 });
+  await expect(page.locator(".ba-grille tbody th")).toHaveText(["Tarif normal", "Tarif moins de 30 ans", "PMR", "Accompagnateur", ""]);
+  await expect(page.getByLabel("Prix « PMR », « Samedi + Dimanche » (€)")).toHaveValue("");
+  // Sur la page publique, la case vide n'est plus proposée
+  const e = await page.evaluate(() => window.__billetApi.evenement("rassemblement-de-printemps"));
+  expect(e.tarifs.filter(t => t.formule_id === "f1").map(t => t.nom)).toEqual(["Tarif normal", "Tarif moins de 30 ans"]);
+  // « … » : le quota d'une case
+  await page.getByRole("button", { name: "Réglages de « PMR », « Vendredi seul »" }).click();
+  await page.getByRole("spinbutton", { name: "Quantité (vide : sans limite)" }).fill("20");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.locator("#ba-tarifs tbody tr").nth(2).locator("td").nth(2)).toContainText("0 / 20");
 });
