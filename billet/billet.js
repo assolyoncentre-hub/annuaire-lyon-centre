@@ -73,21 +73,21 @@
     // Formules simples : la commande part de quantites, le panier n'est rempli qu'au moment de réserver
     if (formulesSimples()) panier = [];
     enTete(e);
-    // Bannière : juste au-dessus du choix des billets, à la largeur de la page
+    // Bannière : tout en haut du contenu, sous le bandeau, à la largeur de la page
     const banniere = e.banniere_url && /^(https:\/\/|data:image\/)/.test(e.banniere_url) ? '<img class="bt-banniere" alt="" src="' + esc(e.banniere_url) + '">' : "";
     const lieu = e.lieu ? [e.lieu.nom, e.lieu.adresse, [e.lieu.code_postal, e.lieu.ville].filter(Boolean).join(" ")].filter(Boolean) : [];
     const contact = [e.contact_email && '<a href="mailto:' + esc(e.contact_email) + '">' + esc(e.contact_email) + "</a>", e.contact_telephone && esc(e.contact_telephone)].filter(Boolean);
     const bandeau = VENTE[e.vente] ? '<p class="bt-bandeau ferme" id="bt-vente">' + esc(VENTE[e.vente](e)) + "</p>"
       : e.places_restantes != null ? '<p class="bt-bandeau" id="bt-places">' + (e.places_restantes > 1 ? e.places_restantes + " places restantes" : e.places_restantes + " place restante") + "</p>" : "";
     const choix = ouverte();
-    $("bt-main").innerHTML =
+    $("bt-main").innerHTML = banniere +
       (e.presentation || e.description ? '<section class="bt-carte">' +
         (e.presentation ? '<p class="bt-presentation">' + esc(e.presentation) + "</p>" : "") +
         (e.description ? '<p class="bt-description">' + esc(e.description) + "</p>" : "") + "</section>" : "") +
       (lieu.length || contact.length ? '<h2>Infos pratiques</h2><dl class="bt-carte bt-infos">' +
         (lieu.length ? "<dt>Lieu</dt><dd>" + lieu.map(esc).join("<br>") + "</dd>" : "") +
         (contact.length ? "<dt>Contact</dt><dd>" + contact.join("<br>") + "</dd>" : "") + "</dl>" : "") +
-      banniere + '<h2 id="bt-billets-titre">Billets</h2>' + bandeau +
+      '<h2 id="bt-billets-titre">Billets</h2>' + bandeau +
       (!e.tarifs.length ? '<p class="bt-etat">Aucun billet n\'est proposé pour le moment.</p>'
         : parFormules() && !formulesSimples() ? etapes(choix)
         : (parFormules() ? listeFormules(choix) : listeTarifs(e.tarifs, choix, quantites)) +
