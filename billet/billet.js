@@ -57,6 +57,8 @@
 
   // Étape 1 : l'événement et le choix des billets (liste simple, ou parcours en étapes quand la billetterie a des formules)
   const parFormules = () => ev.formules.length > 0;
+  // Un seul tarif dans chaque formule : la quantité se choisit directement sur la formule (pas d'étape 2 ni de panier)
+  const formulesSimples = () => parFormules() && formules().every(f => tarifsDe(f).length === 1);
   // Formules proposées ; les tarifs sans formule forment alors une dernière « formule » sans nom propre
   const formules = () => [...ev.formules, ...(ev.tarifs.some(t => !t.formule_id) ? [{ id: "", nom: "Autres billets", description: null, complet: false, restants: null }] : [])];
   const tarifsDe = f => ev.tarifs.filter(t => (t.formule_id || "") === f.id);
@@ -68,6 +70,8 @@
 
   function afficher() {
     const e = ev;
+    // Formules simples : la commande part de quantites, le panier n'est rempli qu'au moment de réserver
+    if (formulesSimples()) panier = [];
     enTete(e);
     if (e.banniere_url && /^https:\/\//.test(e.banniere_url) && !document.querySelector("#bt-hero img.banniere")) {
       const img = document.createElement("img");
@@ -88,11 +92,11 @@
         (contact.length ? "<dt>Contact</dt><dd>" + contact.join("<br>") + "</dd>" : "") + "</dl>" : "") +
       '<h2 id="bt-billets-titre">Billets</h2>' + bandeau +
       (!e.tarifs.length ? '<p class="bt-etat">Aucun billet n\'est proposé pour le moment.</p>'
-        : parFormules() ? etapes(choix)
-        : listeTarifs(e.tarifs, choix, quantites) +
+        : parFormules() && !formulesSimples() ? etapes(choix)
+        : (parFormules() ? listeFormules(choix) : listeTarifs(e.tarifs, choix, quantites)) +
           (choix ? '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p><div class="bt-suite"><span id="bt-nb" class="bt-nb"></span><button type="button" class="btn btn-primary" id="bt-reserver">Réserver</button></div>' : ""));
     if (!choix) return;
-    if (parFormules()) return brancherEtapes();
+    if (parFormules() && !formulesSimples()) return brancherEtapes();
     const majNb = () => {
       const n = Object.values(quantites).reduce((a, b) => a + b, 0);
       $("bt-nb").textContent = n ? (n > 1 ? n + " billets choisis" : "1 billet choisi") : "";
@@ -104,6 +108,7 @@
       if (!n) { erreurChoix("Choisissez au moins un billet."); document.querySelector(".bt-qte")?.focus(); return; }
       if (n > MAX_COMMANDE) return erreurChoix("Pas plus de " + MAX_COMMANDE + " billets par commande.");
       if (ev.places_restantes != null && n > ev.places_restantes) return erreurChoix("Il ne reste que " + ev.places_restantes + " place(s).");
+      if (formulesSimples()) panier = Object.entries(quantites).filter(([, n]) => n > 0).map(([tarif_id, n]) => ({ tarif_id, options: [], n }));
       formulaire();
     });
   }
@@ -120,6 +125,21 @@
         (max ? '<select class="bt-qte" data-tarif="' + esc(t.id) + '" aria-label="Nombre de billets « ' + esc(t.nom) + ' »">' +
           Array.from({ length: max + 1 }, (_, i) => '<option value="' + i + '"' + (Math.min(valeurs[t.id] || 0, max) === i ? " selected" : "") + ">" + i + "</option>").join("") + "</select>" : "") +
         "</span></li>";
+    }).join("") + "</ul>";
+  }
+
+  // Formules à un seul tarif : une carte par formule, avec le nombre de billets à choisir (valeurs : quantites[id du tarif])
+  function listeFormules(choix) {
+    return '<ul class="bt-formules" id="bt-tarifs" aria-labelledby="bt-billets-titre">' + formules().map(f => {
+      const t = tarifsDe(f)[0], max = choix ? maxTarif(t, f) : 0, complet = f.complet || t.complet;
+      return '<li class="bt-formule bt-formule-simple"><span class="bt-formule-corps"><span class="bt-formule-tete"><span class="bt-formule-nom">' + esc(f.nom) + "</span>" +
+        '<span class="bt-prix' + (complet ? " bt-complet" : "") + '">' + esc(complet ? "Complet" : prix(t)) + "</span></span>" +
+        (f.description ? '<span class="bt-formule-desc">' + esc(f.description) + "</span>" : "") +
+        (f.restants != null && !complet ? '<span class="bt-reste">' + f.restants + (f.restants > 1 ? " places restantes" : " place restante") + "</span>" : "") +
+        "</span>" +
+        (max ? '<select class="bt-qte" data-tarif="' + esc(t.id) + '" aria-label="Nombre de billets « ' + esc(f.nom) + ' »">' +
+          Array.from({ length: max + 1 }, (_, i) => '<option value="' + i + '"' + (Math.min(quantites[t.id] || 0, max) === i ? " selected" : "") + ">" + i + "</option>").join("") + "</select>" : "") +
+        "</li>";
     }).join("") + "</ul>";
   }
 

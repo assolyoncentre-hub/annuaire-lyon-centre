@@ -198,3 +198,27 @@ test("grille des prix : modifier, retirer, ajouter une ligne, régler le quota d
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.locator("#ba-tarifs tbody tr").nth(2).locator("td").nth(2)).toContainText("0 / 20");
 });
+
+test("un seul tarif par formule : le nombre de billets se choisit sur la formule @mobile", async ({ ouvrir, page }) => {
+  const d = { ...data, tarifs: data.tarifs.filter(t => t.billetterie_id !== "b5" || ["t11", "t14", "t17"].includes(t.id)) };
+  await ouvrir("?e=rassemblement-de-printemps", { data: d });
+  const cartes = page.locator(".bt-formule");
+  await expect(cartes).toHaveCount(3);
+  // Pas de choix de formule ni d'étape 2 : une liste de quantité par formule, avec son prix
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.locator(".bt-qte")).toHaveCount(3);
+  await expect(cartes.nth(1)).toContainText("80 €");
+  await expect(cartes.nth(2)).toContainText("4 places restantes");
+  await page.getByRole("button", { name: "Réserver" }).click();
+  await expect(page.locator("#bt-erreur")).toHaveText("Choisissez au moins un billet.");
+  await page.getByLabel("Nombre de billets « Vendredi + Samedi + Dimanche »").selectOption("2");
+  await page.getByLabel("Nombre de billets « Vendredi seul »").selectOption("1");
+  await expect(page.locator("#bt-nb")).toHaveText("3 billets choisis");
+  expect(await audit(page)).toEqual([]);
+  await page.getByRole("button", { name: "Réserver" }).click();
+  await expect(page.locator(".bt-billet > legend")).toHaveText([
+    "Billet 1 · Vendredi + Samedi + Dimanche · Tarif normal", "Billet 2 · Vendredi + Samedi + Dimanche · Tarif normal", "Billet 3 · Vendredi seul · Tarif normal"]);
+  // Retour : les quantités choisies sont gardées
+  await page.locator("#bt-retour").click();
+  await expect(page.getByLabel("Nombre de billets « Vendredi + Samedi + Dimanche »")).toHaveValue("2");
+});

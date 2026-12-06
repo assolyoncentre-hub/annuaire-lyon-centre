@@ -141,6 +141,8 @@ button.ba-lien { padding: 0; border: 0; background: none; font: inherit; font-we
 .bt-formule:has(input:checked) { border-color: var(--page); box-shadow: 0 0 0 3px var(--tint); }
 .bt-formule:has(input:focus-visible) { outline: 2px solid var(--page); outline-offset: 2px; }
 .bt-formule.ferme { cursor: default; opacity: .7; }
+ul.bt-formules { list-style: none; margin: 0; padding: 0; }
+.bt-formule-simple { align-items: center; cursor: default; }
 .bt-formule-corps { flex: 1; min-width: 0; }
 .bt-formule-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .bt-formule-nom { font-weight: 700; font-size: 17px; }
