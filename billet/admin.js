@@ -133,7 +133,10 @@
     const nouvelle = !id;
     $("ba-sous-titre").textContent = nouvelle ? "Nouvelle billetterie" : b.nom;
     document.title = (nouvelle ? "Nouvelle billetterie" : b.nom) + " – Billetterie";
-    $("ba-main").innerHTML = entete(b, nouvelle ? null : "fiche") +
+    // Boutons dans la barre du haut, qui reste visible au défilement (Enregistrer est lié au formulaire par form=)
+    const actions = '<button type="submit" form="ba-form" class="btn btn-primary" id="ba-enregistrer">' + (nouvelle ? "Créer la billetterie" : "Enregistrer") + "</button>" +
+      (!nouvelle ? '<button type="button" class="btn btn-danger" id="ba-supprimer"' + (b.commandes ? ' disabled title="Cette billetterie a des commandes : archivez-la plutôt."' : "") + ">Supprimer</button>" : "");
+    $("ba-main").innerHTML = entete(b, nouvelle ? null : "fiche", actions) +
       '<form class="ba-form" id="ba-form" novalidate>' +
       '<fieldset><legend>Informations</legend>' +
         champ("nom", "Nom de l'événement", b.nom, 'required maxlength="80" autocomplete="off"') +
@@ -176,8 +179,6 @@
         (!nouvelle && b.etat !== "brouillon" && b.etat !== "archive" ? '<div class="field"><label for="ba-lien">Lien ' + (b.etat === "prive" ? "privé" : "public") + '</label><div class="ba-diffusion"><input id="ba-lien" readonly value="' + esc(lienPublic(b)) + '"><button type="button" class="btn btn-ghost" id="ba-copier">Copier</button></div></div>' : "") +
       "</fieldset>" +
       '<p class="ba-erreur" id="ba-erreur" role="alert" hidden></p>' +
-      '<div class="ba-actions"><button type="submit" class="btn btn-primary" id="ba-enregistrer">' + (nouvelle ? "Créer la billetterie" : "Enregistrer") + '</button><span class="esp"></span>' +
-        (!nouvelle ? '<button type="button" class="btn btn-danger" id="ba-supprimer"' + (b.commandes ? ' disabled title="Cette billetterie a des commandes : archivez-la plutôt."' : "") + ">Supprimer</button>" : "") + "</div>" +
       "</form>";
 
     const f = $("ba-form");
@@ -255,8 +256,10 @@
     });
   }
   // Barre du haut et onglets d'une billetterie (étape 1 / étape 2)
-  function entete(b, onglet) {
-    return '<div class="ba-barre"><a class="btn btn-ghost" href="#">← Toutes les billetteries</a>' + (b.id && b.etat !== "brouillon" ? '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lienPublic(b)) + '">Voir la page</a>' : "") + "</div>" +
+  // actions : boutons ajoutés à droite de la barre (fiche : Enregistrer, Supprimer)
+  function entete(b, onglet, actions = "") {
+    return '<div class="ba-barre ba-barre-haut"><a class="btn btn-ghost" href="#">← Toutes les billetteries</a>' + (b.id && b.etat !== "brouillon" ? '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lienPublic(b)) + '">Voir la page</a>' : "") +
+      (actions ? '<span class="esp"></span>' + actions : "") + "</div>" +
       (onglet ? '<nav class="ba-onglets" aria-label="Étapes de la billetterie"><a href="#b/' + esc(b.id) + '"' + (onglet === "fiche" ? ' aria-current="page"' : "") + ">1. La billetterie</a>" +
         '<a href="#b/' + esc(b.id) + '/catalogue"' + (onglet === "catalogue" ? ' aria-current="page"' : "") + ">2. Dates, tarifs et options</a></nav>" : "");
   }
