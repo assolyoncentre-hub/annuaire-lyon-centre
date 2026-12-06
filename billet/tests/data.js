@@ -16,6 +16,19 @@ module.exports = {
       debut: jour(30), fin: jour(32), jeton_prive: "jeton-prive-retraite" },
     { id: "b3", slug: "brouillon-kermesse", nom: "Kermesse (brouillon)", etat: "brouillon", debut: jour(60), jeton_prive: "x" },
     { id: "b4", slug: "veillee-complete", nom: "Veillée de prière", etat: "public", debut: jour(5), jauge: 2, places_restantes_affichees: true, jeton_prive: "y" },
+    { id: "b5", slug: "rassemblement-de-printemps", nom: "Rassemblement de printemps", type_campagne: "Retraite", etat: "public", duree: "plusieurs",
+      presentation: "Trois jours de louange, d'enseignements et de rencontres.", debut: jour(40, 19), fin: jour(42, 17),
+      places_restantes_affichees: true, couleur: "#7a3e9d", jeton_prive: "z" },
+  ],
+  // Formules (parcours en étapes) et jauges partagées : le billet des trois jours compte dans les deux jauges
+  formules: [
+    { id: "f1", billetterie_id: "b5", nom: "Samedi + Dimanche", description: "Enseignements, ateliers et veillée.\nRepas non compris.", ordre: 1 },
+    { id: "f2", billetterie_id: "b5", nom: "Vendredi + Samedi + Dimanche", description: "Tout le rassemblement, dès la soirée d'ouverture du vendredi.", ordre: 2 },
+    { id: "f3", billetterie_id: "b5", nom: "Vendredi seul", description: "Soirée d'ouverture : concert et louange.", ordre: 3 },
+  ],
+  jauges: [
+    { id: "j1", billetterie_id: "b5", nom: "Vendredi", places: 4, ordre: 1, formule_ids: ["f2", "f3"] },
+    { id: "j2", billetterie_id: "b5", nom: "Samedi-Dimanche", places: 300, ordre: 2, formule_ids: ["f1", "f2"] },
   ],
   tarifs: [
     { id: "t1", billetterie_id: "b1", nom: "Adulte", type: "fixe", montant_centimes: 1200, ordre: 1 },
@@ -24,10 +37,21 @@ module.exports = {
     { id: "t4", billetterie_id: "b1", nom: "Ancien tarif", type: "fixe", montant_centimes: 900, actif: false },
     { id: "t5", billetterie_id: "b2", nom: "Servant", type: "gratuit", montant_centimes: 0 },
     { id: "t6", billetterie_id: "b4", nom: "Entrée", type: "gratuit", montant_centimes: 0 },
+    { id: "t11", billetterie_id: "b5", formule_id: "f1", nom: "Tarif normal", type: "fixe", montant_centimes: 6000, ordre: 1 },
+    { id: "t12", billetterie_id: "b5", formule_id: "f1", nom: "Tarif moins de 30 ans", type: "fixe", montant_centimes: 4000, ordre: 2 },
+    { id: "t13", billetterie_id: "b5", formule_id: "f1", nom: "PMR", type: "fixe", montant_centimes: 4000, ordre: 3 },
+    { id: "t14", billetterie_id: "b5", formule_id: "f2", nom: "Tarif normal", type: "fixe", montant_centimes: 8000, ordre: 4 },
+    { id: "t15", billetterie_id: "b5", formule_id: "f2", nom: "Tarif moins de 30 ans", type: "fixe", montant_centimes: 5500, ordre: 5 },
+    { id: "t16", billetterie_id: "b5", formule_id: "f2", nom: "PMR", type: "fixe", montant_centimes: 5500, ordre: 6 },
+    { id: "t17", billetterie_id: "b5", formule_id: "f3", nom: "Tarif normal", type: "fixe", montant_centimes: 2500, ordre: 7 },
+    { id: "t18", billetterie_id: "b5", formule_id: "f3", nom: "Tarif moins de 30 ans", type: "fixe", montant_centimes: 1500, ordre: 8 },
+    { id: "t19", billetterie_id: "b5", formule_id: "f3", nom: "PMR", type: "fixe", montant_centimes: 1500, ordre: 9 },
   ],
   options: [
     { id: "o1", billetterie_id: "b1", nom: "Vin chaud", type: "fixe", prix_centimes: 300, ordre: 1, tarif_ids: ["t1", "t3"] },
     { id: "o2", billetterie_id: "b1", nom: "Programme imprimé", type: "gratuit", prix_centimes: 0, ordre: 2, tarif_ids: ["t1"] },
+    { id: "o3", billetterie_id: "b5", nom: "Carré Or", description: "Places réservées devant la scène.", type: "fixe", prix_centimes: 2000, ordre: 1,
+      tarif_ids: ["t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19"] },
   ],
   questions: [
     { id: "q1", billetterie_id: "b1", intitule: "Allergies ou régime particulier", type: "texte_court", ordre: 1, tarif_ids: [], option_ids: ["o1"] },

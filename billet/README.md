@@ -44,7 +44,18 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 3. `03_billet_fonctions_admin.sql` → `billet_fonctions_admin` (back-office, étape 1 ; exécutée le 6 décembre 2026 dans le SQL Editor, donc absente de la liste des migrations)
 4. `04_billet_fonctions_catalogue.sql` → `billet_fonctions_catalogue` (back-office, étape 2 : tarifs, options, questions, codes promo ; exécutée le 6 décembre 2026 dans le SQL Editor)
 5. `05_billet_fonctions_achat.sql` → `billet_fonctions_achat` (parcours d'achat : `billet_evenement` complété par les options et questions, `billet_code_verifier`, `billet_commander`, `billet_commande` ; exécutée le 6 décembre 2026 dans le SQL Editor)
-6. `06_billet_fonctions_paiement.sql` → `billet_fonctions_paiement` (paiement Stripe : fonctions `billet_paiement_*`, réservées à la clé de service, donc à la fonction Edge)
+6. `06_billet_fonctions_paiement.sql` → `billet_fonctions_paiement` (paiement Stripe : fonctions `billet_paiement_*`, réservées à la clé de service, donc à la fonction Edge ; exécutée le 6 décembre 2026 dans le SQL Editor)
+7. `07_billet_formules_jauges.sql` → `billet_formules_jauges` (formules et jauges : tables `formules`, `jauges`, `jauges_formules`, colonne `tarifs.formule_id`, déclencheur `controler_jauges` sur les billets, `billet_admin_formule_enregistrer`, `billet_admin_jauge_enregistrer` ; redéfinit le catalogue, `billet_evenement` et `billet_commande`)
+
+### Formules et jauges
+
+Une **formule** (« Samedi + Dimanche ») regroupe des tarifs, avec un texte explicatif. Dès qu'une billetterie en a,
+la page publique passe en parcours en étapes : 1. formule, 2. tarifs de la formule (quantités), 3. options proposées
+avec ces tarifs (« combien avec Carré Or ? »), « Ajouter au panier » ; le panier peut mêler plusieurs formules, puis
+« Réserver » mène au formulaire des participants. Sans formule, la liste simple des tarifs reste.
+Une **jauge** nommée (« Vendredi », 300 places) compte les billets des formules qu'on y rattache ; une formule peut
+compter dans plusieurs jauges (« Vendredi + Samedi + Dimanche » prend une place dans « Vendredi » et dans
+« Samedi-Dimanche »). La jauge de la billetterie reste la limite d'ensemble.
 
 ## Retrait complet
 
@@ -57,5 +68,5 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 ## Tests et version de test
 
 - `npx playwright test billet/` : tests du module seuls (faux serveur `fake-api.js`, données `tests/data.js`).
-- Version de test : `…/dev/billet/?e=concert-de-noel` et `…/dev/billet/admin.html` (données fictives gardées dans le
+- Version de test : `…/dev/billet/?e=concert-de-noel` (liste simple), `…/dev/billet/?e=rassemblement-de-printemps` (formules) et `…/dev/billet/admin.html` (données fictives gardées dans le
   navigateur, aucun appel à la vraie base ; tout compte connecté à la version de test de l'annuaire gère la billetterie).

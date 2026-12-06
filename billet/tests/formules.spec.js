@@ -1,0 +1,150 @@
+// [module billet] Formules et jauges : parcours d'achat en étapes (formule, tarif, option, panier) et jauges partagées.
+const { test, expect, data } = require("./helpers");
+const axePath = require.resolve("axe-core/axe.min.js");
+
+async function audit(page) {
+  await page.addScriptTag({ path: axePath });
+  const r = await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] }));
+  return r.violations.map(v => v.id + " : " + v.help + " (" + v.nodes.map(n => n.target.join(" ")).slice(0, 3).join(", ") + ")");
+}
+const formule = (page, nom) => page.getByRole("radio", { name: new RegExp("^" + nom.replace(/[+]/g, "\\+")) });
+const PAYEUR = { prenom: "A", nom: "B", email: "a@example.org" };
+
+test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @mobile", async ({ ouvrir, page }) => {
+  await ouvrir("?e=rassemblement-de-printemps");
+  // Étape 1 : les trois formules, avec leur texte et leurs places
+  const cartes = page.locator(".bt-formule");
+  await expect(cartes).toHaveCount(3);
+  await expect(cartes.nth(0)).toContainText("Samedi + Dimanche");
+  await expect(cartes.nth(0)).toContainText("Repas non compris.");
+  await expect(cartes.nth(0)).toContainText("À partir de 40 €");
+  await expect(cartes.nth(2)).toContainText("Vendredi seul");
+  await expect(cartes.nth(2)).toContainText("4 places restantes");
+  await expect(page.locator(".bt-qte")).toHaveCount(0);
+  await page.getByRole("button", { name: "Réserver" }).click();
+  await expect(page.locator("#bt-erreur")).toHaveText("Choisissez une formule et au moins un billet.");
+
+  // Étapes 2 et 3 : les tarifs de la formule, puis le Carré Or sur une partie des billets
+  await formule(page, "Samedi + Dimanche").check();
+  await expect(page.locator("#bt-etape-tarif legend")).toHaveText("2. Choisissez vos billets · Samedi + Dimanche");
+  await expect(page.locator("#bt-etape-options")).toHaveCount(0);
+  await page.getByLabel("Nombre de billets « Tarif normal »").selectOption("2");
+  await page.getByLabel("Nombre de billets « Tarif moins de 30 ans »").selectOption("1");
+  await expect(page.locator("#bt-etape-options legend")).toHaveText("3. Options");
+  await page.getByLabel("Billets « Tarif normal » avec « Carré Or »").selectOption("1");
+  expect(await audit(page)).toEqual([]);
+  await page.getByRole("button", { name: "Ajouter au panier" }).click();
+  await expect(page.getByRole("heading", { name: "Votre panier" })).toBeFocused();
+  await expect(formule(page, "Samedi + Dimanche")).not.toBeChecked();
+  const lignes = page.locator("#bt-panier li");
+  await expect(lignes).toHaveCount(3);
+  await expect(lignes.nth(0)).toContainText("1 × Samedi + Dimanche · Tarif normal+ Carré Or80 €");
+  await expect(lignes.nth(1)).toContainText("1 × Samedi + Dimanche · Tarif normal60 €");
+  await expect(lignes.nth(2)).toContainText("1 × Samedi + Dimanche · Tarif moins de 30 ans40 €");
+  await expect(page.locator("#bt-panier-total")).toHaveText("180 €");
+
+  // Une autre formule dans le même panier ; on peut retirer une ligne
+  await formule(page, "Vendredi seul").check();
+  await page.getByLabel("Nombre de billets « PMR »").selectOption("1");
+  await page.getByRole("button", { name: "Ajouter au panier" }).click();
+  await expect(page.locator("#bt-panier-total")).toHaveText("195 €");
+  await page.getByRole("button", { name: "Retirer 1 × Samedi + Dimanche · Tarif moins de 30 ans" }).click();
+  await expect(lignes).toHaveCount(3);
+  await expect(page.locator("#bt-nb")).toHaveText("3 billets dans le panier");
+  await expect(page.locator("#bt-panier-total")).toHaveText("155 €");
+  expect(await audit(page)).toEqual([]);
+
+  // Formulaire : un bloc par billet, Carré Or déjà coché là où il a été choisi
+  await page.getByRole("button", { name: "Réserver" }).click();
+  await expect(page.locator(".bt-billet > legend")).toHaveText(["Billet 1 · Samedi + Dimanche · Tarif normal", "Billet 2 · Samedi + Dimanche · Tarif normal", "Billet 3 · Vendredi seul · PMR"]);
+  await expect(page.locator('.bt-billet[data-i="0"]').getByLabel(/Carré Or/)).toBeChecked();
+  await expect(page.locator('.bt-billet[data-i="1"]').getByLabel(/Carré Or/)).not.toBeChecked();
+  await expect(page.locator("#bt-total")).toHaveText("155 €");
+  // Retour au choix : le panier est gardé
+  await page.getByRole("button", { name: "← Modifier le choix des billets" }).click();
+  await expect(page.locator("#bt-panier-total")).toHaveText("155 €");
+  await page.getByRole("button", { name: "Réserver" }).click();
+
+  await page.getByLabel("Prénom", { exact: true }).fill("Jeanne");
+  await page.getByLabel("Nom", { exact: true }).fill("Martin");
+  await page.getByLabel("E-mail").fill("jeanne@example.org");
+  await page.getByLabel("Je participe").check();
+  for (const [i, p] of [[1, "Paul"], [2, "Louise"]]) {
+    await page.locator("#bt-p" + i + "-prenom").fill(p);
+    await page.locator("#bt-p" + i + "-nom").fill("Martin");
+  }
+  const envoyees = [];
+  await page.exposeFunction("__noter", a => envoyees.push(JSON.parse(a)));
+  await page.evaluate(() => { const f = window.__billetApi.commander; window.__billetApi.commander = async (...a) => { await window.__noter(JSON.stringify(a)); return f(...a); }; });
+  await page.route("https://checkout.stripe.com/**", r => r.fulfill({ contentType: "text/html", body: "<title>Stripe</title>" }));
+  await page.getByRole("button", { name: "Valider et payer 155 €" }).click();
+  await expect(page).toHaveURL(/checkout\.stripe\.com/);
+  const [[, , p]] = envoyees;
+  expect(p.participants.map(x => [x.tarif_id, x.options])).toEqual([["t11", ["o3"]], ["t11", []], ["t19", []]]);
+});
+
+test("jauge partagée : le billet des trois jours compte aussi pour le vendredi", async ({ ouvrir, page }) => {
+  await ouvrir("?e=rassemblement-de-printemps");
+  const commander = tarifs => page.evaluate(([t, payeur]) => window.__billetApi.commander("rassemblement-de-printemps", null,
+    { payeur, participants: t.map(tarif_id => ({ tarif_id, prenom: "X", nom: "Y" })) }).then(r => r.etat, e => e.message), [tarifs, PAYEUR]);
+  expect(await commander(["t14", "t14", "t15"])).toBe("en_attente");
+  let ev = await page.evaluate(() => window.__billetApi.evenement("rassemblement-de-printemps"));
+  expect(ev.formules.map(f => [f.nom, f.restants])).toEqual([["Samedi + Dimanche", 297], ["Vendredi + Samedi + Dimanche", 1], ["Vendredi seul", 1]]);
+  expect(await commander(["t17", "t18"])).toBe("Il ne reste plus assez de places « Vendredi ».");
+  expect(await commander(["t17"])).toBe("en_attente");
+  ev = await page.evaluate(() => window.__billetApi.evenement("rassemblement-de-printemps"));
+  expect(ev.formules.map(f => f.complet)).toEqual([false, true, true]);
+  await ouvrir("?e=rassemblement-de-printemps", { data: await page.evaluate(() => window.__billetS) });
+  await expect(formule(page, "Vendredi seul")).toBeDisabled();
+  await expect(formule(page, "Vendredi + Samedi + Dimanche")).toBeDisabled();
+  await expect(page.locator(".bt-formule").nth(2)).toContainText("Complet");
+  await expect(formule(page, "Samedi + Dimanche")).toBeEnabled();
+});
+
+test("formule désactivée : n'est plus proposée ni vendue", async ({ ouvrir, page }) => {
+  const d = JSON.parse(JSON.stringify(data));
+  d.formules.find(f => f.id === "f3").actif = false;
+  await ouvrir("?e=rassemblement-de-printemps", { data: d });
+  await expect(page.locator(".bt-formule")).toHaveCount(2);
+  const r = await page.evaluate(p => window.__billetApi.commander("rassemblement-de-printemps", null, { payeur: p, participants: [{ tarif_id: "t17", prenom: "X", nom: "Y" }] })
+    .catch(e => e.message), PAYEUR);
+  expect(r).toBe("La formule « Vendredi seul » n'est plus proposée.");
+});
+
+test("back-office : formules et jauges, tarif rattaché à une formule @mobile", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#b/b5/catalogue");
+  await expect(page.locator("#ba-formules h2")).toHaveText("Formules (3)");
+  await expect(page.locator("#ba-formules li").nth(1)).toContainText("3 tarifs · Jauges : Vendredi, Samedi-Dimanche");
+  await expect(page.locator("#ba-jauges li").first()).toContainText("0 / 4 places prises · Formules : Vendredi + Samedi + Dimanche, Vendredi seul");
+  await expect(page.locator("#ba-tarifs li").first()).toContainText("Formule : Samedi + Dimanche · 60 €");
+  await expect(page.locator("#ba-options li")).toContainText("Samedi + Dimanche · Tarif normal");
+  expect(await audit(page)).toEqual([]);
+
+  // Nouvelle formule, puis un tarif rattaché, puis une jauge
+  await page.getByRole("button", { name: "Ajouter une formule" }).click();
+  await page.getByLabel("Nom de la formule").fill("Dimanche seul");
+  await page.getByLabel(/Texte explicatif/).fill("Messe et repas partagé.");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-formules h2")).toHaveText("Formules (4)");
+  await page.getByRole("button", { name: "Ajouter un tarif" }).click();
+  await page.getByLabel("Nom du tarif").fill("Tarif normal");
+  await page.getByLabel("Formule", { exact: true }).selectOption({ label: "Dimanche seul" });
+  await page.getByLabel("Prix (€)").fill("15");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-tarifs li").last()).toContainText("Formule : Dimanche seul · 15 €");
+  await page.getByRole("button", { name: "Ajouter une jauge" }).click();
+  expect(await audit(page)).toEqual([]);
+  await page.getByLabel("Nom de la jauge").fill("Dimanche midi");
+  await page.getByLabel("Nombre de places").fill("80");
+  await page.locator("#ba-dialog").getByLabel("Dimanche seul").check();
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-jauges li").last()).toContainText("0 / 80 places prises · Formules : Dimanche seul");
+  const e = await page.evaluate(() => window.__billetApi.evenement("rassemblement-de-printemps"));
+  expect(e.formules.map(f => f.nom)).toContain("Dimanche seul");
+
+  // Une formule qui a des tarifs ne se supprime pas
+  await page.getByRole("button", { name: "Dimanche seul", exact: true }).click();
+  page.once("dialog", d => d.accept());
+  await page.getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.locator("#ba-d-erreur")).toHaveText("Cette formule a encore des tarifs : rattachez-les à une autre formule, ou désactivez-la plutôt.");
+});

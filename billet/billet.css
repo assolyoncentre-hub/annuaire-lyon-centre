@@ -131,3 +131,25 @@ button.ba-lien { padding: 0; border: 0; background: none; font: inherit; font-we
 .bt-confirmation h2 { margin: 0 0 8px; color: var(--text); font: 700 24px/1.2 Phudu, Montserrat, sans-serif; letter-spacing: 0; text-transform: none; }
 .bt-confirmation p { margin: 0 0 8px; }
 @media (max-width: 640px) { .bt-tarifs li { flex-wrap: wrap; } .bt-suite { justify-content: space-between; } }
+
+/* Parcours en étapes (billetterie avec formules) : formule, tarifs, options, panier */
+.bt-etape { margin: 0 0 20px; padding: 0; border: 0; min-width: 0; }
+.bt-etape legend { padding: 0; margin: 0 0 10px; font: 700 13px/1.3 Montserrat, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--page); }
+.bt-formules { display: grid; gap: 10px; }
+.bt-formule { display: flex; gap: 14px; align-items: flex-start; padding: 16px 20px; background: var(--surface); border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; }
+.bt-formule input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--page); }
+.bt-formule:has(input:checked) { border-color: var(--page); box-shadow: 0 0 0 3px var(--tint); }
+.bt-formule:has(input:focus-visible) { outline: 2px solid var(--page); outline-offset: 2px; }
+.bt-formule.ferme { cursor: default; opacity: .7; }
+.bt-formule-corps { flex: 1; min-width: 0; }
+.bt-formule-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.bt-formule-nom { font-weight: 700; font-size: 17px; }
+.bt-formule-desc { display: block; margin-top: 4px; color: var(--muted); font-size: 15px; white-space: pre-line; }
+.bt-ajout { margin: 0 0 20px; }
+.bt-panier { margin: 0 0 4px; }
+.bt-panier h2 { margin-top: 0; }
+.bt-panier h2:focus { outline: none; }
+.bt-panier ul { list-style: none; margin: 0; padding: 0; }
+.bt-panier li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.bt-retirer { padding: 6px 10px; font-size: 14px; }
+@media (max-width: 640px) { .bt-formule { padding: 14px 16px; } .bt-formule-tete { flex-wrap: wrap; } .bt-panier li { flex-wrap: wrap; } }

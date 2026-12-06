@@ -20,9 +20,9 @@ test("sans connexion ou sans droit : pas de liste", async ({ ouvrirAdmin, page }
 
 test("liste : toutes les billetteries, état et billets vendus @mobile", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin();
-  await expect(page.locator(".ba-barre h2")).toHaveText("Billetteries (4)");
+  await expect(page.locator(".ba-barre h2")).toHaveText("Billetteries (5)");
   const lignes = page.locator("#ba-liste li");
-  await expect(lignes).toHaveCount(4);
+  await expect(lignes).toHaveCount(5);
   // La plus lointaine d'abord
   await expect(lignes.nth(0)).toContainText("Kermesse");
   await expect(lignes.nth(0).locator(".ba-etat")).toHaveText("Brouillon");
@@ -55,7 +55,7 @@ test("créer une billetterie : adresse proposée d'après le nom, dates, lieu, b
   await page.getByRole("button", { name: "Créer la billetterie" }).click();
   await expect(page.locator("#ba-toast")).toHaveText("Billetterie créée : ajoutez maintenant ses tarifs");
   // Étape 2 ensuite : tarifs et options
-  await expect(page).toHaveURL(/#b\/b5\/catalogue$/);
+  await expect(page).toHaveURL(/#b\/b6\/catalogue$/);
   await expect(page.locator("#ba-tarifs")).toContainText("Aucun tarif");
   const [{ arg }] = await appels(page, "adminEnregistrer");
   expect(arg.id).toBeUndefined();
@@ -117,7 +117,7 @@ test("supprimer : seulement sans commande", async ({ ouvrirAdmin, page }) => {
   page.once("dialog", d => d.accept());
   await page.locator("#ba-supprimer").click();
   await expect(page.locator("#ba-toast")).toHaveText("Billetterie supprimée");
-  await expect(page.locator(".ba-barre h2")).toHaveText("Billetteries (3)");
+  await expect(page.locator(".ba-barre h2")).toHaveText("Billetteries (4)");
 });
 
 test("ce que la fiche enregistre est lu par la page publique", async ({ ouvrirAdmin, page }) => {

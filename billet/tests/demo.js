@@ -1,7 +1,7 @@
 // [module billet] Corps de billet/demo.js (version de test /dev/billet/), assemblé par scripts/site.sh après
 // billet/fake-api.js (fake) et billet/tests/data.js (data). Données gardées dans ce navigateur (localStorage).
 // Connexion : celle de la version de test de l'annuaire (même navigateur) ; tout compte connecté y gère la billetterie.
-const KEY = "billet-dev:donnees-v1";
+const KEY = "billet-dev:donnees-v2";
 let saved = null, moi = null;
 try { saved = JSON.parse(localStorage.getItem(KEY)); moi = localStorage.getItem("annuaire-dev:session"); } catch { /* stockage indisponible */ }
 fake.exports({ data: saved || data.exports, user: moi, gestion: moi ? { [moi.toLowerCase()]: "admin" } : {} });

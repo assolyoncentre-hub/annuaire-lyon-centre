@@ -1,6 +1,6 @@
 // [module billet] Back-office : liste des billetteries, fiche d'une billetterie (étape 1 : informations, dates, lieu,
 // présentation, personnalisation, paramètres de vente, diffusion) et son catalogue (étape 2 : tarifs, options,
-// questions, codes promo). Adresses : admin.html (liste), #nouvelle, #b/<id>, #b/<id>/catalogue.
+// questions, codes promo, et formules et jauges pour un parcours d'achat en étapes). Adresses : admin.html (liste), #nouvelle, #b/<id>, #b/<id>/catalogue.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -28,7 +28,9 @@
       questions_intitule_check: "La question est obligatoire (250 caractères au plus).", _quantite_max_check: "La quantité doit être un nombre positif.",
       tarifs_max_par_commande_check: "Le maximum par commande doit être un nombre positif.", _centimes_check: "Le montant ne peut pas être négatif.",
       codes_promo_code_check: "Le code : de 1 à 10 lettres ou chiffres, sans espace ni accent.", '"codes_promo_check"': "La réduction doit être positive (100 % au plus).",
-      codes_promo_utilisations_max_check: "Le nombre d'utilisations doit être positif." };
+      codes_promo_utilisations_max_check: "Le nombre d'utilisations doit être positif.",
+      formules_nom_check: "Le nom est obligatoire (80 caractères au plus).", formules_description_check: "Le texte explicatif fait 1 000 caractères au plus.",
+      jauges_nom_check: "Le nom est obligatoire (80 caractères au plus).", jauges_places_check: "Le nombre de places doit être positif." };
     for (const [k, v] of Object.entries(CONTRAINTES)) if (m.includes(k)) return v;
     return m || "L'enregistrement a échoué.";
   }
@@ -176,16 +178,24 @@
   const QUESTIONS = { texte_court: "Texte court", texte_long: "Texte long", liste: "Liste de choix", oui_non: "Oui / non", nombre: "Nombre",
     date: "Date", telephone: "Téléphone", code_postal: "Code postal", fichier: "Fichier" };
   const SECTIONS = [
+    { type: "formule", cle: "formules", titre: "Formules", ajout: "Ajouter une formule", vide: "Aucune formule : les tarifs sont proposés en une seule liste. Une formule (« Samedi + Dimanche »…) regroupe des tarifs : l'acheteur la choisit d'abord, puis son tarif.", ordre: true },
     { type: "tarif", cle: "tarifs", titre: "Tarifs", ajout: "Ajouter un tarif", vide: "Aucun tarif : ajoutez-en au moins un pour ouvrir la vente.", ordre: true },
     { type: "option", cle: "options", titre: "Options", ajout: "Ajouter une option", vide: "Aucune option (repas, hébergement, t-shirt…).", ordre: true },
     { type: "question", cle: "questions", titre: "Questions aux participants", ajout: "Ajouter une question", vide: "Seuls le prénom et le nom sont demandés.", ordre: true },
     { type: "code", cle: "codes", titre: "Codes promo", ajout: "Ajouter un code", vide: "Aucun code promo." },
+    { type: "jauge", cle: "jauges", titre: "Jauges", ajout: "Ajouter une jauge", vide: "Aucune jauge par formule : seule la jauge de la billetterie limite les places.", ordre: true },
   ];
   let cat = null, billetterie = null;
 
-  const nomsTarifs = ids => ids.map(i => cat.tarifs.find(t => t.id === i)?.nom).filter(Boolean);
+  // Nom d'un tarif précédé de sa formule : « Samedi + Dimanche · Tarif normal »
+  const nomTarif = t => { const f = t.formule_id && cat.formules.find(e => e.id === t.formule_id); return (f ? f.nom + " · " : "") + t.nom; };
+  const tarifsNommes = () => cat.tarifs.map(t => ({ id: t.id, nom: nomTarif(t) }));
+  const nomsTarifs = ids => ids.map(i => cat.tarifs.find(t => t.id === i)).filter(Boolean).map(nomTarif);
+  const nomsFormules = ids => ids.map(i => cat.formules.find(f => f.id === i)?.nom).filter(Boolean);
   function resume(type, x) {
-    if (type === "tarif") return [x.type === "gratuit" ? "Gratuit" : x.type === "libre" ? "Prix libre" + (x.minimum_centimes ? ", " + euros(x.minimum_centimes) + " minimum" : "") : euros(x.montant_centimes),
+    if (type === "formule") return [x.tarifs + (x.tarifs > 1 ? " tarifs" : " tarif"), x.jauge_ids.length ? "Jauges : " + cat.jauges.filter(j => x.jauge_ids.includes(j.id)).map(j => j.nom).join(", ") : "", x.actif ? "" : "Désactivée"];
+    if (type === "jauge") return [x.prises + " / " + x.places + " places prises", x.formule_ids.length ? "Formules : " + nomsFormules(x.formule_ids).join(", ") : "Aucune formule"];
+    if (type === "tarif") return [x.formule_id ? "Formule : " + (cat.formules.find(f => f.id === x.formule_id)?.nom || "") : "", x.type === "gratuit" ? "Gratuit" : x.type === "libre" ? "Prix libre" + (x.minimum_centimes ? ", " + euros(x.minimum_centimes) + " minimum" : "") : euros(x.montant_centimes),
       x.quantite_max ? x.vendus + " / " + x.quantite_max + " vendus" : x.vendus + (x.vendus > 1 ? " vendus" : " vendu"), x.actif ? "" : "Désactivé"];
     if (type === "option") return [x.type === "gratuit" ? "Gratuite" : euros(x.prix_centimes), x.obligatoire ? "Obligatoire" : "",
       x.tarif_ids.length ? "Tarifs : " + nomsTarifs(x.tarif_ids).join(", ") : "Proposée à aucun tarif"];
@@ -208,11 +218,12 @@
     dessinerCatalogue();
   }
   function dessinerCatalogue() {
+    cat.formules ||= []; cat.jauges ||= []; // base sans la migration 07
     $("ba-main").innerHTML = entete(billetterie, "catalogue") + SECTIONS.map(sec => {
       const liste = cat[sec.cle];
       return '<section class="ba-section" id="ba-' + sec.cle + '" aria-labelledby="ba-' + sec.cle + '-titre"><div class="ba-barre"><h2 id="ba-' + sec.cle + '-titre">' + sec.titre + " (" + liste.length + ")</h2>" +
         '<button type="button" class="btn btn-ghost" data-ajout="' + sec.type + '">' + sec.ajout + "</button></div>" +
-        (liste.length ? '<ul class="ba-liste">' + liste.map((x, i) => '<li class="ba-element' + (sec.type === "tarif" && !x.actif ? " inactif" : "") + '"><span class="ba-titre">' +
+        (liste.length ? '<ul class="ba-liste">' + liste.map((x, i) => '<li class="ba-element' + ((sec.type === "tarif" || sec.type === "formule") && !x.actif ? " inactif" : "") + '"><span class="ba-titre">' +
           '<button type="button" class="ba-lien" data-modifier="' + sec.type + '" data-id="' + esc(x.id) + '">' + esc(nomDe(sec.type, x)) + "</button>" +
           '<span class="ba-meta">' + resume(sec.type, x).filter(Boolean).map(esc).join(" · ") + "</span></span>" +
           (sec.ordre && liste.length > 1 ? '<span class="ba-ordre">' +
@@ -245,11 +256,24 @@
     const sec = SECTIONS.find(x => x.type === type);
     const x = id ? cat[sec.cle].find(e => e.id === id) : null;
     const d = $("ba-dialog");
-    const titres = { tarif: ["Nouveau tarif", "Modifier le tarif"], option: ["Nouvelle option", "Modifier l'option"], question: ["Nouvelle question", "Modifier la question"], code: ["Nouveau code promo", "Modifier le code promo"] };
+    const titres = { formule: ["Nouvelle formule", "Modifier la formule"], jauge: ["Nouvelle jauge", "Modifier la jauge"], tarif: ["Nouveau tarif", "Modifier le tarif"], option: ["Nouvelle option", "Modifier l'option"], question: ["Nouvelle question", "Modifier la question"], code: ["Nouveau code promo", "Modifier le code promo"] };
     let corps = "";
-    if (type === "tarif") {
-      const t = x || { type: "fixe", actif: true, montant_centimes: null };
+    if (type === "formule") {
+      const fo = x || { actif: true };
+      corps = champ("nom", "Nom de la formule", fo.nom, 'required maxlength="80" autocomplete="off"') +
+        zone("description", 'Texte explicatif <span class="opt">(1 000 caractères)</span>', fo.description, 'maxlength="1000" rows="4"') +
+        case_("actif", "Proposée à la vente", fo.actif);
+    } else if (type === "jauge") {
+      const j = x || { formule_ids: [] };
+      corps = champ("nom", "Nom de la jauge", j.nom, 'required maxlength="80" autocomplete="off" aria-describedby="f-nom-aide"', "Par exemple « Vendredi », ou « Samedi-Dimanche ».") +
+        champ("places", "Nombre de places", j.places, 'type="number" min="1" step="1" inputmode="numeric" required') +
+        (cat.formules.length ? cases("formule", "Formules qui comptent dans cette jauge", cat.formules, j.formule_ids, "Un billet d'une formule cochée prend une place dans cette jauge ; une formule peut compter dans plusieurs jauges.")
+          : '<p class="aide">Ajoutez d\'abord des formules : une jauge compte les billets des formules qu\'on y rattache.</p>');
+    } else if (type === "tarif") {
+      const t = x || { type: "fixe", actif: true, montant_centimes: null, formule_id: cat.formules.length === 1 ? cat.formules[0].id : null };
       corps = champ("nom", "Nom du tarif", t.nom, 'required maxlength="80" autocomplete="off"') +
+        (cat.formules.length ? '<div class="field"><label for="f-formule">Formule</label><select id="f-formule" name="formule"><option value="">Aucune</option>' +
+          cat.formules.map(fo => '<option value="' + esc(fo.id) + '"' + (t.formule_id === fo.id ? " selected" : "") + ">" + esc(fo.nom) + "</option>").join("") + "</select></div>" : "") +
         zone("description", 'Description <span class="opt">(250 caractères)</span>', t.description, 'maxlength="250" rows="2"') +
         radios("type", "Type de tarif", [["fixe", "Prix fixe"], ["libre", "Prix libre"], ["gratuit", "Gratuit"]], t.type) +
         '<div class="ba-duo">' + champ("montant", "Prix (€)", t.type === "fixe" ? enEuros(t.montant_centimes) : "", 'type="number" min="0" step="0.01" inputmode="decimal"') +
@@ -266,14 +290,14 @@
         '<div class="ba-duo">' + champ("prix", "Prix (€)", o.type === "fixe" ? enEuros(o.prix_centimes) : "", 'type="number" min="0" step="0.01" inputmode="decimal"') +
         champ("quantite_max", 'Quantité <span class="opt">(vide : sans limite)</span>', o.quantite_max, 'type="number" min="1" step="1" inputmode="numeric"') + "</div>" +
         case_("obligatoire", "Obligatoire (ajoutée à chaque billet des tarifs cochés)", o.obligatoire) +
-        cases("tarif", "Proposée avec les tarifs", cat.tarifs, o.tarif_ids);
+        cases("tarif", "Proposée avec les tarifs", tarifsNommes(), o.tarif_ids);
     } else if (type === "question") {
       const q = x || { type: "texte_court", obligatoire: false, tarif_ids: cat.tarifs.filter(t => t.actif).map(t => t.id), option_ids: [] };
       corps = champ("intitule", "Question", q.intitule, 'required maxlength="250" autocomplete="off"') +
         '<div class="field"><label for="f-qtype">Type de réponse</label><select id="f-qtype" name="qtype">' + Object.entries(QUESTIONS).map(([v, l]) => '<option value="' + v + '"' + (q.type === v ? " selected" : "") + ">" + l + "</option>").join("") + "</select></div>" +
         zone("valeurs", 'Choix proposés <span class="opt">(un par ligne)</span>', (q.valeurs || []).join("\n"), 'rows="4"') +
         case_("obligatoire", "Réponse obligatoire", q.obligatoire) +
-        cases("tarif", "Posée aux participants des tarifs", cat.tarifs, q.tarif_ids) +
+        cases("tarif", "Posée aux participants des tarifs", tarifsNommes(), q.tarif_ids) +
         cases("option", "… et à ceux qui choisissent les options", cat.options, q.option_ids);
     } else {
       const c = x || { reduction_type: "pourcent", tarif_ids: [] };
@@ -283,9 +307,9 @@
         '<div class="ba-duo">' + champ("cdebut", 'Valable à partir du <span class="opt">(facultatif)</span>', versLocal(c.debut), 'type="datetime-local"') +
         champ("cfin", 'Jusqu\'au <span class="opt">(facultatif)</span>', versLocal(c.fin), 'type="datetime-local"') + "</div>" +
         champ("utilisations_max", 'Nombre d\'utilisations <span class="opt">(vide : sans limite)</span>', c.utilisations_max, 'type="number" min="1" step="1" inputmode="numeric"') +
-        cases("tarif", "Tarifs concernés", cat.tarifs, c.tarif_ids, "Aucun coché : tous les tarifs.");
+        cases("tarif", "Tarifs concernés", tarifsNommes(), c.tarif_ids, "Aucun coché : tous les tarifs.");
     }
-    const utilise = x && ((type === "tarif" && x.vendus) || (type === "option" && x.choisies) || (type === "code" && x.utilisations));
+    const utilise = x && ((type === "tarif" && x.vendus) || (type === "option" && x.choisies) || (type === "code" && x.utilisations) || (type === "formule" && x.tarifs));
     d.innerHTML = '<form method="dialog" class="ba-form" id="ba-d-form" novalidate><h2 id="ba-d-titre">' + titres[type][x ? 1 : 0] + "</h2>" + corps +
       '<p class="ba-erreur" id="ba-d-erreur" role="alert" hidden></p>' +
       '<div class="ba-actions"><button type="submit" class="btn btn-primary">Enregistrer</button><button type="button" class="btn btn-ghost" id="ba-d-annuler">Annuler</button><span class="esp"></span>' +
@@ -310,13 +334,20 @@
       ev.preventDefault();
       $("ba-d-erreur").hidden = true;
       let p;
-      if (type === "tarif") {
+      if (type === "formule") {
+        if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
+        p = { nom: f.nom.value, description: f.description.value, actif: f.actif.checked };
+      } else if (type === "jauge") {
+        if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
+        if (!(Number.isInteger(entierOuVide(f.places.value)) && entierOuVide(f.places.value) > 0)) return echec("Indiquez le nombre de places.", f.places);
+        p = { nom: f.nom.value, places: entierOuVide(f.places.value), formule_ids: coches(f, "formule") };
+      } else if (type === "tarif") {
         const t = f.querySelector("input[name=type]:checked").value;
         if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
         if (t === "fixe" && !(versCentimes(f.montant.value) > 0)) return echec("Indiquez le prix (ou choisissez « Gratuit »).", f.montant);
         p = { nom: f.nom.value, description: f.description.value, type: t, montant_centimes: t === "fixe" ? versCentimes(f.montant.value) : 0,
           minimum_centimes: t === "libre" ? versCentimes(f.minimum.value) : null, quantite_max: entierOuVide(f.quantite_max.value), max_par_commande: entierOuVide(f.max_par_commande.value),
-          quantite_restante_affichee: f.quantite_restante_affichee.checked, actif: f.actif.checked };
+          quantite_restante_affichee: f.quantite_restante_affichee.checked, actif: f.actif.checked, ...(f.formule ? { formule_id: f.formule.value || null } : {}) };
       } else if (type === "option") {
         const t = f.querySelector("input[name=type]:checked").value;
         if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
