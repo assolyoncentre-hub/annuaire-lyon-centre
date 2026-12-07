@@ -12,8 +12,9 @@ Tout le module est identifiable et peut être retiré sans toucher au reste de l
 
 - **Code** : tout dans ce dossier `billet/`. Page publique : `…/billet/?e=<slug>` (`&k=<jeton>` pour un lien privé),
   avec le parcours d'achat ; commande vue par son acheteur : `…/billet/?c=<jeton de la commande>` (lien secret).
-  Back-office : `…/billet/admin.html`, page à part qui reprend la session de l'annuaire (administrateurs de l'annuaire et
-  gestionnaires de `billet.gestionnaires`). Adresses : `#nouvelle`, `#b/<id>` (la billetterie), `#b/<id>/catalogue`
+  Back-office : `…/billet/admin.html`, qui reprend la session de l'annuaire, ouvert dans un cadre par l'onglet
+  « Billetterie » de l'annuaire (`#billet`, `billet/onglet.js`) ; réservé aux gestionnaires de `billet.gestionnaires`
+  (fonction `billet_mon_droit` : « toutes » ou « gestionnaire ») ; les administrateurs de l'annuaire n'y ont pas accès d'office. Adresses : `#nouvelle`, `#b/<id>` (la billetterie), `#b/<id>/catalogue`
   (tarifs, options, questions et codes promo ; une création mène directement à cette 2e étape).
 - **Base** : tables dans le schéma `billet` ; fonctions appelables (RPC) dans `public`, toutes nommées `billet_*` ;
   pas de colonne ajoutée aux tables de l'annuaire (les gestionnaires sont dans `billet.gestionnaires`).
@@ -32,7 +33,11 @@ Tout le module est identifiable et peut être retiré sans toucher au reste de l
 | `playwright.config.js` | `testMatch` : ajoute `billet/tests/**/*.spec.js` |
 | `scripts/site.sh` | copie `billet/` dans le site publié ; en version de test, assemble `billet/demo.js` |
 | `CLAUDE.md` | paragraphe « Billetterie de la paroisse » |
-| `index.html` | lien « Billetterie de la paroisse » sous les listes de l'Administration, vers `billet/admin.html` |
+| `index.html` | onglet « Billetterie » (`#sw-billet`), vue `#billet-view` et son cadre, style `.billet-cadre`, script `billet/onglet.js` |
+| `app.js` | droit `canBillet` (`api.droitBillet`), adresse `#billet` dans `route()`, couleur `PAGES.billet` |
+| `api.js` | `droitBillet` (`billet_mon_droit`) |
+| `tests/fake-api.js` | `droitBillet`, `S.billetGestionnaires` (`user.billet` dans les tests) |
+| `scripts/demo.js` | `admin@example.org` et les responsables du site gestionnaires en version de test |
 
 ## Base de données
 
@@ -50,6 +55,7 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 9. `09_billet_images.sql` → `billet_images` (photos de bannière et de vignette : espace de stockage public `billet-images`, un dossier par billetterie, dépôt réservé à ceux qui la gèrent via `billet_image_autorisee` ; exécutée le 6 décembre 2026 dans le SQL Editor)
 10. `10_billet_commande_50.sql` → `billet_commande_50` (jusqu'à 50 billets par commande au lieu de 20 : `billet_commander` reprise de la 5, seule la limite change ; exécutée le 7 décembre 2026 dans le SQL Editor)
 11. `11_billet_options_icone.sql` → `billet_options_icone` (icône facultative d'une option : colonne `options.icone`, nom d'une icône Lucide de `billet/icones.js` ; `billet_admin_option_enregistrer` et `billet_evenement` reprises en base avec un seul ajout chacune ; exécutée le 7 décembre 2026 dans le SQL Editor)
+12. `12_billet_droit_gestion.sql` → `billet_droit_gestion` (droit de l'onglet « Billetterie » : `billet.peut_gerer` et `billet_mon_droit` ne donnent plus rien d'office aux administrateurs de l'annuaire ; le compte qui a le droit « billetteries » (CLC) est inscrit gestionnaire de toutes les billetteries, adresse lue en base ; à exécuter dans le SQL Editor)
 
 ### Dates et formules
 

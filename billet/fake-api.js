@@ -1,8 +1,8 @@
 // [module billet] Faux serveur de la billetterie, injecté avant les scripts de la page (window.__billetApi).
 // Mêmes règles que les fonctions de base billet_* (billet/sql) : à faire évoluer avec elles.
 // window.__billetS contient les données (modifiables par les tests), window.__billetCalls la liste des appels.
-// user : e-mail de la personne connectée (ou null) ; gestion : { e-mail: "admin" | "toutes" | [ids des billetteries] }
-// (« admin » : administrateur de l'annuaire ; « toutes » / liste : ligne de billet.gestionnaires)
+// user : e-mail de la personne connectée (ou null) ; gestion : { e-mail: "toutes" | [ids des billetteries] }, comme les
+// lignes de billet.gestionnaires (les administrateurs de l'annuaire n'ont pas de droit d'office)
 module.exports = function installBilletFakeApi({ data, user = null, gestion = {} }) {
   const S = JSON.parse(JSON.stringify(data));
   window.__billetS = S;
@@ -18,8 +18,8 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
   }).length;
   const moi = () => (user ? String(user).toLowerCase() : null);
   // Comme billet_mon_droit et billet.peut_gerer
-  const monDroit = () => { const g = gestion[moi()]; return g === "admin" ? "admin" : g ? "gestionnaire" : null; };
-  const peutGerer = id => { const g = gestion[moi()]; return g === "admin" || g === "toutes" || (Array.isArray(g) && !!id && g.includes(id)); };
+  const monDroit = () => { const g = gestion[moi()]; return g === "toutes" ? "toutes" : g?.length ? "gestionnaire" : null; };
+  const peutGerer = id => { const g = gestion[moi()]; return g === "toutes" || (Array.isArray(g) && !!id && g.includes(id)); };
   const refuse = () => { throw new Error("Accès refusé."); };
   // Comme billet.fiche
   const fiche = b => ({ ...JSON.parse(JSON.stringify(b)),

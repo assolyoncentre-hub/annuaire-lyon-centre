@@ -311,6 +311,7 @@ $("m-form").addEventListener("submit", async e => {
 let profilOuvert = false, profilSeq = 0, profilPrenom = ""; // Mon profil : page affichée, chargement en cours, mon prénom (une fois lu)
 // « Annuler » du profil : page du site d'où l'on vient (null : arrivée directe sur #profil), dernière page hors profil
 let profilRetour = null, vueAvant = null;
+let canBillet = false; // [module billet] onglet « Billetterie » : droit billet_mon_droit (billet.gestionnaires)
 let isAdmin = false, canLeaders = false, canEntraide = false, canBilletteries = false, isReferent = false, session = null, adminTab = "services", adminTerms = [], messages = [], acces = [], contactFilter = new Set();
 let authStarted = null, authLoaded = false, lastViewAdmin = null;
 // Création du compte : adresse vérifiée mais sans fiche (profil à remplir), puis écran de bienvenue (prénom) ;
@@ -337,6 +338,7 @@ async function onSession(s) {
   if (s && !profilPrenom) profilPrenom = (await api.entraideMaFiche().catch(() => null))?.prenom || "";
   isAdmin = droit === "admin"; canLeaders = !!droit; canEntraide = !!s && !!entraide; isReferent = !!s && entraide === "moderer";
   canBilletteries = !!s && !!await api.droitBilletteries().catch(() => false);
+  canBillet = !!s && !!await api.droitBillet().catch(() => null); // [module billet]
   let apres = null;
   try { apres = s && sessionStorage.getItem("apres-connexion"); if (apres) sessionStorage.removeItem("apres-connexion"); } catch { /* stockage indisponible */ }
   if (apres && location.hash === "#admin") history.replaceState(null, "", apres);
@@ -389,21 +391,23 @@ function route() {
   const entr = (entrHash && !entrMod && canEntraide) || (entrMod && isReferent);
   // Billetteries (#billetteries) : droit « billetteries », indépendant des autres ; sinon connexion ou refus
   const bilHash = h === "#billetteries", bil = bilHash && canBilletteries;
+  const billetHash = h === "#billet", billet = billetHash && canBillet; // [module billet] gestion de la billetterie de la paroisse
   // Administration : « #admin » (staffs), « #admin/poles », « #admin/contacts », « #admin/messages », « #admin/enoria »
   const adminHash = h === "#admin" || h.startsWith("#admin/");
   if (adminHash) { const t = TAB_OF[h.slice(7)] || "services"; if (t !== adminTab) showTab(t); }
   // Mon profil (#profil) : toute personne connectée ; sinon connexion
   const profilHash = h === "#profil", profil = profilHash && !!session;
-  const admin = adminHash || (serv && !canLeaders) || (entrHash && !entr) || (bilHash && !bil) || (profilHash && !session);
+  const admin = adminHash || (serv && !canLeaders) || (entrHash && !entr) || (bilHash && !bil) || (billetHash && !billet) || (profilHash && !session); // [module billet]
   const home = h === "#accueil";
   $("home-view").hidden = !home;
-  $("dir-view").hidden = admin || serv || entr || bil || home || profil;
+  $("dir-view").hidden = admin || serv || entr || bil || billet || home || profil; // [module billet]
+  $("billet-view").hidden = !billet; // [module billet]
   $("profil-view").hidden = !profil;
   $("entr-view").hidden = !entr;
   $("serv-view").hidden = !showServ;
   $("bil-view").hidden = !bil;
   $("admin-view").hidden = !admin;
-  $("h1").textContent = otpNouveau && !session && $("otp-email-form").hidden ? "Créer un compte" : home ? "Bienvenue" : profil ? "Mon profil" : entrHash ? "Entraide" : serv ? "Annuaire des leaders" : bilHash ? "Billetteries" : admin ? (session ? "Administration" : "Connexion") : "Annuaire des propositions";
+  $("h1").textContent = otpNouveau && !session && $("otp-email-form").hidden ? "Créer un compte" : home ? "Bienvenue" : profil ? "Mon profil" : entrHash ? "Entraide" : serv ? "Annuaire des leaders" : bilHash ? "Billetteries" : billetHash ? "Billetterie" : admin ? (session ? "Administration" : "Connexion") : "Annuaire des propositions"; // [module billet]
   // En haut à droite : « Connexion », ou le prénom de la personne connectée (menu avec « Se déconnecter »)
   const label = session ? firstName() : "Connexion";
   $("admin-label").textContent = label;
@@ -416,14 +420,15 @@ function route() {
   // connexion a alors son lien « Retour à l'annuaire »)
   $("sw-serv").hidden = !canLeaders;
   $("sw-bil").hidden = !canBilletteries;
+  $("sw-billet").hidden = !canBillet; // [module billet]
   $("sw-admin").hidden = !isAdmin;
-  for (const k of ["sw-home", "sw-prop", "sw-serv", "sw-entr", "sw-bil", "sw-admin"]) $(k).removeAttribute("aria-current");
+  for (const k of ["sw-home", "sw-prop", "sw-serv", "sw-entr", "sw-bil", "sw-billet", "sw-admin"]) $(k).removeAttribute("aria-current"); // [module billet]
   $("sw-entr").hidden = !!session && !canEntraide;
   $("switch").hidden = $("switch").querySelectorAll("a:not([hidden])").length < 2;
-  const cur = profilHash ? null : home ? "sw-home" : entrHash ? "sw-entr" : serv ? "sw-serv" : bilHash ? (canBilletteries ? "sw-bil" : null) : adminHash ? (isAdmin ? "sw-admin" : null) : "sw-prop";
+  const cur = profilHash ? null : home ? "sw-home" : entrHash ? "sw-entr" : serv ? "sw-serv" : bilHash ? (canBilletteries ? "sw-bil" : null) : billetHash ? (canBillet ? "sw-billet" : null) : adminHash ? (isAdmin ? "sw-admin" : null) : "sw-prop"; // [module billet]
   if (cur) $(cur).setAttribute("aria-current", "page");
   $("login-title").textContent = otpNouveau && $("otp-email-form").hidden ? "Créer un compte" : "Connexion ou création d'un compte";
-  if (admin || serv || bilHash) ensureAuth();
+  if (admin || serv || bilHash || billetHash) ensureAuth(); // [module billet]
   // Mon profil : rechargé à chaque arrivée sur la page
   if (profil && !profilOuvert) { profilRetour = vueAvant; chargerProfil(); }
   profilOuvert = profil;
@@ -432,22 +437,23 @@ function route() {
   $("login-dehors").hidden = $("admin-login").hidden || !$("switch").hidden;
   // Onglet Entraide sans être connecté : une accroche au-dessus de la connexion (pas pendant la saisie du code)
   $("entr-accroche").hidden = $("admin-login").hidden || !entrHash || $("otp-email-form").hidden;
-  $("admin-denied").hidden = !admin || !session || (serv ? canLeaders : entrHash ? entr : bilHash ? bil : isAdmin);
-  $("denied-what").textContent = serv ? "n'a pas accès à l'annuaire des leaders." : entrMod ? "n'est pas modérateur de l'entraide." : entrHash ? "n'a pas accès à l'entraide." : bilHash ? "n'a pas accès aux billetteries." : "n'est pas administrateur de l'annuaire.";
+  $("admin-denied").hidden = !admin || !session || (serv ? canLeaders : entrHash ? entr : bilHash ? bil : billetHash ? billet : isAdmin); // [module billet]
+  $("denied-what").textContent = serv ? "n'a pas accès à l'annuaire des leaders." : entrMod ? "n'est pas modérateur de l'entraide." : entrHash ? "n'a pas accès à l'entraide." : bilHash ? "n'a pas accès aux billetteries." : billetHash ? "ne gère pas la billetterie de la paroisse." : "n'est pas administrateur de l'annuaire."; // [module billet]
   if (session) $("login-error").hidden = $("login-ok").hidden = true;
   $("admin-body").hidden = !adminHash || !isAdmin;
   const email = session?.user?.email || "";
   $("denied-email").textContent = email;
   // Titres de la page : couleur de son affiche sur l'accueil (le bandeau du haut reste bleu)
-  const page = home ? null : entrMod ? "mod" : entrHash ? "entr" : serv ? "lead" : bilHash ? "bil" : adminHash ? "admin" : admin ? null : "prop";
+  const page = home ? null : entrMod ? "mod" : entrHash ? "entr" : serv ? "lead" : bilHash ? "bil" : billetHash ? "billet" : adminHash ? "admin" : admin ? null : "prop"; // [module billet]
   document.body.style.setProperty("--page", page ? PAGES[page].c2 : "");
   if (home) renderHome();
   if (admin) renderAdmin();
   if (showServ) renderServ();
   if (bil && typeof renderBilletteries === "function") renderBilletteries(); // billetteries.js, chargé après
+  if (billet && typeof billetOnglet === "function") billetOnglet(); // [module billet] billet/onglet.js : back-office dans un cadre
   // Retour en haut seulement en changeant de vue (pas quand la connexion se termine en arrière-plan)
   if (typeof onEntraideRoute === "function") onEntraideRoute(); // entraide.js : liste ou modération
-  const view = home ? "home" : entrMod && isReferent ? "entr-mod" : entr ? "entr" : showServ ? "serv" : bil ? "bil" : admin ? "admin" : "dir";
+  const view = home ? "home" : entrMod && isReferent ? "entr-mod" : entr ? "entr" : showServ ? "serv" : bil ? "bil" : billet ? "billet" : admin ? "admin" : "dir"; // [module billet]
   if (view !== lastViewAdmin) window.scrollTo(0, 0);
   lastViewAdmin = view;
   // Création du compte : seul écran accessible tant que le profil n'est pas rempli, puis la bienvenue
@@ -482,6 +488,7 @@ const PAGES = {
   lead: { href: "#leaders", titre: "Leaders", sous: "Qui fait quoi", nom: "Annuaire des leaders", c1: "#9b7bea", c2: "#4b2a9c" },
   mod: { href: "#entraide/moderation", titre: "Modération", sous: "Relire, publier", nom: "Modération de l'entraide", c1: "#ffb347", c2: "#a65b00" },
   bil: { href: "#billetteries", titre: "Billetteries", sous: "Conférences", nom: "Billetteries", c1: "#ef6fa6", c2: "#a01d5c" },
+  billet: { href: "#billet", titre: "Billetterie", sous: "Événements", nom: "Billetterie de la paroisse", c1: "#f2a600", c2: "#8a5a00" }, // [module billet]
   admin: { href: "#admin", titre: "Admin", sous: "Réglages", nom: "Administration", c1: "#4aa3ff", c2: "#004a8f" },
 };
 // Porte en ogive (proportions des affiches de l'Église : 1,24 fois plus haute que large)
@@ -547,7 +554,7 @@ $("admin-link").addEventListener("click", () => {
 document.addEventListener("click", e => { if (!$("acct-menu").hidden && !e.target.closest(".acct")) closeAcct(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("acct-menu").hidden) { closeAcct(); $("admin-link").focus(); } });
 $("acct-profil").addEventListener("click", () => { closeAcct(); if (location.hash === "#profil") { profilOuvert = false; route(); } });
-$("logout").onclick = $("logout-2").onclick = async () => { closeAcct(); resetOtp(); await api.signOut(); profilPrenom = ""; compteACreer = false; bienvenue = null; isAdmin = canLeaders = canEntraide = canBilletteries = isReferent = false; session = null; acces = []; messages = []; contactsOf = {}; respOf = {}; contactRows = []; respRows = []; route(); render(); };
+$("logout").onclick = $("logout-2").onclick = async () => { closeAcct(); resetOtp(); await api.signOut(); profilPrenom = ""; compteACreer = false; bienvenue = null; isAdmin = canLeaders = canEntraide = canBilletteries = canBillet = isReferent = false; session = null; acces = []; messages = []; contactsOf = {}; respOf = {}; contactRows = []; respRows = []; route(); render(); }; // [module billet]
 
 const poleNames = () => Object.keys(poles).sort(byPole);
 const isPoleTab = () => adminTab === "poles";

@@ -7,7 +7,7 @@ const data = require("./data");
 
 const PAGE = "file://" + path.resolve(__dirname, "..", "index.html");
 const ADMIN = "file://" + path.resolve(__dirname, "..", "admin.html");
-const GESTION = { "admin@example.org": "admin", "gestion@example.org": "toutes", "concert@example.org": ["b1"] };
+const GESTION = { "admin@example.org": "toutes", "gestion@example.org": "toutes", "concert@example.org": ["b1"] };
 
 const test = base.extend({
   // ouvrir(requête, { data }) : charge la page publique avec « ?e=… » ; data remplace les données fictives

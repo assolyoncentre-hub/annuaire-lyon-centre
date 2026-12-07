@@ -1295,6 +1295,8 @@ label.check .verifie { margin-left: -4px; }
 .aff-infos { display: flex; flex-wrap: wrap; gap: 8px 22px; color: var(--muted); font-size: 16px; }
 @media (max-width: 520px) { .aff-rond { width: 36px; height: 36px; left: -12px; top: -12px; } .aff-bas { padding: 16px 18px 18px; } .aff-bas h2 { font-size: 24px; } .aff-infos { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { .aff { transition: none; } }
+/* [module billet] Onglet « Billetterie » : le back-office dans un cadre, sur toute la largeur, hauteur réglée par billet/onglet.js */
+.billet-cadre { display: block; width: 100%; height: 70vh; border: 0; background: var(--bg); }
 </style>
 </head>
 <body>
@@ -1308,7 +1310,7 @@ label.check .verifie { margin-left: -4px; }
           <button type="button" class="acct-item acct-sortir" id="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Se déconnecter</button></div></div></div>
     <h1 id="h1">Annuaire des propositions</h1>
     <nav class="switch" id="switch" aria-label="Annuaires">
-      <a href="#accueil" id="sw-home" class="sw-home" aria-label="Accueil"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 2.6 10.9h2.7V21h5.2v-6.2h3V21h5.2V10.9h2.7z"/></svg></a><a href="#" id="sw-prop">Propositions</a><a href="#entraide" id="sw-entr" hidden>Entraide</a><a href="#leaders" id="sw-serv" hidden>Leaders</a><a href="#billetteries" id="sw-bil" hidden>CLC</a><a href="#admin" id="sw-admin" aria-label="Administration" hidden><svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="long">Administration</span><span class="short" aria-hidden="true">Admin</span></a>
+      <a href="#accueil" id="sw-home" class="sw-home" aria-label="Accueil"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 2.6 10.9h2.7V21h5.2v-6.2h3V21h5.2V10.9h2.7z"/></svg></a><a href="#" id="sw-prop">Propositions</a><a href="#entraide" id="sw-entr" hidden>Entraide</a><a href="#leaders" id="sw-serv" hidden>Leaders</a><a href="#billetteries" id="sw-bil" hidden>CLC</a><a href="#billet" id="sw-billet" hidden>Billetterie</a><!-- [module billet] onglet de gestion de la billetterie de la paroisse --><a href="#admin" id="sw-admin" aria-label="Administration" hidden><svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="long">Administration</span><span class="short" aria-hidden="true">Admin</span></a>
     </nav>
   </div>
 </header>
@@ -1374,6 +1376,8 @@ label.check .verifie { margin-left: -4px; }
 <div id="creation-view" class="view" hidden>
 <main class="wrap"><div class="login creation" id="creation"></div></main>
 </div>
+<!-- [module billet] Gestion de la billetterie de la paroisse : back-office billet/admin.html dans un cadre (billet/onglet.js) -->
+<div id="billet-view" class="view" hidden><iframe id="billet-cadre" class="billet-cadre" title="Gestion de la billetterie de la paroisse"></iframe></div>
 <!-- Billetteries HelloAsso (billetteries.js) : droit « billetteries » -->
 <div id="bil-view" class="view" hidden>
 <main class="wrap"><div id="bil-list" class="list en-vue"></div></main>
@@ -1430,7 +1434,6 @@ label.check .verifie { margin-left: -4px; }
         <div class="fgroup dd" id="admin-filters" data-multi="1" hidden><button type="button" class="filt-toggle" aria-expanded="false" aria-controls="cfilters"><span class="filt-lbl">Filtrer par droit</span><span class="filt-cur"></span><span class="filt-n"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filters" id="cfilters" role="group" aria-label="Droits"></div></div>
       </div>
       <div class="list" id="admin-list"></div>
-      <p style="margin: 24px 0 0"><a href="billet/admin.html" id="billet-lien">Billetterie de la paroisse (en développement) →</a></p><!-- [module billet] accès au back-office de la billetterie -->
     </div>
   </main>
 </div>
@@ -1534,5 +1537,6 @@ label.check .verifie { margin-left: -4px; }
 <script src="enoria.js?v=__VERSION__"></script>
 <script src="departements.js?v=__VERSION__"></script>
 <script src="billetteries.js?v=__VERSION__"></script>
+<script src="billet/onglet.js?v=__VERSION__"></script><!-- [module billet] onglet « Billetterie » -->
 </body>
 </html>

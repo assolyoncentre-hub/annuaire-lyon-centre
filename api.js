@@ -55,6 +55,7 @@ window.makeApi = function () {
     // Droit Entraide de la personne connectée ("moderer", "voir" ou null), réglé sur sa fiche contact
     droitEntraide: () => sbRpc("mon_droit_entraide"),
     droitBilletteries: () => sbRpc("mon_droit_billetteries"),
+    droitBillet: () => sbRpc("billet_mon_droit"), // [module billet] gestion de la billetterie de la paroisse : "toutes", "gestionnaire" ou null
     // Modération, réservée au droit « modérer » (vérifié par la base)
     entraideModeration: () => sbRpc("entraide_moderation"),
     // champs : { p_statut, p_prenom, p_besoin, p_quand, p_quartier } (absent = inchangé)

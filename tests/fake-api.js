@@ -1,7 +1,7 @@
 // Faux serveur injecté dans la page avant ses scripts (window.__api, utilisé à la place de Supabase).
 // Il reproduit les réponses de la base : lectures publiques sans e-mails, règles d'accès, enregistrements.
 // window.__S contient les données (modifiables par les tests), window.__calls la liste des appels.
-module.exports = function installFakeApi({ data, user, acces, desactives }) {
+module.exports = function installFakeApi({ data, user, acces, desactives, billetGestionnaires }) {
   const S = JSON.parse(JSON.stringify(data));
   let n = 0;
   for (const r of [...S.contacts, ...S.responsables]) r.id = "r" + n++;
@@ -21,6 +21,9 @@ module.exports = function installFakeApi({ data, user, acces, desactives }) {
   // Comptes désactivés (comme la table comptes_desactives) : plus aucun droit, donc plus de connexion
   S.desactives ||= (desactives || []).map(email => ({ email, desactive_le: new Date().toISOString() }));
   const desactive = e => S.desactives.some(d => d.email === e);
+  // [module billet] Gestionnaires de la billetterie de la paroisse (comme billet.gestionnaires, toutes les billetteries) :
+  // indépendants de acces ; user.billet en ajoute la personne connectée
+  S.billetGestionnaires ||= [...(billetGestionnaires || []), ...(user?.billet ? [user.email.toLowerCase()] : [])]; // [module billet]
   // Paroissiens vérifiés (comme la table paroissiens_verifies et _paroissien_verifie)
   S.verifies = (S.verifies || []).map(v => typeof v === "string" ? { email: v, verifie_le: new Date().toISOString() } : v);
   const verifie = e => !!e && S.verifies.some(v => v.email === String(e).trim().toLowerCase());
@@ -129,6 +132,8 @@ module.exports = function installFakeApi({ data, user, acces, desactives }) {
     async droitEntraide() { return entrMoi(); },
     // Comme mon_droit_billetteries : case « billetteries » de ma fiche d'accès, compte actif
     async droitBilletteries() { return bilMoi(); },
+    // [module billet] Comme billet_mon_droit : « toutes » pour un gestionnaire de toutes les billetteries, compte actif
+    async droitBillet() { const e = session?.user.email.toLowerCase(); return e && !desactive(e) && S.billetGestionnaires.includes(e) ? "toutes" : null; }, // [module billet]
     // Comme entraide_retirer : l'auteur supprime sa demande en attente de validation, ou publiée tant qu'aucun message n'a été échangé
     async entraideRetirer(id) {
       guardVoir(); log("entraideRetirer", id);

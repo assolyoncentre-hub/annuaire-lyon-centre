@@ -12,7 +12,7 @@ const appels = (page, name) => page.evaluate(n => window.__billetCalls.filter(c 
 test("sans connexion ou sans droit : pas de liste", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin("", { user: null });
   await expect(page.locator("h2")).toHaveText("Connexion nécessaire");
-  await expect(page.getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "../#admin");
+  await expect(page.getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "../#billet");
   await ouvrirAdmin("", { user: "damien@example.org" });
   await expect(page.locator("h2")).toHaveText("Accès réservé");
   expect(await appels(page, "adminListe")).toEqual([]);

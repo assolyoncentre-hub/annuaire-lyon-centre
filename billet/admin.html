@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- [module billet] Back-office de la billetterie de la paroisse : administrateurs de l'annuaire et gestionnaires -->
+<!-- [module billet] Back-office de la billetterie de la paroisse, réservé aux gestionnaires (billet.gestionnaires). Ouvert
+     dans l'onglet « Billetterie » de l'annuaire (cadre) : sans son bandeau, celui de l'annuaire étant au-dessus. -->
+<script>if (window.self !== window.top) document.documentElement.classList.add("ba-integre");</script>
 <meta name="robots" content="noindex, nofollow">
 <title>Gérer la billetterie – Église Lyon Centre</title>
 <link rel="icon" href="../favicon.svg?v=__VERSION__" type="image/svg+xml">
@@ -15,7 +17,7 @@
 <body class="ba">
 <header class="hero">
   <div class="wrap">
-    <a class="brand ba-retour" href="../#admin">← Annuaire · Administration</a>
+    <a class="brand ba-retour" href="../#billet">← Annuaire</a>
     <h1>Billetterie</h1>
     <p class="sub" id="ba-sous-titre">Événements de la paroisse</p>
   </div>

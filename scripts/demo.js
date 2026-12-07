@@ -14,6 +14,7 @@ fake.exports({
   // Billetteries : lecture seule, toujours celles des données (jamais celles gardées)
   data: saved ? { ...data.exports, ...saved, billetteries: data.exports.billetteries } : data.exports,
   user: moi ? { email: moi } : null,
+  billetGestionnaires: ["admin@example.org"], // [module billet] onglet « Billetterie » : admin@example.org et les responsables du site
   acces: saved?.acces || [{ email: "admin@example.org", droit: "admin", civilite: "", prenom: "Admin", nom: "Démo", telephone: "", entraide_voir: true, entraide_moderer: true, billetteries: true }],
 });
 // Adresses des responsables du site reconnues comme administrateurs (droits Voir et Modérer l'entraide). Le dépôt
@@ -27,6 +28,7 @@ async function reconnaitre(email) {
   const e = String(email || "").trim().toLowerCase();
   if (!e || !crypto.subtle || window.__S.acces?.some(a => a.email === e)) return;
   const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(e)))].map(b => b.toString(16).padStart(2, "0")).join("");
+  if (h in RESPONSABLES && !window.__S.billetGestionnaires.includes(e)) window.__S.billetGestionnaires.push(e); // [module billet]
   if (h in RESPONSABLES) reconnus.set(e, { email: e, droit: "admin", civilite: "", prenom: RESPONSABLES[h], nom: "", telephone: "", entraide_voir: true, entraide_moderer: true, billetteries: true });
   ajouterReconnus();
 }

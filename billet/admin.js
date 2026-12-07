@@ -50,7 +50,7 @@
     document.title = "Gérer la billetterie – Église Lyon Centre";
     liste = await bapi.adminListe();
     $("ba-main").innerHTML = '<div class="ba-barre"><h2>Billetteries (' + liste.length + ")</h2>" +
-      (droit === "admin" || liste.peutCreer !== false ? '<a class="btn btn-primary" href="#nouvelle" id="ba-nouvelle">Nouvelle billetterie</a>' : "") + "</div>" +
+      (droit === "toutes" || liste.peutCreer !== false ? '<a class="btn btn-primary" href="#nouvelle" id="ba-nouvelle">Nouvelle billetterie</a>' : "") + "</div>" +
       (liste.length ? '<ul class="ba-liste" id="ba-liste">' + liste.map(b =>
         '<li><span class="ba-titre"><a class="ba-lien" href="#b/' + esc(b.id) + '">' + esc(b.nom) + "</a>" +
         '<span class="ba-meta">' + esc(b.debut ? dateFmt.format(new Date(b.debut)) : "Sans date") + " · " + (b.billets > 1 ? b.billets + " billets" : b.billets + " billet") + "</span></span>" +
@@ -577,9 +577,9 @@
   async function demarrer() {
     let moi = null;
     try { moi = await bapi.moi(); } catch { /* pas de session */ }
-    if (!moi) return message('<h2>Connexion nécessaire</h2><p>Connectez-vous à l\'annuaire, puis revenez sur cette page.</p><p><a class="btn btn-primary" href="../#admin">Se connecter</a></p>');
+    if (!moi) return message('<h2>Connexion nécessaire</h2><p>Connectez-vous à l\'annuaire, puis revenez sur cette page.</p><p><a class="btn btn-primary" href="../#billet" target="_top">Se connecter</a></p>');
     try { droit = await bapi.monDroit(); } catch { droit = null; }
-    if (!droit) return message("<h2>Accès réservé</h2><p>Le compte " + esc(moi) + " ne gère pas la billetterie. Demandez l'accès à un administrateur de l'annuaire.</p>");
+    if (!droit) return message("<h2>Accès réservé</h2><p>Le compte " + esc(moi) + " ne gère pas la billetterie : ce droit est réservé à ses responsables.</p>");
     window.addEventListener("hashchange", route);
     route();
   }
