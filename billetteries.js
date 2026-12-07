@@ -185,8 +185,7 @@ function bilFidelite(stats) {
   // Interrupteur : à gauche Participants, à droite Payeurs (activé)
   const bascule = '<button type="button" class="bi-switch" role="switch" aria-checked="' + (bilMode === "payeurs") + '" aria-label="Compter par payeur plutôt que par participant" data-bi-mode>' +
     '<span class="g">Participants</span><span class="piste" aria-hidden="true"><span class="pouce"></span></span><span class="d">Payeurs</span></button>';
-  const titre = '<section class="en-sec" id="bi-fidelite"><div class="en-sec-t"><div><h2>Fidélité</h2><p>' +
-    (bilMode === "payeurs" ? "Payeurs (par e-mail ou nom) déjà venus à l'édition précédente, et nouveaux." : "Participants (par prénom et nom, fautes de frappe comprises) déjà venus à l'édition précédente, et nouveaux.") + "</p></div>" + bascule + "</div>";
+  const titre = '<section class="en-sec" id="bi-fidelite"><div class="en-sec-t"><div><h2>Fidélité</h2></div>' + bascule + "</div>";
   // Éditions de la sélection, de la plus ancienne à la plus récente
   const ed = [...stats].reverse().map(s => {
     const ici = bilPersonnes(s.billets), avant = s.prec ? bilPersonnes(s.prec.billets) : null;
@@ -218,7 +217,8 @@ function bilFidelite(stats) {
     '<li><span class="bi-pt-c" style="--c:var(--muted);opacity:.3"></span>Nouveaux</li></ul>';
   return titre + '<div class="bi-graphe">' + legende + '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("Fidélité des " + mot + ". " + resume) + '">' +
     '<line x1="' + g + '" x2="' + (W - g) + '" y1="' + (H - b) + '" y2="' + (H - b) + '" class="bi-grille"/>' + barres + taux + "</svg></div>" +
-    '<p class="bi-pied">Pourcentage : part des ' + mot + " de l'édition précédente revenus.</p></section>";
+    '<p class="bi-pied">' + (bilMode === "payeurs" ? "Payeurs (par e-mail ou nom) déjà venus à l'édition précédente, et nouveaux. " : "Participants (par prénom et nom, fautes de frappe comprises) déjà venus à l'édition précédente, et nouveaux. ") +
+    "Pourcentage : part des " + mot + " de l'édition précédente revenus.</p></section>";
 }
 
 // D'où viennent-ils ? Département de chaque participant, lu dans sa réponse à la question « code postal » de la billetterie
@@ -238,8 +238,7 @@ function bilDepartement(l) {
 const bilNomDep = d => DEPARTEMENTS[d]?.[0] || BIL_OUTREMER[d] || d;
 const BIL_TOP_DEP = 12; // départements classés un par un ; les suivants sont regroupés en « N autres départements »
 function bilOrigine(stats) {
-  const titre = '<section class="en-sec" id="bi-origine"><div class="en-sec-t"><div><h2>D\'où viennent-ils ?</h2><p>Département de chaque participant, d\'après le code postal donné à l\'inscription' +
-    (stats.length > 1 ? ", sur les " + stats.length + " conférences cochées" : "") + ".</p></div></div>";
+  const titre = '<section class="en-sec" id="bi-origine"><div class="en-sec-t"><div><h2>D\'où viennent-ils ?</h2></div></div>';
   const billets = stats.flatMap(s => s.billets);
   const avecQuestion = billets.filter(l => (l.champs || []).some(c => /code\s*postal/i.test(c.nom)));
   if (!avecQuestion.length) return titre + '<div class="empty">Pas de question « code postal » dans cette billetterie.</div></section>';
@@ -269,7 +268,10 @@ function bilOrigine(stats) {
   const resume = tri.slice(0, 10).map(([d, n]) => bilNomDep(d) + " (" + d + ") " + n).join(", ");
   return titre + '<div class="bi-origine"><figure class="bi-carte"><svg viewBox="0 0 560 539" role="img" aria-label="' + esc("Carte des départements d'origine. " + resume) + '">' + carte + "</svg>" +
       (outremer ? '<figcaption>Outre-mer : ' + bilNb(outremer) + "</figcaption>" : "") + "</figure>" +
-    '<div class="bi-dep-d"><p class="bi-phrase">' + phrase + '</p>' + liste + '<p class="bi-m">' + bilNb(connus) + " codes postaux reconnus sur " + bilNb(total) + " participants.</p></div></div></section>";
+    '<div class="bi-dep-d"><p class="bi-phrase">' + phrase + '</p>' + liste + "</div></div>" +
+    // Explications en pied de section, sous un séparateur
+    '<p class="bi-pied">Département de chaque participant, d\'après le code postal donné à l\'inscription' + (stats.length > 1 ? ", sur les " + stats.length + " conférences cochées" : "") +
+    " : " + bilNb(connus) + " codes postaux reconnus sur " + bilNb(total) + " participants.</p></section>";
 }
 
 // Récapitulatif par tarif (tarifs de même nom regroupés sur la sélection) : nombre de billets et valeur
@@ -306,7 +308,7 @@ const bilCumul = (s, j) => s.billets.filter(l => bilJoursAvant(l, s.b) >= j).len
 function bilRythme(stats) {
   const series = stats.filter(s => s.b.debut).map(s => ({ s, couleur: bilCouleur(s.b.slug), nom: bilCourt(s.b.titre),
     jours: s.billets.map(l => bilJoursAvant(l, s.b)), auj: Math.ceil((new Date(s.b.debut) - Date.now()) / 86400000) }));
-  const titre = '<section class="en-sec" id="bi-rythme"><div class="en-sec-t"><div><h2>Rythme d\'achat</h2><p>Billets achetés cumulés par date d\'achat, du premier billet vendu jusqu\'au jour J.</p></div></div>';
+  const titre = '<section class="en-sec" id="bi-rythme"><div class="en-sec-t"><div><h2>Rythme d\'achat</h2></div></div>';
   if (!series.length) return titre + '<div class="empty">Aucune conférence datée dans la sélection.</div></section>';
   const maxN = Math.max(1, ...series.map(x => x.jours.length)), F = bilFenetre(series), mois = F / 30;
   const W = matchMedia("(max-width: 520px)").matches ? 380 : 720, H = 260, g = 40, d = 14, h = 12, b = 30; // plus étroit sur téléphone : textes lisibles
@@ -335,7 +337,8 @@ function bilRythme(stats) {
   return titre + '<div class="bi-graphe">' + legende +
     '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("Rythme d'achat : billets achetés cumulés. " + resume) + '" data-g="' + g + '" data-d="' + d + '" data-f="' + F + '">' +
       grille + axe + series.map(courbe).join("") + '<line class="bi-curseur" x1="0" x2="0" y1="' + h + '" y2="' + (H - b) + '" visibility="hidden"/></svg>' +
-    '<div class="bi-bulle" hidden></div></div></section>';
+    '<div class="bi-bulle" hidden></div></div>' +
+    '<p class="bi-pied">Billets achetés cumulés par date d\'achat, du premier billet vendu jusqu\'au jour J.</p></section>';
 }
 // Survol du graphique : ligne verticale et bulle avec le cumul de chaque conférence à ce jour
 function bilSurvol(e) {

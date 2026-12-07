@@ -144,7 +144,12 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   await expect(origine.locator(".bi-dep li .nm")).toHaveText(["Rhône", "Ain", "Corse-du-Sud", "Isère", "Non renseigné ou étranger"]);
   await expect(origine.locator('path[data-dep="69"]')).toHaveClass("on");
   await expect(origine.locator('path[data-dep="75"]')).not.toHaveClass("on");
-  await expect(origine.locator(".bi-dep-d > .bi-m")).toHaveText("7 codes postaux reconnus sur 8 participants.");
+  await expect(origine.locator(".bi-pied")).toHaveText("Département de chaque participant, d'après le code postal donné à l'inscription, sur les 3 conférences cochées : 7 codes postaux reconnus sur 8 participants.");
+  // Explications en pied de chaque section d'indicateurs, plus sous le titre
+  for (const id of ["bi-chaine", "bi-rythme", "bi-fidelite", "bi-origine"]) {
+    await expect(page.locator("#" + id + " > .bi-pied")).toHaveCount(1);
+    await expect(page.locator("#" + id + " .en-sec-t p")).toHaveCount(0);
+  }
   // Billets cumulés : une courbe par conférence, du premier billet vendu au jour J
   await expect(page.locator("#bi-rythme path")).toHaveCount(3);
   await expect(page.locator("#bi-rythme svg text").first()).toBeAttached();
