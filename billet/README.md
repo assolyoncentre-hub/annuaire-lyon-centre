@@ -75,7 +75,7 @@ sans options), le bouton sous la liste est « Ajouter d'autres billets » (secon
 la page 1) ; à droite (en dessous sur téléphone), « Votre commande » fait l'addition dès l'étape 2 (panier et sélection en
 cours, total) et peut mêler plusieurs formules ; dès la dernière étape (et à la page 1 avec un panier), « Commander » sous
 le total y mène au formulaire des participants, sélection en cours comprise. À la page 1, les infos pratiques (lieu,
-contact) sont dans cette colonne, en carte au format de « Votre commande », au-dessus d'elle (en dessous sur téléphone). Si chaque formule n'a qu'un seul tarif, pas d'étapes : le nombre de billets se choisit directement sur chaque formule, puis « Réserver ». Sans
+contact) sont dans cette colonne, en carte au format de « Votre commande », tant que la commande est vide. Si chaque formule n'a qu'un seul tarif, pas d'étapes : le nombre de billets se choisit directement sur chaque formule, puis « Réserver ». Sans
 formule, la liste simple des tarifs reste.
 
 ## Retrait complet

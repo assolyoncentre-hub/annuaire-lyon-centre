@@ -85,7 +85,7 @@
       (infos && !assistant ? '<div class="bt-page1"><h2>Infos pratiques</h2><dl class="bt-carte bt-infos">' + infos + "</dl></div>" : "");
     // Assistant : à droite, les infos pratiques (1re étape) au format de « Votre commande », puis la commande
     $("bt-main").innerHTML = tete(e) + (assistant ? '<div class="bt-colonnes"><div class="bt-gauche">' + gauche + '</div><div class="bt-cote">' +
-      (infos ? '<section class="bt-carte bt-commande-cote bt-infos-cote bt-page1" aria-labelledby="bt-infos-titre"><h2 id="bt-infos-titre">Infos pratiques</h2><dl class="bt-infos">' + infos + "</dl></section>" : "") +
+      (infos ? '<section class="bt-carte bt-commande-cote bt-infos-cote" aria-labelledby="bt-infos-titre"><h2 id="bt-infos-titre">Infos pratiques</h2><dl class="bt-infos">' + infos + "</dl></section>" : "") +
       '<aside class="bt-carte bt-commande-cote" id="bt-panier" aria-labelledby="bt-panier-titre" hidden></aside></div></div>' : gauche);
     // Commande en cours affichée tant que la vente est ouverte, même si le panier a pris les dernières places
     if (assistant) return e.vente === "ouverte" ? brancherEtapes() : dessinerEtape();
@@ -222,6 +222,7 @@
     const f = formuleChoisie();
     if (!f) etape.page = 1;
     document.querySelectorAll(".bt-page1").forEach(x => { x.hidden = etape.page !== 1; });
+    majInfos();
     const nav = (precedent, suivant, principal = true) => '<div class="bt-suite bt-nav">' +
       (precedent ? '<button type="button" class="btn btn-ghost" id="bt-precedent">← Précédent</button>' : "") +
       '<button type="button" class="btn ' + (principal ? "btn-primary" : "btn-ghost") + '" id="bt-suivant">' + esc(suivant) + "</button></div>";
@@ -327,9 +328,16 @@
   }
   addEventListener("resize", alignerCommande);
 
+  // Infos pratiques (colonne de droite) : à la 1re étape, tant que la commande est vide
+  function majInfos() {
+    const i = document.querySelector(".bt-infos-cote");
+    if (i) i.hidden = etape.page !== 1 || nbPanier() > 0;
+  }
+
   function dessinerPanier() {
     const s = $("bt-panier");
     if (!s) return;
+    majInfos();
     const lignes = [...panier.map((l, i) => ({ ...l, i })), ...selection()];
     s.hidden = !lignes.length && etape.page === 1;
     s.classList.toggle("vide", !lignes.length);

@@ -91,8 +91,9 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(page.locator("#bt-suivant")).toHaveClass(/btn-ghost/);
   await expect(page.locator("#bt-suivant")).not.toHaveClass(/btn-primary/);
   await page.getByRole("button", { name: "Ajouter d'autres billets" }).click();
-  // Retour à la page 1, avec le panier
+  // Retour à la page 1, avec le panier : plus d'infos pratiques
   await expect(page.getByRole("heading", { name: "Votre commande" })).toBeFocused();
+  await expect(page.locator(".bt-infos-cote")).toBeHidden();
   await expect(formule(page, "Samedi + Dimanche")).not.toBeChecked();
   const lignes = page.locator("#bt-panier li");
   await expect(lignes).toHaveCount(3);
