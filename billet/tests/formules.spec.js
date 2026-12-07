@@ -51,6 +51,9 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(page.locator(".bt-cmd-formule")).toHaveText(["Samedi + Dimanche"]);
   await expect(page.locator("#bt-panier li")).toHaveText(["Tarif normal × 2120 €", "Tarif moins de 30 ans × 140 €"]);
   await expect(page.locator("#bt-panier-total")).toHaveText("160 €");
+  // Choix pas terminé : ni « Continuer » ni « Paiement sécurisé »
+  await expect(page.locator("#bt-panier").getByRole("button", { name: "Continuer" })).toHaveCount(0);
+  await expect(page.locator(".bt-securise")).toHaveCount(0);
   // Précédent garde le choix
   await page.getByRole("button", { name: "← Précédent" }).click();
   await expect(formule(page, "Samedi + Dimanche")).toBeChecked();

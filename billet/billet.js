@@ -315,9 +315,10 @@
     s.innerHTML = '<h2 id="bt-panier-titre" tabindex="-1">Votre commande</h2>' + (lignes.length ? '<div class="bt-cmd-lignes">' + groupes.map(g =>
       '<h3 class="bt-cmd-formule">' + esc(g.f.nom) + "</h3><ul>" + g.ls.map(ligne).join("") + "</ul>").join("") + "</div>" : '<p class="bt-cmd-vide">Choisissez vos billets : ils s\'ajouteront ici.</p>') +
       '<p class="bt-total"><span>Total</span><strong id="bt-panier-total">' + esc(euros(total)) + "</strong></p>" +
-      '<button type="button" class="btn btn-primary bt-continuer" id="bt-continuer">Continuer</button>' +
-      '<p class="bt-securise"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Paiement sécurisé</p>';
-    $("bt-continuer").addEventListener("click", continuer);
+      // « Continuer » et « Paiement sécurisé » seulement une fois le choix terminé (page 1, après « Ajouter au panier »)
+      (etape.page === 1 ? '<button type="button" class="btn btn-primary bt-continuer" id="bt-continuer">Continuer</button>' +
+        '<p class="bt-securise"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Paiement sécurisé</p>' : "");
+    $("bt-continuer")?.addEventListener("click", continuer);
     s.querySelectorAll(".bt-retirer").forEach(b => b.addEventListener("click", () => {
       panier.splice(+b.dataset.i, 1);
       dessinerPanier(); dessinerEtape();
