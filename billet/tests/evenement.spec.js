@@ -83,13 +83,13 @@ test("bannière : tout en haut du contenu, pas dans le bandeau du haut", async (
   await expect(page.locator("#bt-hero img")).toHaveCount(0);
   await expect(page.locator("#bt-main > :first-child")).toHaveClass("bt-banniere avec-theme");
   // Le thème s'écrit sur la photo, en blanc
-  await expect(page.locator(".bt-banniere > .bt-theme")).toHaveText(/chorale/);
-  expect(await page.locator(".bt-banniere > .bt-theme").evaluate(h => getComputedStyle(h).color)).toBe("rgb(255, 255, 255)");
+  await expect(page.locator(".bt-banniere .bt-theme")).toHaveText(/chorale/);
+  expect(await page.locator(".bt-banniere .bt-theme").evaluate(h => getComputedStyle(h).color)).toBe("rgb(255, 255, 255)");
   // Sur le formulaire aussi : la bannière, puis le thème en titre
   await page.getByLabel("Nombre de billets « Adulte »").fill("1");
   await page.getByRole("button", { name: "Réserver" }).click();
   await expect(page.locator("#bt-main > :first-child")).toHaveClass("bt-banniere avec-theme");
-  await expect(page.locator(".bt-banniere > .bt-theme")).toHaveText(/chorale/);
+  await expect(page.locator(".bt-banniere .bt-theme")).toHaveText(/chorale/);
 });
 
 test("description d'un tarif : sauts de ligne gardés, le prix reste dans le cadre @mobile", async ({ ouvrir, page }) => {
@@ -100,4 +100,23 @@ test("description d'un tarif : sauts de ligne gardés, le prix reste dans le cad
   expect(await desc.evaluate(x => getComputedStyle(x).whiteSpace)).toBe("pre-line");
   const ligne = await page.locator(".bt-tarifs li").first().boundingBox(), plus = await page.getByRole("button", { name: "Un billet « Adulte » de plus" }).boundingBox();
   expect(plus.x + plus.width).toBeLessThanOrEqual(ligne.x + ligne.width);
+});
+
+test("dates sous le thème, compactes et en bon français", async ({ ouvrir, page }) => {
+  const cas = [
+    [{ debut: "2027-05-28T08:00:00Z", fin: "2027-05-30T15:00:00Z" }, "28 mai → 30 mai 2027"],
+    [{ debut: "2027-06-01T18:00:00Z", fin: "2027-06-01T20:00:00Z" }, "1er juin 2027"],
+    [{ debut: "2026-12-30T18:00:00Z", fin: "2027-01-02T12:00:00Z" }, "30 décembre 2026 → 2 janvier 2027"],
+  ];
+  for (const [d, attendu] of cas) {
+    const data2 = JSON.parse(JSON.stringify(data));
+    Object.assign(data2.billetteries[0], d, { banniere_url: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" });
+    await ouvrir("?e=concert-de-noel", { data: data2 });
+    await expect(page.locator(".bt-banniere .bt-theme + .bt-dates")).toHaveText(attendu);
+  }
+  // Sans photo, les dates suivent le thème
+  const sans = JSON.parse(JSON.stringify(data));
+  Object.assign(sans.billetteries[0], cas[0][0]);
+  await ouvrir("?e=concert-de-noel", { data: sans });
+  await expect(page.locator(".bt-tete .bt-dates")).toHaveText("28 mai → 30 mai 2027");
 });

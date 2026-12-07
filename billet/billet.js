@@ -104,10 +104,20 @@
   }
   // En tête de chaque étape : la bannière, puis le thème en titre
   function tete(e) {
-    const theme = e.presentation ? '<h1 class="bt-theme">' + esc(e.presentation) + "</h1>" : "";
-    if (!(e.banniere_url && /^(https:\/\/|data:image\/)/.test(e.banniere_url))) return theme;
-    // Avec une photo, le thème s'écrit dessus, en blanc sur un dégradé sombre (lisible quelle que soit la photo)
-    return '<div class="bt-banniere' + (theme ? " avec-theme" : "") + '"><img alt="" src="' + esc(e.banniere_url) + '">' + theme + "</div>";
+    const d = dates(e);
+    const texte = (e.presentation ? '<h1 class="bt-theme">' + esc(e.presentation) + "</h1>" : "") + (d ? '<p class="bt-dates" id="bt-dates">' + esc(d) + "</p>" : "");
+    if (!(e.banniere_url && /^(https:\/\/|data:image\/)/.test(e.banniere_url))) return texte ? '<div class="bt-tete">' + texte + "</div>" : "";
+    // Avec une photo, le thème et les dates s'écrivent dessus, en blanc sur un dégradé sombre (lisible quelle que soit la photo)
+    return '<div class="bt-banniere' + (texte ? " avec-theme" : "") + '"><img alt="" src="' + esc(e.banniere_url) + '">' + (texte ? '<div class="bt-banniere-texte">' + texte + "</div>" : "") + "</div>";
+  }
+  // Dates compactes : « 28 mai 2027 », « 28 mai → 30 mai 2027 », « 30 décembre 2026 → 2 janvier 2027 » (« 1er » le premier du mois)
+  function dates(e) {
+    if (e.duree === "sans" || !e.debut) return "";
+    const parts = x => Object.fromEntries(new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: TZ }).formatToParts(x).map(p => [p.type, p.value]));
+    const jour = p => (p.day === "1" ? "1er" : p.day) + " " + p.month;
+    const a = parts(new Date(e.debut)), b = e.fin ? parts(new Date(e.fin)) : a;
+    if (a.day === b.day && a.month === b.month && a.year === b.year) return jour(a) + " " + a.year;
+    return jour(a) + (a.year !== b.year ? " " + a.year : "") + " → " + jour(b) + " " + b.year;
   }
   function erreurChoix(msg) { const p = $("bt-erreur"); p.textContent = msg; p.hidden = !msg; }
 
