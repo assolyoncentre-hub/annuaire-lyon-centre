@@ -39,8 +39,12 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(page.getByLabel("Nombre de billets « Tarif normal »")).toBeFocused();
   await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Choisissez au moins un billet.");
-  await page.getByLabel("Nombre de billets « Tarif normal »").selectOption("2");
-  await page.getByLabel("Nombre de billets « Tarif moins de 30 ans »").selectOption("1");
+  // Quantités au « + » / « − » (« − » grisé à 0, « + » grisé au maximum)
+  await expect(page.getByRole("button", { name: "Un billet « Tarif normal » de moins" })).toBeDisabled();
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Un billet « Tarif normal » de plus" }).click();
+  await page.getByRole("button", { name: "Un billet « Tarif normal » de moins" }).click();
+  await expect(page.getByLabel("Nombre de billets « Tarif normal »")).toHaveValue("2");
+  await page.getByLabel("Nombre de billets « Tarif moins de 30 ans »").fill("1");
   // Précédent garde le choix
   await page.getByRole("button", { name: "← Précédent" }).click();
   await expect(formule(page, "Samedi + Dimanche")).toBeChecked();
@@ -70,7 +74,7 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page.locator("#bt-panier")).toBeHidden();
   await expect(page.getByRole("button", { name: "Réserver" })).toBeHidden();
-  await page.getByLabel("Nombre de billets « PMR »").selectOption("1");
+  await page.getByLabel("Nombre de billets « PMR »").fill("1");
   await page.getByRole("button", { name: "Suivant" }).click();
   await page.getByRole("button", { name: "Ajouter au panier" }).click();
   await expect(page.locator("#bt-panier-total")).toHaveText("195 €");
@@ -235,8 +239,8 @@ test("un seul tarif par formule : le nombre de billets se choisit sur la formule
   await expect(cartes.nth(2)).toContainText("4 places restantes");
   await page.getByRole("button", { name: "Réserver" }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Choisissez au moins un billet.");
-  await page.getByLabel("Nombre de billets « Vendredi + Samedi + Dimanche »").selectOption("2");
-  await page.getByLabel("Nombre de billets « Vendredi seul »").selectOption("1");
+  await page.getByLabel("Nombre de billets « Vendredi + Samedi + Dimanche »").fill("2");
+  await page.getByLabel("Nombre de billets « Vendredi seul »").fill("1");
   await expect(page.locator("#bt-nb")).toHaveText("3 billets choisis");
   expect(await audit(page)).toEqual([]);
   await page.getByRole("button", { name: "Réserver" }).click();

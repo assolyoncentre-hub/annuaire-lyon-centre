@@ -96,7 +96,7 @@
       const n = Object.values(quantites).reduce((a, b) => a + b, 0);
       $("bt-nb").textContent = n ? (n > 1 ? n + " billets choisis" : "1 billet choisi") : "";
     };
-    document.querySelectorAll(".bt-qte").forEach(s => s.addEventListener("change", () => { quantites[s.dataset.tarif] = +s.value; majNb(); }));
+    brancherCompteurs($("bt-main"), (id, n) => { quantites[id] = n; majNb(); });
     majNb();
     $("bt-reserver").addEventListener("click", () => {
       const n = Object.values(quantites).reduce((a, b) => a + b, 0);
@@ -124,10 +124,33 @@
         (t.description ? '<span class="bt-tarif-desc">' + esc(t.description) + "</span>" : "") +
         (t.restants != null && !t.complet ? '<span class="bt-reste">' + t.restants + (t.restants > 1 ? " restants" : " restant") + "</span>" : "") +
         '</span><span class="bt-droite"><span class="bt-prix' + (t.complet ? " bt-complet" : "") + '">' + (t.complet ? "Complet" : esc(prix(t))) + "</span>" +
-        (max ? '<select class="bt-qte" data-tarif="' + esc(t.id) + '" aria-label="Nombre de billets « ' + esc(t.nom) + ' »">' +
-          Array.from({ length: max + 1 }, (_, i) => '<option value="' + i + '"' + (Math.min(valeurs[t.id] || 0, max) === i ? " selected" : "") + ">" + i + "</option>").join("") + "</select>" : "") +
+        (max ? compteur(t, t.nom, max, valeurs[t.id]) : "") +
         "</span></li>";
     }).join("") + "</ul>";
+  }
+
+  // Nombre de billets d'un tarif : « − » / champ / « + » (le champ se saisit aussi au clavier)
+  function compteur(t, nom, max, val) {
+    const v = Math.min(val || 0, max);
+    return '<span class="bt-compteur"><button type="button" class="bt-moins" aria-label="Un billet « ' + esc(nom) + ' » de moins"' + (v ? "" : " disabled") + ">−</button>" +
+      '<input type="number" class="bt-qte" inputmode="numeric" min="0" max="' + max + '" value="' + v + '" data-tarif="' + esc(t.id) + '" aria-label="Nombre de billets « ' + esc(nom) + ' »">' +
+      '<button type="button" class="bt-plus" aria-label="Un billet « ' + esc(nom) + ' » de plus"' + (v < max ? "" : " disabled") + ">+</button></span>";
+  }
+  // Branche les compteurs de racine : surQuantite(id du tarif, nombre) à chaque changement
+  function brancherCompteurs(racine, surQuantite) {
+    racine.querySelectorAll(".bt-compteur").forEach(c => {
+      const champ = c.querySelector(".bt-qte"), max = +champ.max, moins = c.querySelector(".bt-moins"), plus = c.querySelector(".bt-plus");
+      const poser = (n, reecrire) => {
+        n = Math.max(0, Math.min(max, Math.floor(+n) || 0));
+        if (reecrire || +champ.value !== n) champ.value = n;
+        moins.disabled = !n; plus.disabled = n >= max;
+        surQuantite(champ.dataset.tarif, n);
+      };
+      moins.addEventListener("click", () => { poser(+champ.value - 1, true); if (moins.disabled) plus.focus(); });
+      plus.addEventListener("click", () => { poser(+champ.value + 1, true); if (plus.disabled) moins.focus(); });
+      champ.addEventListener("input", () => { if (champ.value !== "") poser(champ.value); });
+      champ.addEventListener("change", () => poser(champ.value, true));
+    });
   }
 
   // Formules à un seul tarif : une carte par formule, avec le nombre de billets à choisir (valeurs : quantites[id du tarif])
@@ -139,8 +162,7 @@
         (f.description ? '<span class="bt-formule-desc">' + esc(f.description) + "</span>" : "") +
         (f.restants != null && !complet ? '<span class="bt-reste">' + f.restants + (f.restants > 1 ? " places restantes" : " place restante") + "</span>" : "") +
         "</span>" +
-        (max ? '<select class="bt-qte" data-tarif="' + esc(t.id) + '" aria-label="Nombre de billets « ' + esc(f.nom) + ' »">' +
-          Array.from({ length: max + 1 }, (_, i) => '<option value="' + i + '"' + (Math.min(quantites[t.id] || 0, max) === i ? " selected" : "") + ">" + i + "</option>").join("") + "</select>" : "") +
+        (max ? compteur(t, f.nom, max, quantites[t.id]) : "") +
         "</li>";
     }).join("") + "</ul>";
   }
@@ -220,7 +242,7 @@
       const libelle = () => ((tarifsChoisis(f).length ? avecOptions(f) : ts.some(t => optionsLibres(t).length)) ? "Suivant" : "Ajouter au panier");
       zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-tarif"><legend id="bt-etape-tarif-titre">2. Choisissez vos billets · ' + esc(f.nom) + "</legend>" + listeTarifs(ts, true, etape.quantites, f) + "</fieldset>" +
         nav(true, libelle());
-      zone.querySelectorAll(".bt-qte").forEach(s => s.addEventListener("change", () => { etape.quantites[s.dataset.tarif] = +s.value; erreurChoix(""); $("bt-suivant").textContent = libelle(); }));
+      brancherCompteurs(zone, (id, n) => { etape.quantites[id] = n; erreurChoix(""); $("bt-suivant").textContent = libelle(); });
       $("bt-precedent").addEventListener("click", () => allerA(1));
       $("bt-suivant").addEventListener("click", () => {
         if (!tarifsChoisis(f).length) { erreurChoix("Choisissez au moins un billet."); zone.querySelector(".bt-qte")?.focus(); return; }

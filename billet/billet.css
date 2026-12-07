@@ -140,9 +140,17 @@ button.ba-lien { padding: 0; border: 0; background: none; font: inherit; font-we
 @media (max-width: 640px) { .ba-dialog .ba-form { padding: 16px; } }
 
 /* Parcours d'achat (page publique) */
-.bt-droite { display: flex; align-items: center; gap: 12px; flex: none; }
+.bt-droite { display: flex; align-items: center; gap: 12px; flex: none; margin-left: auto; }
 .bt-qte { min-width: 64px; min-height: 40px; padding: 6px 8px; border: 1.5px solid var(--border); border-radius: 6px; background: #fff; color: var(--text); font: 600 16px/1.2 "DM Sans", system-ui, sans-serif; }
 .bt-qte:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--tint); }
+/* Compteur − / + du nombre de billets */
+.bt-compteur { display: inline-flex; align-items: center; gap: 6px; }
+.bt-compteur .bt-qte { width: 52px; min-width: 0; padding: 6px 4px; text-align: center; -moz-appearance: textfield; }
+.bt-compteur .bt-qte::-webkit-inner-spin-button, .bt-compteur .bt-qte::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.bt-compteur button { width: 40px; height: 40px; padding: 0; border: 1.5px solid var(--page); border-radius: 50%; background: #fff; color: var(--page); font: 700 22px/1 "DM Sans", system-ui, sans-serif; cursor: pointer; }
+.bt-compteur button:hover:not(:disabled) { background: var(--page); color: #fff; }
+.bt-compteur button:focus-visible { outline: 3px solid var(--tint); outline-offset: 1px; }
+.bt-compteur button:disabled { border-color: var(--border); color: var(--muted); cursor: default; opacity: .6; }
 .bt-suite { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin: 16px 0 0; }
 .bt-nb { color: var(--muted); font-weight: 500; }
 #bt-erreur { margin: 16px 0 0; }
@@ -204,3 +212,4 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 .ba-g-sans { margin: 20px 0 10px; font: 600 12px/1.2 Montserrat, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .ba-grille td { white-space: nowrap; }
 @media (max-width: 640px) { .ba-grille th, .ba-grille td { padding: 8px; } .ba-grille input { width: 76px; } .ba-grille tbody th { white-space: normal; min-width: 96px; } .ba-grille thead th { min-width: 0; } .ba-grille #ba-g-nom { width: 110px; } }
+@media (max-width: 640px) { .bt-compteur button { width: 36px; height: 36px; } .bt-compteur .bt-qte { width: 44px; } }

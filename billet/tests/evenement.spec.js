@@ -84,7 +84,7 @@ test("bannière : tout en haut du contenu, pas dans le bandeau du haut", async (
   await expect(page.locator(".bt-banniere > .bt-theme")).toHaveText(/chorale/);
   expect(await page.locator(".bt-banniere > .bt-theme").evaluate(h => getComputedStyle(h).color)).toBe("rgb(255, 255, 255)");
   // Sur le formulaire aussi : la bannière, puis le thème en titre
-  await page.getByLabel("Nombre de billets « Adulte »").selectOption("1");
+  await page.getByLabel("Nombre de billets « Adulte »").fill("1");
   await page.getByRole("button", { name: "Réserver" }).click();
   await expect(page.locator("#bt-main > :first-child")).toHaveClass("bt-banniere avec-theme");
   await expect(page.locator(".bt-banniere > .bt-theme")).toHaveText(/chorale/);
