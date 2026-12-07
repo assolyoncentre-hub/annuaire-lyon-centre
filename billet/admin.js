@@ -85,7 +85,7 @@
         '<p class="aide" id="ba-r-aide">Faites glisser la photo, ou utilisez les flèches du clavier, pour choisir la partie gardée.</p>' +
         '<div class="ba-r-cadre" id="ba-r-cadre" tabindex="0" role="img" aria-label="Partie gardée de la photo" aria-describedby="ba-r-aide" style="aspect-ratio:' + ratio + '"><img alt="" draggable="false" src="' + url + '"></div>' +
         '<div class="field ba-r-zoom"><label for="ba-r-zoom">Zoom</label><input type="range" id="ba-r-zoom" min="1" max="4" step="0.01" value="1"></div>' +
-        '<div class="ba-actions"><button type="submit" class="btn btn-primary" id="ba-r-ok">Recadrer</button><button type="button" class="btn btn-ghost" id="ba-r-annuler">Annuler</button></div></form>';
+        '<div class="ba-actions"><span class="esp"></span><button type="button" class="btn btn-ghost" id="ba-r-annuler">Annuler</button><button type="submit" class="btn btn-primary" id="ba-r-ok">Recadrer</button></div></form>';
       document.body.append(d);
       const cadre = d.querySelector("#ba-r-cadre"), photo = cadre.querySelector("img"), zoom = d.querySelector("#ba-r-zoom");
       // Position : x, y (coin haut gauche de la photo dans le cadre, en px du cadre), échelle s ; la photo couvre toujours le cadre
@@ -486,8 +486,9 @@
     const utilise = x && ((type === "tarif" && x.vendus) || (type === "option" && x.choisies) || (type === "code" && x.utilisations) || (type === "formule" && x.tarifs));
     d.innerHTML = '<form method="dialog" class="ba-form" id="ba-d-form" novalidate><h2 id="ba-d-titre">' + titres[type][x ? 1 : 0] + "</h2>" + corps +
       '<p class="ba-erreur" id="ba-d-erreur" role="alert" hidden></p>' +
-      '<div class="ba-actions"><button type="submit" class="btn btn-primary">Enregistrer</button><button type="button" class="btn btn-ghost" id="ba-d-annuler">Annuler</button><span class="esp"></span>' +
-      (x ? '<button type="button" class="btn btn-danger" id="ba-d-supprimer">Supprimer</button>' : "") + "</div></form>";
+      // Boutons : Supprimer à gauche, Annuler puis Enregistrer (bouton principal) en bas à droite
+      '<div class="ba-actions">' + (x ? '<button type="button" class="btn btn-danger" id="ba-d-supprimer">Supprimer</button>' : "") +
+      '<span class="esp"></span><button type="button" class="btn btn-ghost" id="ba-d-annuler">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div></form>';
     const f = $("ba-d-form");
     // Champs qui dépendent du type choisi
     const ajuster = () => {
