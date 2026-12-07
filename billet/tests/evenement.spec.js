@@ -13,7 +13,7 @@ test("événement public : présentation, infos pratiques et tarifs actifs @mobi
   await expect(page.locator("h1")).toHaveText("Concert de Noël");
   await expect(page).toHaveTitle(/Concert de Noël/);
   await expect(page.locator("#bt-quand")).not.toBeEmpty();
-  await expect(page.locator(".bt-presentation")).toContainText("chorale");
+  await expect(page.getByRole("heading", { level: 2, name: /chorale/ })).toHaveClass("bt-theme");
   await expect(page.locator(".bt-infos")).toContainText("69002 Lyon");
   await expect(page.locator(".bt-infos a")).toHaveAttribute("href", "mailto:billetterie@example.org");
   // 120 places, 2 billets vendus
@@ -71,7 +71,7 @@ test("le nom est échappé, la couleur n'est reprise que si elle est valide", as
   d.billetteries[0].couleur = "red;background:url(x)";
   await ouvrir("?e=concert-de-noel", { data: d });
   await expect(page.locator("h1")).toHaveText("<img src=x onerror=alert(1)>");
-  await expect(page.locator(".bt-presentation b")).toHaveCount(0);
+  await expect(page.locator(".bt-theme b")).toHaveCount(0);
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#0060aa");
 });
 
@@ -80,4 +80,10 @@ test("bannière : tout en haut du contenu, pas dans le bandeau du haut", async (
   await ouvrir("?e=concert-de-noel", { data: d });
   await expect(page.locator("#bt-hero img")).toHaveCount(0);
   await expect(page.locator("#bt-main > :first-child")).toHaveClass("bt-banniere");
+  await expect(page.locator("#bt-main > :nth-child(2)")).toHaveClass("bt-theme");
+  // Sur le formulaire aussi : la bannière, puis le thème en titre
+  await page.getByLabel("Nombre de billets « Adulte »").selectOption("1");
+  await page.getByRole("button", { name: "Réserver" }).click();
+  await expect(page.locator("#bt-main > :first-child")).toHaveClass("bt-banniere");
+  await expect(page.locator("#bt-main > :nth-child(2)")).toHaveText(/chorale/);
 });

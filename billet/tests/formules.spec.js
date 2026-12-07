@@ -33,6 +33,9 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page.locator("#bt-etape-tarif legend")).toHaveText("2. Choisissez vos billets · Samedi + Dimanche");
   await expect(page.locator("#bt-etape-formule")).toHaveCount(0);
+  // Le thème reste en tête ; titre « Billets » et infos pratiques seulement sur la 1re étape
+  await expect(page.locator(".bt-theme")).toHaveText("Trois jours de louange, d'enseignements et de rencontres.");
+  await expect(page.locator("#bt-billets-titre")).toBeHidden();
   await expect(page.getByLabel("Nombre de billets « Tarif normal »")).toBeFocused();
   await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Choisissez au moins un billet.");

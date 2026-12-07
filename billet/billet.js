@@ -73,26 +73,23 @@
     // Formules simples : la commande part de quantites, le panier n'est rempli qu'au moment de réserver
     if (formulesSimples()) panier = [];
     enTete(e);
-    // Bannière : tout en haut du contenu, sous le bandeau, à la largeur de la page
-    const banniere = e.banniere_url && /^(https:\/\/|data:image\/)/.test(e.banniere_url) ? '<img class="bt-banniere" alt="" src="' + esc(e.banniere_url) + '">' : "";
     const lieu = e.lieu ? [e.lieu.nom, e.lieu.adresse, [e.lieu.code_postal, e.lieu.ville].filter(Boolean).join(" ")].filter(Boolean) : [];
     const contact = [e.contact_email && '<a href="mailto:' + esc(e.contact_email) + '">' + esc(e.contact_email) + "</a>", e.contact_telephone && esc(e.contact_telephone)].filter(Boolean);
     const bandeau = VENTE[e.vente] ? '<p class="bt-bandeau ferme" id="bt-vente">' + esc(VENTE[e.vente](e)) + "</p>"
       : e.places_restantes != null ? '<p class="bt-bandeau" id="bt-places">' + (e.places_restantes > 1 ? e.places_restantes + " places restantes" : e.places_restantes + " place restante") + "</p>" : "";
     const choix = ouverte();
-    $("bt-main").innerHTML = banniere +
-      (e.presentation || e.description ? '<section class="bt-carte">' +
-        (e.presentation ? '<p class="bt-presentation">' + esc(e.presentation) + "</p>" : "") +
-        (e.description ? '<p class="bt-description">' + esc(e.description) + "</p>" : "") + "</section>" : "") +
-      '<h2 id="bt-billets-titre">Billets</h2>' + bandeau +
+    $("bt-main").innerHTML = tete(e) +
+      // Description, titre « Billets » et infos pratiques : sur la 1re étape seulement
+      (e.description ? '<section class="bt-carte bt-page1"><p class="bt-description">' + esc(e.description) + "</p></section>" : "") +
+      '<div class="bt-page1"><h2 id="bt-billets-titre">Billets</h2>' + bandeau + "</div>" +
       (!e.tarifs.length ? '<p class="bt-etat">Aucun billet n\'est proposé pour le moment.</p>'
         : parFormules() && !formulesSimples() ? etapes()
         : (parFormules() ? listeFormules(choix) : listeTarifs(e.tarifs, choix, quantites)) +
           (choix ? '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p><div class="bt-suite"><span id="bt-nb" class="bt-nb"></span><button type="button" class="btn btn-primary" id="bt-reserver">Réserver</button></div>' : "")) +
       // Infos pratiques après les billets
-      (lieu.length || contact.length ? '<h2>Infos pratiques</h2><dl class="bt-carte bt-infos">' +
+      (lieu.length || contact.length ? '<div class="bt-page1"><h2>Infos pratiques</h2><dl class="bt-carte bt-infos">' +
         (lieu.length ? "<dt>Lieu</dt><dd>" + lieu.map(esc).join("<br>") + "</dd>" : "") +
-        (contact.length ? "<dt>Contact</dt><dd>" + contact.join("<br>") + "</dd>" : "") + "</dl>" : "");
+        (contact.length ? "<dt>Contact</dt><dd>" + contact.join("<br>") + "</dd>" : "") + "</dl></div>" : "");
     if (parFormules() && !formulesSimples()) return choix ? brancherEtapes() : dessinerEtape();
     if (!choix) return;
     const majNb = () => {
@@ -109,6 +106,11 @@
       if (formulesSimples()) panier = Object.entries(quantites).filter(([, n]) => n > 0).map(([tarif_id, n]) => ({ tarif_id, options: [], n }));
       formulaire();
     });
+  }
+  // En tête de chaque étape : la bannière, puis le thème en titre
+  function tete(e) {
+    const banniere = e.banniere_url && /^(https:\/\/|data:image\/)/.test(e.banniere_url) ? '<img class="bt-banniere" alt="" src="' + esc(e.banniere_url) + '">' : "";
+    return banniere + (e.presentation ? '<h2 class="bt-theme">' + esc(e.presentation) + "</h2>" : "");
   }
   function erreurChoix(msg) { const p = $("bt-erreur"); p.textContent = msg; p.hidden = !msg; }
 
@@ -181,6 +183,7 @@
     const zone = $("bt-assistant");
     const f = formuleChoisie();
     if (!f) etape.page = 1;
+    document.querySelectorAll(".bt-page1").forEach(x => { x.hidden = etape.page !== 1; });
     const nav = (precedent, suivant, principal = true) => '<div class="bt-suite bt-nav">' +
       (precedent ? '<button type="button" class="btn btn-ghost" id="bt-precedent">← Précédent</button>' : "") +
       '<button type="button" class="btn ' + (principal ? "btn-primary" : "btn-ghost") + '" id="bt-suivant">' + esc(suivant) + "</button></div>";
@@ -319,7 +322,7 @@
   function formulaire() {
     const liste = billets();
     const champ = (id, label, extra = "", val = "") => '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" name="' + id + '" value="' + esc(val) + '" ' + extra + "></div>";
-    $("bt-main").innerHTML = '<form class="ba-form bt-commande" id="bt-form" novalidate>' +
+    $("bt-main").innerHTML = tete(ev) + '<form class="ba-form bt-commande" id="bt-form" novalidate>' +
       '<div><button type="button" class="btn btn-ghost" id="bt-retour">← Modifier le choix des billets</button></div>' +
       '<fieldset><legend>Vos coordonnées</legend><div class="ba-duo">' +
         champ("bt-payeur-prenom", "Prénom", 'autocomplete="given-name" maxlength="80" required') + champ("bt-payeur-nom", "Nom", 'autocomplete="family-name" maxlength="80" required') + "</div>" +

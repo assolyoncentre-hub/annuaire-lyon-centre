@@ -11,15 +11,15 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "DM
 .hero { background: var(--page); color: var(--brand-ink); }
 .hero .wrap { padding-top: 28px; padding-bottom: 32px; }
 .bt-banniere { display: block; width: 100%; aspect-ratio: 3; margin: 0 0 20px; border-radius: 12px; object-fit: cover; }
-.bt-banniere + h2 { margin-top: 0; }
+.bt-banniere + h2, .bt-theme + .bt-page1 > h2:first-child { margin-top: 0; }
 .brand { font: 700 14px/1.2 Montserrat, sans-serif; letter-spacing: .16em; text-transform: uppercase; opacity: .9; }
 h1 { margin: 6px 0 8px; font: 700 clamp(34px, 7vw, 60px)/1 Phudu, Montserrat, sans-serif; text-transform: uppercase; letter-spacing: .01em; overflow-wrap: anywhere; }
 .sub { margin: 0; font-weight: 500; }
 main.wrap { padding-top: 24px; padding-bottom: 48px; }
 h2 { margin: 28px 0 12px; font: 700 13px/1 Montserrat, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--page); }
 .bt-carte { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
-.bt-presentation { margin: 0 0 12px; font-size: 18px; font-weight: 500; }
-.bt-presentation:last-child { margin-bottom: 0; }
+/* Thème : grand titre sous la bannière, sans carte, sur chaque étape */
+.bt-theme { margin: 0 0 20px; color: var(--text); font: 700 24px/1.25 Phudu, Montserrat, sans-serif; letter-spacing: 0; text-transform: none; white-space: pre-line; }
 .bt-description { margin: 0; white-space: pre-line; }
 .bt-infos { display: grid; gap: 8px; margin: 0; }
 .bt-infos dt { font: 600 12px/1.2 Montserrat, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
