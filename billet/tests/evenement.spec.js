@@ -91,3 +91,13 @@ test("bannière : tout en haut du contenu, pas dans le bandeau du haut", async (
   await expect(page.locator("#bt-main > :first-child")).toHaveClass("bt-banniere avec-theme");
   await expect(page.locator(".bt-banniere > .bt-theme")).toHaveText(/chorale/);
 });
+
+test("description d'un tarif : sauts de ligne gardés, le prix reste dans le cadre @mobile", async ({ ouvrir, page }) => {
+  const d = JSON.parse(JSON.stringify(data));
+  d.tarifs.find(t => t.id === "t1").description = "Offrez à une personne n'ayant pas les moyens de prendre un billet, la chance d'assister à la conférence !\nVotre billet sera attribué par nos soins.";
+  await ouvrir("?e=concert-de-noel", { data: d });
+  const desc = page.locator(".bt-tarif-desc").first();
+  expect(await desc.evaluate(x => getComputedStyle(x).whiteSpace)).toBe("pre-line");
+  const ligne = await page.locator(".bt-tarifs li").first().boundingBox(), plus = await page.getByRole("button", { name: "Un billet « Adulte » de plus" }).boundingBox();
+  expect(plus.x + plus.width).toBeLessThanOrEqual(ligne.x + ligne.width);
+});
