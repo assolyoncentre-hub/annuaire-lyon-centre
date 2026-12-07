@@ -84,14 +84,15 @@
       (e.presentation || e.description ? '<section class="bt-carte">' +
         (e.presentation ? '<p class="bt-presentation">' + esc(e.presentation) + "</p>" : "") +
         (e.description ? '<p class="bt-description">' + esc(e.description) + "</p>" : "") + "</section>" : "") +
-      (lieu.length || contact.length ? '<h2>Infos pratiques</h2><dl class="bt-carte bt-infos">' +
-        (lieu.length ? "<dt>Lieu</dt><dd>" + lieu.map(esc).join("<br>") + "</dd>" : "") +
-        (contact.length ? "<dt>Contact</dt><dd>" + contact.join("<br>") + "</dd>" : "") + "</dl>" : "") +
       '<h2 id="bt-billets-titre">Billets</h2>' + bandeau +
       (!e.tarifs.length ? '<p class="bt-etat">Aucun billet n\'est proposé pour le moment.</p>'
         : parFormules() && !formulesSimples() ? etapes()
         : (parFormules() ? listeFormules(choix) : listeTarifs(e.tarifs, choix, quantites)) +
-          (choix ? '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p><div class="bt-suite"><span id="bt-nb" class="bt-nb"></span><button type="button" class="btn btn-primary" id="bt-reserver">Réserver</button></div>' : ""));
+          (choix ? '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p><div class="bt-suite"><span id="bt-nb" class="bt-nb"></span><button type="button" class="btn btn-primary" id="bt-reserver">Réserver</button></div>' : "")) +
+      // Infos pratiques après les billets
+      (lieu.length || contact.length ? '<h2>Infos pratiques</h2><dl class="bt-carte bt-infos">' +
+        (lieu.length ? "<dt>Lieu</dt><dd>" + lieu.map(esc).join("<br>") + "</dd>" : "") +
+        (contact.length ? "<dt>Contact</dt><dd>" + contact.join("<br>") + "</dd>" : "") + "</dl>" : "");
     if (parFormules() && !formulesSimples()) return choix ? brancherEtapes() : dessinerEtape();
     if (!choix) return;
     const majNb = () => {
