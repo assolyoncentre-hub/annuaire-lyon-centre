@@ -16,8 +16,9 @@ Tout le module est identifiable et peut être retiré sans toucher au reste de l
   « Billetterie » de l'annuaire (`#billet`, `billet/onglet.js`) ; réservé aux gestionnaires de `billet.gestionnaires`
   (fonction `billet_mon_droit` : « toutes » ou « gestionnaire ») ; les administrateurs de l'annuaire n'y ont pas accès d'office. Adresses : `#nouvelle`, `#b/<id>` (la billetterie), `#b/<id>/catalogue`
   (tarifs, options, questions et codes promo ; une création mène directement à cette 2e étape), `#b/<id>/limites` (3e
-  étape « Jauges et limites » : jauge de l'événement, places des dates, quota des tarifs, quota
-  des options, dans un seul tableau : limite (4 chiffres au plus), vendues, restantes (compte tenu de la jauge et des dates de la formule) et
+  étape « Jauges et limites » : jauge totale de l'événement (seulement sans dates), places des dates (avec la case
+  « Afficher les places restantes des formules »), quota des tarifs, quota
+  des options, dans un seul tableau : limite (4 chiffres au plus), vendues, restantes (compte tenu des dates de la formule, ou de la jauge sans dates) et
   contrôles en direct : erreurs bloquantes (limite sous les ventes),
   avertissements (limite sans effet, places jamais vendables, formule complète à cause d'une date) ; ces quantités
   ne se saisissent plus ailleurs ; le maximum par commande d'un tarif n'est plus réglable dans l'interface : 50 billets par commande au plus).
@@ -61,14 +62,15 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 10. `10_billet_commande_50.sql` → `billet_commande_50` (jusqu'à 50 billets par commande au lieu de 20 : `billet_commander` reprise de la 5, seule la limite change ; exécutée le 7 décembre 2026 dans le SQL Editor)
 11. `11_billet_options_icone.sql` → `billet_options_icone` (icône facultative d'une option : colonne `options.icone`, nom d'une icône Lucide de `billet/icones.js` ; `billet_admin_option_enregistrer` et `billet_evenement` reprises en base avec un seul ajout chacune ; exécutée le 7 décembre 2026 dans le SQL Editor)
 12. `12_billet_droit_gestion.sql` → `billet_droit_gestion` (droit de l'onglet « Billetterie » : `billet.peut_gerer` et `billet_mon_droit` ne donnent plus rien d'office aux administrateurs de l'annuaire ; le compte qui a le droit « billetteries » (CLC) est inscrit gestionnaire de toutes les billetteries, adresse lue en base ; exécutée le 7 décembre 2026 dans le SQL Editor)
+13. `13_billet_jauge_sans_dates.sql` → `billet_jauge_sans_dates` (jauge totale seulement sans dates : remise à vide là où il y a des dates, déclencheur `jauge_sans_dates` qui refuse une jauge sur une billetterie avec dates (`billetteries_jauge_dates`), déclencheur `retirer_jauge` qui la remet à vide à l'ajout d'une date ; à exécuter)
 
 ### Dates et formules
 
 Les **dates** de l'événement (« Vendredi », « Samedi + Dimanche ») ont un début, une fin et un quota de places
 facultatif ; elles se règlent en tête de l'étape 2 (« Dates, tarifs et options »). Une **formule** (« Vendredi +
 Samedi + Dimanche ») regroupe des tarifs, avec un texte explicatif, et coche la ou les dates qu'elle couvre : chacun
-de ses billets prend une place sur chacune de ces dates. Le quota d'un tarif (« Quantité ») et la jauge de la
-billetterie restent des limites en plus.
+de ses billets prend une place sur chacune de ces dates. Le quota d'un tarif reste une limite en plus. Avec des dates, la jauge totale de la billetterie ne sert plus :
+masquée dans le back-office, ignorée par la page d'achat, refusée par la base (migration 13).
 Avec des formules, les tarifs se saisissent dans une **grille des prix** : un tarif par ligne (« Tarif normal », 
 « PMR »), une formule par colonne, le prix dans chaque case (vide : non proposé ; 0 : gratuit). Chaque case remplie est
 un tarif en base (nom de la ligne, formule de la colonne) ; « … » ouvre ses réglages (quota, description, prix libre).

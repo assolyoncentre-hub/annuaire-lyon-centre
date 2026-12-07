@@ -197,6 +197,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       if (v.presentation && v.presentation.length > 500) throw new Error("new row for relation \"billetteries\" violates check constraint \"billetteries_presentation_check\"");
       if (v.fin && v.debut && Date.parse(v.fin) < Date.parse(v.debut)) throw new Error("new row for relation \"billetteries\" violates check constraint \"billetteries_check\"");
       if (v.jauge != null && !(v.jauge > 0)) throw new Error("new row for relation \"billetteries\" violates check constraint \"billetteries_jauge_check\"");
+      if (v.jauge != null && S.dates.some(d => d.billetterie_id === v.id)) throw new Error("billetteries_jauge_dates");
       if (v.couleur && !/^#[0-9a-f]{6}$/.test(v.couleur)) throw new Error("new row for relation \"billetteries\" violates check constraint \"billetteries_couleur_check\"");
       if (!["brouillon", "public", "prive", "archive"].includes(v.etat)) throw new Error("new row for relation \"billetteries\" violates check constraint \"billetteries_etat_check\"");
       if (S.billetteries.some(x => x.slug === v.slug && x.id !== v.id)) throw new Error("Cette adresse est déjà prise par une autre billetterie.");
@@ -234,6 +235,8 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       if (type === "code") delete x.ordre;
       ENREGISTRER[type](b, x, p || {});
       if (ancien) Object.assign(ancien, x); else S[table].push(x);
+      // Comme le déclencheur jauge_sans_dates : une billetterie avec des dates n'a plus de jauge totale
+      if (type === "date" && !ancien) { const bb = S.billetteries.find(e => e.id === b); if (bb) bb.jauge = null; }
       return catalogue(b);
     },
     // Comme billet_admin_element_supprimer : seulement un élément qui n'a jamais servi

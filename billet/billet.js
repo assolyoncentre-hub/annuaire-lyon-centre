@@ -34,6 +34,8 @@
     $("bt-nom").textContent = e.nom;
   }
 
+  // Places restantes de l'événement (jauge totale) : seulement sans dates ; avec des dates, ce sont elles qui limitent
+  const placesEvt = () => (ev.formules.some(f => f.dates?.length) ? null : ev.places_restantes);
   // Combien de billets de ce tarif peut-on encore prendre (0 si complet), panier déduit ; f : sa formule
   function maxTarif(t, f = null) {
     if (t.complet || f?.complet) return 0;
@@ -41,7 +43,7 @@
     let m = Math.min(t.max_par_commande || MAX_COMMANDE, MAX_COMMANDE) - pris;
     if (t.restants != null) m = Math.min(m, t.restants - pris);
     if (f?.restants != null) m = Math.min(m, f.restants - panier.filter(l => (ev.tarifs.find(x => x.id === l.tarif_id)?.formule_id || "") === f.id).reduce((a, l) => a + l.n, 0));
-    if (ev.places_restantes != null) m = Math.min(m, ev.places_restantes - nbPanier());
+    if (placesEvt() != null) m = Math.min(m, placesEvt() - nbPanier());
     return Math.max(m, 0);
   }
   const ouverte = () => ev.vente === "ouverte" && ev.tarifs.some(t => maxTarif(t) > 0);
@@ -67,7 +69,7 @@
     const lieu = e.lieu ? [e.lieu.nom, e.lieu.adresse, [e.lieu.code_postal, e.lieu.ville].filter(Boolean).join(" ")].filter(Boolean) : [];
     const contact = [e.contact_email && '<a href="mailto:' + esc(e.contact_email) + '">' + esc(e.contact_email) + "</a>", e.contact_telephone && esc(e.contact_telephone)].filter(Boolean);
     const bandeau = VENTE[e.vente] ? '<p class="bt-bandeau ferme" id="bt-vente">' + esc(VENTE[e.vente](e)) + "</p>"
-      : e.places_restantes != null ? '<p class="bt-bandeau" id="bt-places">' + (e.places_restantes > 1 ? e.places_restantes + " places restantes" : e.places_restantes + " place restante") + "</p>" : "";
+      : placesEvt() != null ? '<p class="bt-bandeau" id="bt-places">' + (placesEvt() > 1 ? placesEvt() + " places restantes" : placesEvt() + " place restante") + "</p>" : "";
     const choix = ouverte();
     // Assistant : la commande en cours dans une colonne à droite (en dessous sur téléphone)
     const assistant = e.tarifs.length && parFormules() && !formulesSimples();
@@ -100,7 +102,7 @@
       const n = Object.values(quantites).reduce((a, b) => a + b, 0);
       if (!n) { erreurChoix("Choisissez au moins un billet."); document.querySelector(".bt-plus:not(:disabled)")?.focus(); return; }
       if (n > MAX_COMMANDE) return erreurChoix("Pas plus de " + MAX_COMMANDE + " billets par commande.");
-      if (ev.places_restantes != null && n > ev.places_restantes) return erreurChoix("Il ne reste que " + ev.places_restantes + " place(s).");
+      if (placesEvt() != null && n > placesEvt()) return erreurChoix("Il ne reste que " + placesEvt() + " place(s).");
       if (formulesSimples()) panier = Object.entries(quantites).filter(([, n]) => n > 0).map(([tarif_id, n]) => ({ tarif_id, options: [], n }));
       formulaire();
     });
@@ -189,7 +191,7 @@
     const n = nbPanier();
     if (!n) return erreurChoix("Choisissez une formule et au moins un billet.");
     if (n > MAX_COMMANDE) return erreurChoix("Pas plus de " + MAX_COMMANDE + " billets par commande.");
-    if (ev.places_restantes != null && n > ev.places_restantes) return erreurChoix("Il ne reste que " + ev.places_restantes + " place(s).");
+    if (placesEvt() != null && n > placesEvt()) return erreurChoix("Il ne reste que " + placesEvt() + " place(s).");
     formulaire();
   }
 

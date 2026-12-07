@@ -55,6 +55,14 @@ test("jauge atteinte : complet, et tarif épuisé marqué complet", async ({ ouv
   await expect(page.locator("#bt-tarifs li").nth(1).locator(".bt-prix")).toHaveText("Complet");
 });
 
+test("billetterie avec des dates : la jauge totale est ignorée", async ({ ouvrir, page }) => {
+  const d = JSON.parse(JSON.stringify(data));
+  d.billetteries.find(b => b.id === "b5").jauge = 3;
+  await ouvrir("?e=rassemblement-de-printemps", { data: d });
+  await expect(page.locator("#bt-vente")).toHaveCount(0);
+  await expect(page.locator("#bt-places")).toHaveCount(0);
+});
+
 test("vente pas encore ouverte, ou événement passé", async ({ ouvrir, page }) => {
   const d = JSON.parse(JSON.stringify(data));
   d.billetteries[0].vente_debut = new Date(Date.now() + 3 * 864e5).toISOString();

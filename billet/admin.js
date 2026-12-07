@@ -22,7 +22,7 @@
     const m = String(e?.message || e || "");
     const CONTRAINTES = { billetteries_slug_check: "L'adresse web ne doit contenir que des minuscules, des chiffres et des tirets (3 caractères au moins).",
       billetteries_nom_check: "Le nom est obligatoire (80 caractères au plus).", billetteries_presentation_check: "Le thème fait 500 caractères au plus.",
-      billetteries_jauge_check: "La jauge doit être un nombre positif.", billetteries_couleur_check: "La couleur n'est pas valide.",
+      billetteries_jauge_check: "La jauge doit être un nombre positif.", billetteries_jauge_dates: "Avec des dates, la jauge totale n'est plus utilisée : ce sont les places des dates qui limitent.", billetteries_couleur_check: "La couleur n'est pas valide.",
       billetteries_don_suggere_centimes_check: "Le don suggéré doit être positif.", '"billetteries_check"': "La fin doit être après le début.",
       tarifs_nom_check: "Le nom est obligatoire (80 caractères au plus).", options_nom_check: "Le nom est obligatoire (80 caractères au plus).",
       tarifs_description_check: "La description fait 250 caractères au plus.", options_description_check: "La description fait 250 caractères au plus.",
@@ -417,8 +417,9 @@
     });
   }
 
-  // Étape 3 : jauges et limites. Toutes les quantités dans un seul tableau : la jauge de l'événement, les places de chaque
-  // date, le quota et le maximum par commande de chaque tarif (par formule), le quota de chaque option. « Restantes » tient
+  // Étape 3 : jauges et limites. Toutes les quantités dans un seul tableau : la jauge totale (seulement pour une billetterie
+  // sans dates : avec des dates, ce sont elles qui limitent, et une jauge restée en base est remise à vide à l'enregistrement),
+  // les places de chaque date, le quota de chaque tarif (par formule), le quota de chaque option. « Restantes » tient
   // compte des limites du dessus (jauge, dates de la formule). Contrôles en direct : erreurs (enregistrement refusé) et
   // avertissements (limite sans effet, places jamais vendables, formule complète à cause d'une date).
   async function afficherLimites(id) {
@@ -441,10 +442,12 @@
       "</tr>";
     const groupe = (titre, lignes) => '<tbody><tr class="ba-l-groupe"><th scope="rowgroup" colspan="4">' + esc(titre) + "</th></tr>" + lignes + "</tbody>";
     $("ba-main").innerHTML = entete(b, "limites") +
-      '<p class="aide ba-g-aide">Toutes les limites de la billetterie. Vide : sans limite. « Restantes » tient compte des limites du dessus : jauge de l\'événement, places des dates de la formule.</p>' +
+      '<p class="aide ba-g-aide">Toutes les limites de la billetterie. Vide : sans limite. « Restantes » tient compte des limites du dessus : ' + (cat.dates.length ? "places des dates de la formule." : "jauge totale de l\'événement.") + "</p>" +
       '<div class="ba-g-cadre"><table class="ba-grille ba-limites"><thead><tr><th scope="col">Limite</th><th scope="col">Maximum</th><th scope="col" class="num">Vendues</th><th scope="col">Restantes</th></tr></thead>' +
-      groupe("Événement", ligne("jauge", "Jauge totale", b.billets || 0, b.jauge, { icone: "", affichee: !!b.places_restantes_affichees, libelleAffiche: "Afficher les places restantes" })) +
-      (cat.dates.length ? groupe("Dates", cat.dates.map(d => ligne("d:" + d.id, d.nom, d.prises || 0, d.places, { icone: "" })).join("")) : "") +
+      (cat.dates.length
+        ? groupe("Dates", '<tr class="ba-l-reglage"><td colspan="4"><label class="check ba-l-affiche"><input type="checkbox" data-affiche="jauge"' + (b.places_restantes_affichees ? " checked" : "") + "> Afficher les places restantes des formules</label></td></tr>" +
+          cat.dates.map(d => ligne("d:" + d.id, d.nom, d.prises || 0, d.places, { icone: "" })).join(""))
+        : groupe("Événement", ligne("jauge", "Jauge totale", b.billets || 0, b.jauge, { icone: "", affichee: !!b.places_restantes_affichees, libelleAffiche: "Afficher les places restantes" }))) +
       groupes.map(g => groupe(g.f ? "Tarifs · " + g.f.nom : cat.formules.length ? "Tarifs sans formule" : "Tarifs",
         g.ts.map(t => ligne("t:" + t.id, t.nom, t.vendus || 0, t.quantite_max, { icone: "", libelle: nomTarif(t), affichee: !!t.quantite_restante_affichee, libelleAffiche: "Afficher le reste" })).join(""))).join("") +
       (cat.options.length ? groupe("Options", cat.options.map(o => ligne("o:" + o.id, o.nom, o.choisies || 0, o.quantite_max, { icone: o.icone ? billetIcones.svg(o.icone, "ic-or") : "" })).join("")) : "") +
@@ -464,14 +467,11 @@
     const entier = v => v == null || (Number.isInteger(v) && v > 0);
     const reste = (lim, vendues) => (lim == null || !(lim > 0) ? null : Math.max(lim - vendues, 0));
     const jauge = valeurLimite("jauge"), resteJauge = reste(jauge, b.billets || 0);
-    const lignes = [{ cle: "jauge", vendues: b.billets || 0, lim: jauge, rest: resteJauge, par: "" }];
+    const lignes = cat.dates.length ? [] : [{ cle: "jauge", vendues: b.billets || 0, lim: jauge, rest: resteJauge, par: "" }];
     const dates = cat.dates.map(d => {
       const lim = valeurLimite("d:" + d.id), propre = reste(lim, d.prises || 0);
-      let rest = propre, par = "";
-      if (resteJauge != null && (rest == null || resteJauge < rest)) { rest = resteJauge; par = "limité par la jauge"; }
-      lignes.push({ cle: "d:" + d.id, vendues: d.prises || 0, lim, rest, par });
-      if (lim != null && jauge != null && lim > jauge) dire("d:" + d.id, "attention", "Plus de places que la jauge totale (" + jauge + ") : la jauge limitera d'abord.");
-      return { d, lim, propre, rest };
+      lignes.push({ cle: "d:" + d.id, vendues: d.prises || 0, lim, rest: propre, par: "" });
+      return { d, lim, propre };
     });
     const formulesSignalees = new Set();
     for (const t of cat.tarifs.filter(x => x.actif)) {

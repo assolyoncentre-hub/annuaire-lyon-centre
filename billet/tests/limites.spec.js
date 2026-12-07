@@ -13,21 +13,21 @@ test("jauges et limites : un seul tableau, restantes, erreurs et avertissements,
   const d = JSON.parse(JSON.stringify(data));
   // Deux billets « Samedi + Dimanche · Tarif normal » déjà vendus
   d.participants.push({ id: "px1", commande_id: "c1", tarif_id: "t11", etat: "valide" }, { id: "px2", commande_id: "c1", tarif_id: "t11", etat: "valide" });
+  // Une jauge totale restée en base : avec des dates, elle n'est plus affichée et part à vide à l'enregistrement
+  d.billetteries.find(b => b.id === "b5").jauge = 700;
   await ouvrirAdmin("#b/b5/limites", { data: d });
   await expect(page.locator('.ba-onglets a[aria-current="page"]')).toHaveText("3. Jauges et limites");
-  await expect(page.locator(".ba-l-groupe th")).toHaveText(["Événement", "Dates", "Tarifs · Samedi + Dimanche", "Tarifs · Vendredi + Samedi + Dimanche", "Tarifs · Vendredi seul", "Options"]);
-  // Restantes : sans jauge, chaque tarif est limité par les places de ses dates
-  await expect(ligne(page, "jauge").locator(".ba-l-n")).toHaveText("Sans limite");
+  await expect(page.locator(".ba-l-groupe th")).toHaveText(["Dates", "Tarifs · Samedi + Dimanche", "Tarifs · Vendredi + Samedi + Dimanche", "Tarifs · Vendredi seul", "Options"]);
+  // Pas de jauge totale avec des dates ; l'affichage des places restantes porte sur les formules
+  await expect(ligne(page, "jauge")).toHaveCount(0);
+  await expect(page.getByLabel("Afficher les places restantes des formules")).toBeChecked();
+  // Restantes : chaque tarif est limité par les places de ses dates
+  await expect(ligne(page, "d:d2").locator(".ba-l-n")).toHaveText("298");
   await expect(ligne(page, "t:t17").locator(".ba-l-n")).toHaveText("4");
   await expect(ligne(page, "t:t17").locator(".ba-l-par")).toHaveText("limité par « Vendredi »");
   await expect(ligne(page, "t:t11").locator("td.num")).toHaveText("2");
   expect(await audit(page)).toEqual([]);
 
-  // Jauge de 200 : la date de 300 places devient sans effet
-  await page.getByLabel("Limite : Jauge totale").fill("200");
-  await expect(ligne(page, "d:d2").locator(".ba-l-msg")).toHaveText("Plus de places que la jauge totale (200) : la jauge limitera d'abord.");
-  await expect(ligne(page, "d:d2").locator(".ba-l-n")).toHaveText("200");
-  await expect(ligne(page, "d:d2").locator(".ba-l-par")).toHaveText("limité par la jauge");
   // Erreurs : quota plus bas que les ventes ; le maximum par commande ne se règle plus ici
   await expect(page.getByLabel(/^Maximum par commande/)).toHaveCount(0);
   // Colonnes : la limite, puis les vendues
@@ -48,11 +48,29 @@ test("jauges et limites : un seul tableau, restantes, erreurs et avertissements,
   await page.getByRole("button", { name: "Enregistrer les limites" }).click();
   await expect(page.locator("#ba-toast")).toHaveText("Limites enregistrées");
   const S = await page.evaluate(() => window.__billetS);
-  expect(S.billetteries.find(b => b.id === "b5").jauge).toBe(200);
+  expect(S.billetteries.find(b => b.id === "b5").jauge).toBe(null);
   expect(S.tarifs.find(t => t.id === "t11")).toMatchObject({ quantite_max: 10, quantite_restante_affichee: true });
   // Seul ce qui a changé est envoyé
   expect((await appels(page, "adminElementEnregistrer")).map(c => c.arg.id)).toEqual(["t11"]);
-  await expect(page.getByLabel("Limite : Jauge totale")).toHaveValue("200");
+  expect((await appels(page, "adminEnregistrer")).map(c => c.arg.p)).toEqual([{ jauge: null }]);
+  // La base refuse une jauge sur une billetterie qui a des dates
+  expect(await page.evaluate(() => window.__billetApi.adminEnregistrer("b5", { jauge: 100 }).then(() => "ok", e => e.message))).toBe("billetteries_jauge_dates");
+});
+
+test("jauge totale : seulement pour une billetterie sans dates @mobile", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#b/b1/limites");
+  await expect(page.locator(".ba-l-groupe th").first()).toHaveText("Événement");
+  await expect(page.getByLabel("Limite : Jauge totale")).toHaveValue("120");
+  await expect(page.getByLabel("Afficher les places restantes : Jauge totale")).toBeChecked();
+  // Un quota de tarif plus grand que la jauge est sans effet ; le tarif est limité par la jauge
+  await page.getByLabel("Limite : Adulte").fill("300");
+  await expect(ligne(page, "t:t1").locator(".ba-l-msg")).toHaveText("Quota supérieur à la jauge totale (120) : sans effet.");
+  await expect(ligne(page, "t:t1").locator(".ba-l-par")).toHaveText("limité par la jauge");
+  expect(await audit(page)).toEqual([]);
+  await page.getByLabel("Limite : Jauge totale").fill("150");
+  await page.getByRole("button", { name: "Enregistrer les limites" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Limites enregistrées");
+  expect(await page.evaluate(() => window.__billetS.billetteries.find(b => b.id === "b1").jauge)).toBe(150);
 });
 
 test("jauges et limites : places jamais vendables, formule complète à cause d'une date", async ({ ouvrirAdmin, page }) => {

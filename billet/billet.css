@@ -293,6 +293,7 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 .ba-limites input[aria-invalid="true"] { border-color: var(--alerte); }
 .ba-l-affiche { display: flex; gap: 6px; align-items: center; margin: 6px 0 0; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .ba-grille .ba-l-affiche input { width: auto; margin: 0; padding: 0; }
+.ba-l-reglage .ba-l-affiche { margin: 0; }
 /* Limite : 4 chiffres au plus (9999), le champ n'est pas plus large */
 .ba-limites .ba-l-champ { width: calc(4ch + 52px); font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) { .ba-limites tbody th { min-width: 120px; } }
@@ -316,5 +317,5 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
   .ba-limites tr[data-ligne] > th { grid-column: 1 / -1; min-width: 0; }
   .ba-limites tr[data-ligne] > td:empty { display: none; }
   .ba-limites td[data-l]::before { content: attr(data-l); display: block; margin-bottom: 4px; font: 600 11px/1.2 Montserrat, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-  .ba-limites .ba-l-groupe th { display: block; }
+  .ba-limites .ba-l-groupe th, .ba-limites .ba-l-reglage td { display: block; }
 }
