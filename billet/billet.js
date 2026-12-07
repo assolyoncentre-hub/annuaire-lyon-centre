@@ -256,8 +256,10 @@
       // Rien de choisi : « Suivant » si la formule propose des options
       const libelle = () => (derniereEtape() ? AUTRES : "Suivant");
       zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-tarif"><legend id="bt-etape-tarif-titre">Billetterie : choisissez vos billets · ' + esc(f.nom) + "</legend>" + listeTarifs(ts, true, etape.quantites, f) + "</fieldset>" +
-        nav(true, libelle());
-      brancherCompteurs(zone, (id, n) => { etape.quantites[id] = n; erreurChoix(""); $("bt-suivant").textContent = libelle(); dessinerPanier(); });
+        nav(true, libelle(), !derniereEtape());
+      // « Ajouter d'autres billets » en bouton secondaire : « Commander » (Votre commande) est le bouton principal
+      const majSuivant = () => { const b = $("bt-suivant"); b.textContent = libelle(); b.classList.toggle("btn-primary", !derniereEtape()); b.classList.toggle("btn-ghost", derniereEtape()); };
+      brancherCompteurs(zone, (id, n) => { etape.quantites[id] = n; erreurChoix(""); majSuivant(); dessinerPanier(); });
       $("bt-precedent").addEventListener("click", () => allerA(1));
       $("bt-suivant").addEventListener("click", () => {
         if (!tarifsChoisis(f).length) { erreurChoix("Choisissez au moins un billet."); zone.querySelector(".bt-plus:not(:disabled)")?.focus(); return; }
@@ -274,7 +276,7 @@
         Array.from({ length: n + 1 }, (_, i) => '<option value="' + i + '"' + (v === i ? " selected" : "") + ">" + i + (i ? " sur " + n : "") + "</option>").join("") + "</select></span></li>";
     }));
     zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-options"><legend id="bt-etape-options-titre">Billetterie : choisissez vos options · ' + esc(f.nom) + '</legend><ul class="bt-tarifs" aria-labelledby="bt-etape-options-titre">' + lignesOptions.join("") + "</ul></fieldset>" +
-      nav(true, AUTRES);
+      nav(true, AUTRES, false);
     zone.querySelectorAll(".bt-qte-option").forEach(s => s.addEventListener("change", () => { etape.options[s.dataset.cle] = +s.value; dessinerPanier(); }));
     $("bt-precedent").addEventListener("click", () => allerA(2));
     $("bt-suivant").addEventListener("click", ajouterAuPanier);

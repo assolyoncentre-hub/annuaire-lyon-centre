@@ -88,7 +88,8 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(page.locator("#bt-panier").getByRole("button", { name: "Commander" })).toBeVisible();
   await expect(page.locator("#bt-panier .bt-securise")).toBeVisible();
   await expect(page.locator("#bt-suivant")).toHaveText("Ajouter d'autres billets");
-  await expect(page.locator("#bt-suivant")).toHaveClass(/btn-primary/);
+  await expect(page.locator("#bt-suivant")).toHaveClass(/btn-ghost/);
+  await expect(page.locator("#bt-suivant")).not.toHaveClass(/btn-primary/);
   await page.getByRole("button", { name: "Ajouter d'autres billets" }).click();
   // Retour à la page 1, avec le panier
   await expect(page.getByRole("heading", { name: "Votre commande" })).toBeFocused();
@@ -306,11 +307,13 @@ test("« Commander » dès la dernière étape : la sélection en cours part au 
   // Des options suivent : pas encore de « Commander »
   await quantite(page, "Tarif normal", 2);
   await expect(page.locator("#bt-suivant")).toHaveText("Suivant");
+  await expect(page.locator("#bt-suivant")).toHaveClass(/btn-primary/);
   await expect(page.locator("#bt-panier").getByRole("button", { name: "Commander" })).toHaveCount(0);
   // Seulement des billets sans option : l'étape 2 est la dernière
   await quantite(page, "Tarif normal", 0);
   await quantite(page, "Tarif moins de 30 ans", 1);
   await expect(page.locator("#bt-suivant")).toHaveText("Ajouter d'autres billets");
+  await expect(page.locator("#bt-suivant")).toHaveClass(/btn-ghost/);
   await page.locator("#bt-panier").getByRole("button", { name: "Commander" }).click();
   await expect(page.locator(".bt-billet > legend")).toHaveText(["Billet 1 · Samedi + Dimanche · Tarif moins de 30 ans"]);
 });
