@@ -25,6 +25,9 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(page.locator(".bt-qte")).toHaveCount(0);
   // Assistant : rien de choisi, pas encore de « Votre commande » ; « Suivant » exige une formule
   await expect(page.locator("#bt-panier")).toBeHidden();
+  // Un seul titre à l'étape 1 (pas de « Billets » au-dessus)
+  await expect(page.locator("#bt-etape-formule legend")).toHaveText("Billetterie : choisissez votre formule");
+  await expect(page.locator("#bt-billets-titre")).toHaveCount(0);
   // Infos pratiques dans la colonne de droite, au format de « Votre commande » (1re étape seulement)
   const infos = page.locator(".bt-cote .bt-infos-cote");
   await expect(infos.getByRole("heading", { name: "Infos pratiques" })).toBeVisible();
@@ -40,11 +43,11 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await page.getByRole("button", { name: "← Précédent" }).click();
   await expect(infos).toBeVisible();
   await page.getByRole("button", { name: "Suivant" }).click();
-  await expect(page.locator("#bt-etape-tarif legend")).toHaveText("2. Choisissez vos billets · Samedi + Dimanche");
+  await expect(page.locator("#bt-etape-tarif legend")).toHaveText("Billetterie : choisissez vos billets · Samedi + Dimanche");
   await expect(page.locator("#bt-etape-formule")).toHaveCount(0);
   // Le thème reste en tête ; titre « Billets » et infos pratiques seulement sur la 1re étape
   await expect(page.locator(".bt-theme")).toHaveText("Trois jours de louange, d'enseignements et de rencontres.");
-  await expect(page.locator("#bt-billets-titre")).toBeHidden();
+  await expect(page.locator("#bt-billets-titre")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Un billet « Tarif normal » de plus" })).toBeFocused();
   await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Choisissez au moins un billet.");
@@ -77,7 +80,7 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
 
   // Page 3 : le Carré Or sur une partie des billets
   await page.getByRole("button", { name: "Suivant" }).click();
-  await expect(page.locator("#bt-etape-options legend")).toHaveText("3. Options · Samedi + Dimanche");
+  await expect(page.locator("#bt-etape-options legend")).toHaveText("Billetterie : choisissez vos options · Samedi + Dimanche");
   await expect(page.locator("#bt-etape-tarif")).toHaveCount(0);
   await page.getByLabel("Billets « Tarif normal » avec « Carré Or »").selectOption("1");
   expect(await audit(page)).toEqual([]);

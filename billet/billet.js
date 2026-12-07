@@ -75,7 +75,8 @@
     const gauche =
       // Description, titre « Billets » et infos pratiques : sur la 1re étape seulement
       (e.description ? '<section class="bt-carte bt-page1"><p class="bt-description">' + esc(e.description) + "</p></section>" : "") +
-      '<div class="bt-page1"><h2 id="bt-billets-titre">Billets</h2>' + bandeau + "</div>" +
+      // (assistant : pas de titre « Billets », chaque étape a le sien, « Billetterie : choisissez votre formule »)
+      '<div class="bt-page1">' + (assistant ? "" : '<h2 id="bt-billets-titre">Billets</h2>') + bandeau + "</div>" +
       (!e.tarifs.length ? '<p class="bt-etat">Aucun billet n\'est proposé pour le moment.</p>'
         : parFormules() && !formulesSimples() ? etapes()
         : (parFormules() ? listeFormules(choix) : listeTarifs(e.tarifs, choix, quantites)) +
@@ -229,7 +230,7 @@
       const choix = ev.vente === "ouverte";
       const prixMin = f => { const p = tarifsDe(f).map(t => (t.type === "fixe" ? t.montant_centimes : t.type === "libre" ? t.minimum_centimes || 0 : 0)); return p.length ? Math.min(...p) : null; };
       const prixFormule = f => { const ts = tarifsDe(f), m = prixMin(f); if (m == null) return ""; if (ts.length === 1) return prix(ts[0]); return m ? "À partir de " + euros(m) : "À partir de 0 €"; };
-      zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-formule"><legend>1. Choisissez votre formule</legend><div class="bt-formules">' + formules().map(f => {
+      zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-formule"><legend>Billetterie : choisissez votre formule</legend><div class="bt-formules">' + formules().map(f => {
         const plein = f.complet || (choix && !tarifsDe(f).some(t => maxTarif(t, f) > 0)), ferme = !choix || plein;
         return '<label class="bt-formule' + (ferme ? " ferme" : "") + '"><input type="radio" name="bt-formule" value="' + esc(f.id) + '"' + (ferme ? " disabled" : "") + (etape.formule === f.id && !ferme ? " checked" : "") + ">" +
           '<span class="bt-formule-corps"><span class="bt-formule-tete"><span class="bt-formule-nom">' + esc(f.nom) + "</span>" +
@@ -254,7 +255,7 @@
     if (etape.page === 2) {
       // Rien de choisi : « Suivant » si la formule propose des options
       const libelle = () => (derniereEtape() ? AUTRES : "Suivant");
-      zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-tarif"><legend id="bt-etape-tarif-titre">2. Choisissez vos billets · ' + esc(f.nom) + "</legend>" + listeTarifs(ts, true, etape.quantites, f) + "</fieldset>" +
+      zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-tarif"><legend id="bt-etape-tarif-titre">Billetterie : choisissez vos billets · ' + esc(f.nom) + "</legend>" + listeTarifs(ts, true, etape.quantites, f) + "</fieldset>" +
         nav(true, libelle());
       brancherCompteurs(zone, (id, n) => { etape.quantites[id] = n; erreurChoix(""); $("bt-suivant").textContent = libelle(); dessinerPanier(); });
       $("bt-precedent").addEventListener("click", () => allerA(1));
@@ -272,7 +273,7 @@
         '<span class="bt-droite"><select class="bt-qte bt-qte-option" data-cle="' + esc(t.id + ":" + o.id) + '" aria-label="Billets « ' + esc(t.nom) + " » avec « " + esc(o.nom) + ' »">' +
         Array.from({ length: n + 1 }, (_, i) => '<option value="' + i + '"' + (v === i ? " selected" : "") + ">" + i + (i ? " sur " + n : "") + "</option>").join("") + "</select></span></li>";
     }));
-    zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-options"><legend id="bt-etape-options-titre">3. Options · ' + esc(f.nom) + '</legend><ul class="bt-tarifs" aria-labelledby="bt-etape-options-titre">' + lignesOptions.join("") + "</ul></fieldset>" +
+    zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-options"><legend id="bt-etape-options-titre">Billetterie : choisissez vos options · ' + esc(f.nom) + '</legend><ul class="bt-tarifs" aria-labelledby="bt-etape-options-titre">' + lignesOptions.join("") + "</ul></fieldset>" +
       nav(true, AUTRES);
     zone.querySelectorAll(".bt-qte-option").forEach(s => s.addEventListener("change", () => { etape.options[s.dataset.cle] = +s.value; dessinerPanier(); }));
     $("bt-precedent").addEventListener("click", () => allerA(2));
