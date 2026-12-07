@@ -69,7 +69,10 @@
     const bandeau = VENTE[e.vente] ? '<p class="bt-bandeau ferme" id="bt-vente">' + esc(VENTE[e.vente](e)) + "</p>"
       : e.places_restantes != null ? '<p class="bt-bandeau" id="bt-places">' + (e.places_restantes > 1 ? e.places_restantes + " places restantes" : e.places_restantes + " place restante") + "</p>" : "";
     const choix = ouverte();
-    $("bt-main").innerHTML = tete(e) +
+    // Assistant : la commande en cours dans une colonne à droite (en dessous sur téléphone)
+    const assistant = e.tarifs.length && parFormules() && !formulesSimples();
+    document.body.classList.toggle("bt-large", !!assistant);
+    const gauche =
       // Description, titre « Billets » et infos pratiques : sur la 1re étape seulement
       (e.description ? '<section class="bt-carte bt-page1"><p class="bt-description">' + esc(e.description) + "</p></section>" : "") +
       '<div class="bt-page1"><h2 id="bt-billets-titre">Billets</h2>' + bandeau + "</div>" +
@@ -81,7 +84,9 @@
       (lieu.length || contact.length ? '<div class="bt-page1"><h2>Infos pratiques</h2><dl class="bt-carte bt-infos">' +
         (lieu.length ? "<dt>Lieu</dt><dd>" + lieu.map(esc).join("<br>") + "</dd>" : "") +
         (contact.length ? "<dt>Contact</dt><dd>" + contact.join("<br>") + "</dd>" : "") + "</dl></div>" : "");
-    if (parFormules() && !formulesSimples()) return choix ? brancherEtapes() : dessinerEtape();
+    $("bt-main").innerHTML = tete(e) + (assistant ? '<div class="bt-colonnes"><div class="bt-gauche">' + gauche + "</div>" +
+      '<aside class="bt-carte bt-commande-cote" id="bt-panier" aria-labelledby="bt-panier-titre" hidden></aside></div>' : gauche);
+    if (assistant) return choix ? brancherEtapes() : dessinerEtape();
     if (!choix) return;
     const majNb = () => {
       const n = Object.values(quantites).reduce((a, b) => a + b, 0);
@@ -159,23 +164,21 @@
   }
 
   // Parcours en assistant, une page par étape : 1. formule, 2. tarifs de la formule, 3. options (s'il y en a),
-  // puis « Ajouter au panier » ramène à la page 1 avec le panier ; « Réserver » mène au formulaire
+  // puis « Ajouter au panier » ramène à la page 1 ; « Votre commande », à droite, fait l'addition et mène au formulaire (« Continuer »)
   function etapes() {
-    return '<div id="bt-assistant"></div>' +
-      '<section class="bt-carte bt-panier" id="bt-panier" aria-labelledby="bt-panier-titre" hidden></section>' +
-      '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p><p class="sr" id="bt-annonce" role="status"></p>' +
-      '<div class="bt-suite" id="bt-reservation" hidden><span id="bt-nb" class="bt-nb"></span><button type="button" class="btn btn-primary" id="bt-reserver">Réserver</button></div>';
+    return '<div id="bt-assistant"></div><p class="ba-erreur" id="bt-erreur" role="alert" hidden></p><p class="sr" id="bt-annonce" role="status"></p>';
   }
 
-  function brancherEtapes() {
-    $("bt-reserver").addEventListener("click", () => {
-      const n = nbPanier();
-      if (!n) return erreurChoix("Choisissez une formule et au moins un billet.");
-      if (n > MAX_COMMANDE) return erreurChoix("Pas plus de " + MAX_COMMANDE + " billets par commande.");
-      if (ev.places_restantes != null && n > ev.places_restantes) return erreurChoix("Il ne reste que " + ev.places_restantes + " place(s).");
-      formulaire();
-    });
-    dessinerEtape(); dessinerPanier();
+  function brancherEtapes() { dessinerEtape(); dessinerPanier(); }
+
+  // « Continuer » : la sélection en cours rejoint le panier, puis le formulaire
+  function continuer() {
+    if (selection().length && !ajouterAuPanier()) return;
+    const n = nbPanier();
+    if (!n) return erreurChoix("Choisissez une formule et au moins un billet.");
+    if (n > MAX_COMMANDE) return erreurChoix("Pas plus de " + MAX_COMMANDE + " billets par commande.");
+    if (ev.places_restantes != null && n > ev.places_restantes) return erreurChoix("Il ne reste que " + ev.places_restantes + " place(s).");
+    formulaire();
   }
 
   const formuleChoisie = () => formules().find(x => x.id === etape.formule) || null;
@@ -215,7 +218,7 @@
           (f.restants != null && !f.complet ? '<span class="bt-reste">' + f.restants + (f.restants > 1 ? " places restantes" : " place restante") + "</span>" : "") +
           "</span></label>";
       }).join("") + "</div></fieldset>" +
-        // Avec un panier déjà rempli, « Réserver » reste le bouton principal
+        // Avec un panier déjà rempli, « Continuer » (Votre commande) reste le bouton principal
         (choix ? nav(false, "Suivant", !nbPanier()) : "");
       zone.querySelectorAll("input[name=bt-formule]").forEach(r => r.addEventListener("change", () => {
         if (etape.formule !== r.value) etape = { page: 1, formule: r.value, quantites: {}, options: {} };
@@ -233,7 +236,7 @@
       const libelle = () => ((tarifsChoisis(f).length ? avecOptions(f) : ts.some(t => optionsLibres(t).length)) ? "Suivant" : "Ajouter au panier");
       zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-tarif"><legend id="bt-etape-tarif-titre">2. Choisissez vos billets · ' + esc(f.nom) + "</legend>" + listeTarifs(ts, true, etape.quantites, f) + "</fieldset>" +
         nav(true, libelle());
-      brancherCompteurs(zone, (id, n) => { etape.quantites[id] = n; erreurChoix(""); $("bt-suivant").textContent = libelle(); });
+      brancherCompteurs(zone, (id, n) => { etape.quantites[id] = n; erreurChoix(""); $("bt-suivant").textContent = libelle(); dessinerPanier(); });
       $("bt-precedent").addEventListener("click", () => allerA(1));
       $("bt-suivant").addEventListener("click", () => {
         if (!tarifsChoisis(f).length) { erreurChoix("Choisissez au moins un billet."); zone.querySelector(".bt-qte")?.focus(); return; }
@@ -251,16 +254,16 @@
     }));
     zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-options"><legend id="bt-etape-options-titre">3. Options · ' + esc(f.nom) + '</legend><ul class="bt-tarifs" aria-labelledby="bt-etape-options-titre">' + lignesOptions.join("") + "</ul></fieldset>" +
       nav(true, "Ajouter au panier");
-    zone.querySelectorAll(".bt-qte-option").forEach(s => s.addEventListener("change", () => { etape.options[s.dataset.cle] = +s.value; }));
+    zone.querySelectorAll(".bt-qte-option").forEach(s => s.addEventListener("change", () => { etape.options[s.dataset.cle] = +s.value; dessinerPanier(); }));
     $("bt-precedent").addEventListener("click", () => allerA(2));
     $("bt-suivant").addEventListener("click", ajouterAuPanier);
   }
   function annoncer(msg) { const a = $("bt-annonce"); if (a) { a.textContent = ""; setTimeout(() => { a.textContent = msg; }, 50); } }
 
   // La sélection de l'assistant passe au panier : une ligne par tarif et par combinaison d'options ; retour à la page 1
-  function ajouterAuPanier() {
+  function selection() {
     const f = formuleChoisie();
-    if (!f) return false;
+    if (!f) return [];
     const ajout = [];
     for (const t of tarifsDe(f)) {
       const n = etape.quantites[t.id] || 0;
@@ -270,6 +273,11 @@
         if (l) l.n++; else ajout.push({ tarif_id: t.id, options, n: 1 });
       }
     }
+    return ajout;
+  }
+  function ajouterAuPanier() {
+    if (!formuleChoisie()) return false;
+    const ajout = selection();
     const n = ajout.reduce((a, l) => a + l.n, 0);
     if (!n) { erreurChoix("Choisissez au moins un billet."); return false; }
     if (nbPanier() + n > MAX_COMMANDE) { erreurChoix("Pas plus de " + MAX_COMMANDE + " billets par commande."); return false; }
@@ -281,33 +289,37 @@
     erreurChoix("");
     dessinerEtape(); dessinerPanier();
     $("bt-panier-titre")?.focus();
-    annoncer(n > 1 ? n + " billets ajoutés au panier." : "1 billet ajouté au panier.");
+    annoncer(n > 1 ? n + " billets ajoutés à la commande." : "1 billet ajouté à la commande.");
     return true;
   }
 
+  // « Votre commande » : le panier (lignes qu'on peut retirer) plus la sélection en cours, le total et « Continuer ».
+  // Affichée dès qu'il y a un billet ; sur ordinateur, aussi vide à partir de l'étape 2 (la colonne ne saute pas)
   function dessinerPanier() {
     const s = $("bt-panier");
-    const n = nbPanier();
-    $("bt-nb").textContent = n ? (n > 1 ? n + " billets dans le panier" : "1 billet dans le panier") : "";
-    // Pendant les pages 2 et 3 de l'assistant, le panier et « Réserver » s'effacent
-    s.hidden = !n || etape.page !== 1;
-    $("bt-reservation").hidden = s.hidden;
-    if (!n) { s.innerHTML = ""; return; }
+    if (!s) return;
+    const lignes = [...panier.map((l, i) => ({ ...l, i })), ...selection()];
+    s.hidden = !lignes.length && etape.page === 1;
+    s.classList.toggle("vide", !lignes.length);
     let total = 0;
-    s.innerHTML = '<h2 id="bt-panier-titre" tabindex="-1">Votre panier</h2><ul>' + panier.map((l, i) => {
+    s.innerHTML = '<h2 id="bt-panier-titre" tabindex="-1">Votre commande</h2>' + (lignes.length ? "<ul>" + lignes.map(l => {
       const t = ev.tarifs.find(x => x.id === l.tarif_id), os = ev.options.filter(o => l.options.includes(o.id) || (o.obligatoire && o.tarif_ids.includes(t.id)));
       const unitaire = (t.type === "fixe" ? t.montant_centimes : t.type === "libre" ? t.minimum_centimes || 0 : 0) + os.reduce((a, o) => a + o.prix_centimes, 0);
       total += unitaire * l.n;
-      const libelle = l.n + " × " + nomComplet(t);
-      return "<li><span>" + esc(libelle) + (os.length ? '<span class="bt-tarif-desc">+ ' + os.map(o => esc(o.nom)).join(", ") + "</span>" : "") + "</span>" +
-        '<span class="bt-droite"><span>' + esc(t.type === "libre" ? "dès " + euros(unitaire * l.n) : euros(unitaire * l.n)) + "</span>" +
-        '<button type="button" class="btn btn-ghost bt-retirer" data-i="' + i + '" aria-label="Retirer ' + esc(libelle) + '">Retirer</button></span></li>';
-    }).join("") + '</ul><p class="bt-total"><span>Total</span><strong id="bt-panier-total">' + esc(euros(total)) + "</strong></p>";
+      const libelle = nomComplet(t) + "\u00a0×\u00a0" + l.n;
+      return '<li><span class="bt-cmd-nom">' + esc(libelle) + (os.length ? '<span class="bt-tarif-desc">+ ' + os.map(o => esc(o.nom)).join(", ") + "</span>" : "") +
+        (l.i != null ? '<button type="button" class="bt-retirer" data-i="' + l.i + '" aria-label="Retirer ' + esc(libelle) + '">Retirer</button>' : "") + "</span>" +
+        '<span class="bt-cmd-prix">' + esc(t.type === "libre" ? "dès " + euros(unitaire * l.n) : euros(unitaire * l.n)) + "</span></li>";
+    }).join("") + "</ul>" : '<p class="bt-cmd-vide">Choisissez vos billets : ils s\'ajouteront ici.</p>') +
+      '<p class="bt-total"><span>Total</span><strong id="bt-panier-total">' + esc(euros(total)) + "</strong></p>" +
+      '<button type="button" class="btn btn-primary bt-continuer" id="bt-continuer">Continuer</button>' +
+      '<p class="bt-securise"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Paiement sécurisé</p>';
+    $("bt-continuer").addEventListener("click", continuer);
     s.querySelectorAll(".bt-retirer").forEach(b => b.addEventListener("click", () => {
       panier.splice(+b.dataset.i, 1);
       dessinerPanier(); dessinerEtape();
-      annoncer("Retiré du panier.");
-      ($("bt-panier-titre") || document.querySelector("input[name=bt-formule]:not(:disabled)"))?.focus();
+      annoncer("Retiré de la commande.");
+      ($("bt-panier") && !$("bt-panier").hidden ? $("bt-panier-titre") : document.querySelector("input[name=bt-formule]:not(:disabled)"))?.focus();
     }));
   }
 
@@ -337,6 +349,7 @@
   function formulaire() {
     const liste = billets();
     const champ = (id, label, extra = "", val = "") => '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" name="' + id + '" value="' + esc(val) + '" ' + extra + "></div>";
+    document.body.classList.remove("bt-large");
     $("bt-main").innerHTML = tete(ev) + '<form class="ba-form bt-commande" id="bt-form" novalidate>' +
       '<div><button type="button" class="btn btn-ghost" id="bt-retour">← Modifier le choix des billets</button></div>' +
       '<fieldset><legend>Vos coordonnées</legend><div class="ba-duo">' +
@@ -368,7 +381,7 @@
       '<div class="ba-actions"><button type="submit" class="btn btn-primary" id="bt-valider">Valider la commande</button></div>' +
       "</form>";
     const f = $("bt-form");
-    $("bt-retour").addEventListener("click", () => { afficher(); $("bt-reserver")?.focus(); });
+    $("bt-retour").addEventListener("click", () => { afficher(); ($("bt-reserver") || $("bt-continuer"))?.focus(); });
     // Questions liées à des options : visibles selon les options cochées
     const majQuestions = () => f.querySelectorAll(".bt-billet").forEach(fs => {
       const coches = [...fs.querySelectorAll("input[name^=opt-]:checked")].map(c => c.value);

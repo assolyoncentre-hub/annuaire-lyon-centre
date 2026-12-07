@@ -23,8 +23,8 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(cartes.nth(2)).toContainText("Vendredi seul");
   await expect(cartes.nth(2)).toContainText("4 places restantes");
   await expect(page.locator(".bt-qte")).toHaveCount(0);
-  // Assistant : sans panier, pas encore de « Réserver » ; « Suivant » exige une formule
-  await expect(page.getByRole("button", { name: "Réserver" })).toBeHidden();
+  // Assistant : rien de choisi, pas encore de « Votre commande » ; « Suivant » exige une formule
+  await expect(page.locator("#bt-panier")).toBeHidden();
   await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Choisissez une formule.");
 
@@ -45,6 +45,10 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await page.getByRole("button", { name: "Un billet « Tarif normal » de moins" }).click();
   await expect(page.getByLabel("Nombre de billets « Tarif normal »")).toHaveValue("2");
   await page.getByLabel("Nombre de billets « Tarif moins de 30 ans »").fill("1");
+  // « Votre commande », à droite, fait l'addition dès l'étape 2
+  await expect(page.getByRole("heading", { name: "Votre commande" })).toBeVisible();
+  await expect(page.locator("#bt-panier li")).toHaveText(["Samedi + Dimanche · Tarif normal × 2120 €", "Samedi + Dimanche · Tarif moins de 30 ans × 140 €"]);
+  await expect(page.locator("#bt-panier-total")).toHaveText("160 €");
   // Précédent garde le choix
   await page.getByRole("button", { name: "← Précédent" }).click();
   await expect(formule(page, "Samedi + Dimanche")).toBeChecked();
@@ -60,32 +64,29 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   expect(await audit(page)).toEqual([]);
   await page.getByRole("button", { name: "Ajouter au panier" }).click();
   // Retour à la page 1, avec le panier
-  await expect(page.getByRole("heading", { name: "Votre panier" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Votre commande" })).toBeFocused();
   await expect(formule(page, "Samedi + Dimanche")).not.toBeChecked();
   const lignes = page.locator("#bt-panier li");
   await expect(lignes).toHaveCount(3);
-  await expect(lignes.nth(0)).toContainText("1 × Samedi + Dimanche · Tarif normal+ Carré Or80 €");
-  await expect(lignes.nth(1)).toContainText("1 × Samedi + Dimanche · Tarif normal60 €");
-  await expect(lignes.nth(2)).toContainText("1 × Samedi + Dimanche · Tarif moins de 30 ans40 €");
+  await expect(lignes).toHaveText(["Samedi + Dimanche · Tarif normal × 1+ Carré OrRetirer80 €", "Samedi + Dimanche · Tarif normal × 1Retirer60 €",
+    "Samedi + Dimanche · Tarif moins de 30 ans × 1Retirer40 €"]);
   await expect(page.locator("#bt-panier-total")).toHaveText("180 €");
 
   // Une autre formule dans le même panier, sans Carré Or ; on peut retirer une ligne
   await formule(page, "Vendredi seul").check();
   await page.getByRole("button", { name: "Suivant" }).click();
-  await expect(page.locator("#bt-panier")).toBeHidden();
-  await expect(page.getByRole("button", { name: "Réserver" })).toBeHidden();
+  await expect(lignes).toHaveCount(3);
   await page.getByLabel("Nombre de billets « PMR »").fill("1");
   await page.getByRole("button", { name: "Suivant" }).click();
   await page.getByRole("button", { name: "Ajouter au panier" }).click();
   await expect(page.locator("#bt-panier-total")).toHaveText("195 €");
-  await page.getByRole("button", { name: "Retirer 1 × Samedi + Dimanche · Tarif moins de 30 ans" }).click();
+  await page.getByRole("button", { name: "Retirer Samedi + Dimanche · Tarif moins de 30 ans × 1" }).click();
   await expect(lignes).toHaveCount(3);
-  await expect(page.locator("#bt-nb")).toHaveText("3 billets dans le panier");
   await expect(page.locator("#bt-panier-total")).toHaveText("155 €");
   expect(await audit(page)).toEqual([]);
 
   // Formulaire : un bloc par billet, Carré Or déjà coché là où il a été choisi
-  await page.getByRole("button", { name: "Réserver" }).click();
+  await page.getByRole("button", { name: "Continuer" }).click();
   await expect(page.locator(".bt-billet > legend")).toHaveText(["Billet 1 · Samedi + Dimanche · Tarif normal", "Billet 2 · Samedi + Dimanche · Tarif normal", "Billet 3 · Vendredi seul · PMR"]);
   await expect(page.locator('.bt-billet[data-i="0"]').getByLabel(/Carré Or/)).toBeChecked();
   await expect(page.locator('.bt-billet[data-i="1"]').getByLabel(/Carré Or/)).not.toBeChecked();
@@ -93,7 +94,7 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   // Retour au choix : le panier est gardé
   await page.getByRole("button", { name: "← Modifier le choix des billets" }).click();
   await expect(page.locator("#bt-panier-total")).toHaveText("155 €");
-  await page.getByRole("button", { name: "Réserver" }).click();
+  await page.getByRole("button", { name: "Continuer" }).click();
 
   await page.getByLabel("Prénom", { exact: true }).fill("Jeanne");
   await page.getByLabel("Nom", { exact: true }).fill("Martin");

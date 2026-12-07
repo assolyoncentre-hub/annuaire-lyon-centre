@@ -188,13 +188,31 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 /* Assistant : « ← Précédent » à gauche, « Suivant » à droite */
 .bt-nav { justify-content: space-between; margin: 0 0 20px; }
 .bt-nav #bt-suivant { margin-left: auto; }
-.bt-panier { margin: 0 0 4px; }
-.bt-panier h2 { margin-top: 0; }
-.bt-panier h2:focus { outline: none; }
-.bt-panier ul { list-style: none; margin: 0; padding: 0; }
-.bt-panier li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+/* Assistant : la page s'élargit pour « Votre commande » à droite (en dessous sur téléphone) */
+.bt-large .wrap { max-width: 1060px; }
+.bt-colonnes { display: grid; gap: 24px; }
+@media (min-width: 900px) { .bt-colonnes { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
+  .bt-commande-cote { position: sticky; top: 16px; } }
+@media (max-width: 899px) { .bt-commande-cote.vide { display: none; } }
+.bt-gauche { min-width: 0; }
+.bt-gauche > :last-child { margin-bottom: 0; }
+.bt-commande-cote { padding: 22px 22px 16px; }
+.bt-commande-cote h2 { margin: 0 0 16px; color: var(--text); font: 700 24px/1.2 Phudu, Montserrat, sans-serif; letter-spacing: 0; text-transform: none; }
+.bt-commande-cote h2:focus { outline: none; }
+.bt-commande-cote ul { list-style: none; margin: 0; padding: 0 0 14px; border-bottom: 1px solid var(--border); }
+.bt-commande-cote li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; }
+.bt-cmd-nom { min-width: 0; }
+.bt-cmd-prix { flex: none; font: 700 15px/1.3 Montserrat, sans-serif; }
+.bt-cmd-vide { margin: 0; padding: 0 0 14px; border-bottom: 1px solid var(--border); color: var(--muted); }
+.bt-retirer { display: block; margin-top: 2px; padding: 0; border: 0; background: none; color: var(--muted); font: 500 13px/1.3 "DM Sans", system-ui, sans-serif; text-decoration: underline; cursor: pointer; }
+.bt-retirer:hover { color: var(--alerte); }
+.bt-commande-cote .bt-total { align-items: baseline; margin: 14px 0 16px; font: 500 16px/1.2 "DM Sans", system-ui, sans-serif; }
+.bt-commande-cote .bt-total strong { font: 700 30px/1 Phudu, Montserrat, sans-serif; }
+.bt-continuer { width: 100%; min-height: 46px; background: var(--page); font-size: 16px; }
+.bt-securise { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 12px 0 0; color: var(--muted); font-size: 14px; }
+.bt-securise svg { width: 18px; height: 18px; }
 .bt-retirer { padding: 6px 10px; font-size: 14px; }
-@media (max-width: 640px) { .bt-formule { padding: 14px 16px; } .bt-formule-tete { flex-wrap: wrap; } .bt-panier li { flex-wrap: wrap; } }
+@media (max-width: 640px) { .bt-formule { padding: 14px 16px; } .bt-formule-tete { flex-wrap: wrap; } }
 
 /* Grille des prix : tarifs × formules */
 .ba-g-aide { margin: 0 0 12px; font-size: 14px; color: var(--muted); }

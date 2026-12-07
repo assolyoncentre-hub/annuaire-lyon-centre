@@ -63,7 +63,8 @@ Une case vidée supprime le tarif, ou le désactive s'il a déjà des billets.
 Dès qu'une billetterie a des formules, la page publique passe en assistant, une page par étape avec « ← Précédent » /
 « Suivant » : 1. formule (sans ses dates, qui ne servent qu'aux quotas), 2. tarifs de la formule (quantités), 3. options
 proposées avec ces tarifs (« combien avec Carré Or ? », page sautée s'il n'y en a pas), « Ajouter au panier » ramène à la
-page 1 avec le panier ; le panier peut mêler plusieurs formules, puis « Réserver » mène au formulaire des participants. Si chaque formule n'a qu'un seul tarif, pas d'étapes : le nombre de billets se choisit directement sur chaque formule, puis « Réserver ». Sans
+page 1 ; à droite (en dessous sur téléphone), « Votre commande » fait l'addition dès l'étape 2 (panier et sélection en
+cours, total) et peut mêler plusieurs formules ; « Continuer » mène au formulaire des participants. Si chaque formule n'a qu'un seul tarif, pas d'étapes : le nombre de billets se choisit directement sur chaque formule, puis « Réserver ». Sans
 formule, la liste simple des tarifs reste.
 
 ## Retrait complet
