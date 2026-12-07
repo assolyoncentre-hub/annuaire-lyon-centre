@@ -19,6 +19,8 @@ test("événement public : présentation, infos pratiques et tarifs actifs @mobi
   await expect(page.locator(".bt-infos a")).toHaveAttribute("href", "mailto:billetterie@example.org");
   // 120 places, 2 billets vendus
   await expect(page.locator("#bt-places")).toHaveText("118 places restantes");
+  // Jusqu'à 50 billets par commande (sans maximum propre au tarif)
+  await expect(page.getByLabel("Nombre de billets « Adulte »")).toHaveAttribute("max", "50");
   const tarifs = page.locator("#bt-tarifs li");
   await expect(tarifs).toHaveCount(3); // l'ancien tarif, désactivé, n'apparaît pas
   await expect(tarifs.nth(0)).toContainText("Adulte");

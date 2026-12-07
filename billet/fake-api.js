@@ -318,7 +318,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("L'adresse e-mail du payeur n'est pas valide.");
       const parts = Array.isArray(p.participants) ? p.participants : [];
       if (!parts.length) throw new Error("Choisissez au moins un billet.");
-      if (parts.length > 20) throw new Error("Pas plus de 20 billets par commande.");
+      if (parts.length > 50) throw new Error("Pas plus de 50 billets par commande.");
       const nb = {};
       for (const x of parts) nb[x.tarif_id] = (nb[x.tarif_id] || 0) + 1;
       for (const [id, n] of Object.entries(nb)) {

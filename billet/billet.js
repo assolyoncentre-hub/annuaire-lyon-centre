@@ -11,7 +11,7 @@
   const heureFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
   const euros = c => (c / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: c % 100 ? 2 : 0 });
   const versCentimes = v => (String(v ?? "").trim() === "" ? null : Math.round(Number(String(v).replace(",", ".")) * 100));
-  const MAX_COMMANDE = 20;
+  const MAX_COMMANDE = 50;
   const q = new URLSearchParams(location.search);
   const slug = q.get("e"), jeton = q.get("k");
   let ev = null, quantites = {}, code = null, panier = [], etape = { page: 1, formule: null, quantites: {}, options: {} };
@@ -38,7 +38,7 @@
   function maxTarif(t, f = null) {
     if (t.complet || f?.complet) return 0;
     const pris = panier.length ? dansPanier(t) : 0;
-    let m = Math.min(t.max_par_commande || 10, MAX_COMMANDE) - pris;
+    let m = Math.min(t.max_par_commande || MAX_COMMANDE, MAX_COMMANDE) - pris;
     if (t.restants != null) m = Math.min(m, t.restants - pris);
     if (f?.restants != null) m = Math.min(m, f.restants - panier.filter(l => (ev.tarifs.find(x => x.id === l.tarif_id)?.formule_id || "") === f.id).reduce((a, l) => a + l.n, 0));
     if (ev.places_restantes != null) m = Math.min(m, ev.places_restantes - nbPanier());
