@@ -41,7 +41,8 @@
     if (t.complet || f?.complet) return 0;
     const pris = panier.length ? dansPanier(t) : 0;
     let m = Math.min(t.max_par_commande || MAX_COMMANDE, MAX_COMMANDE) - pris;
-    if (t.restants != null) m = Math.min(m, t.restants - pris);
+    // Le reste d'un tarif est commun à tous les tarifs du même nom (quota commun aux formules)
+    if (t.restants != null) m = Math.min(m, t.restants - panier.filter(l => ev.tarifs.find(x => x.id === l.tarif_id)?.nom === t.nom).reduce((a, l) => a + l.n, 0));
     if (f?.restants != null) m = Math.min(m, f.restants - panier.filter(l => (ev.tarifs.find(x => x.id === l.tarif_id)?.formule_id || "") === f.id).reduce((a, l) => a + l.n, 0));
     if (placesEvt() != null) m = Math.min(m, placesEvt() - nbPanier());
     return Math.max(m, 0);

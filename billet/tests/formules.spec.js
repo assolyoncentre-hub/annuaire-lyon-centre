@@ -161,6 +161,21 @@ test("quota par date : le billet des trois jours compte aussi pour le vendredi",
   await expect(formule(page, "Samedi + Dimanche")).toBeEnabled();
 });
 
+test("quota d'un tarif commun à toutes les formules : « PMR : 3 » pour les trois", async ({ ouvrir, page }) => {
+  const d = JSON.parse(JSON.stringify(data));
+  for (const id of ["t13", "t16", "t19"]) Object.assign(d.tarifs.find(t => t.id === id), { quantite_max: 3, quantite_restante_affichee: true });
+  await ouvrir("?e=rassemblement-de-printemps", { data: d });
+  const commander = tarifs => page.evaluate(([t, payeur]) => window.__billetApi.commander("rassemblement-de-printemps", null,
+    { payeur, participants: t.map(tarif_id => ({ tarif_id, prenom: "X", nom: "Y" })) }).then(r => r.etat, e => e.message), [tarifs, PAYEUR]);
+  // Deux PMR du samedi-dimanche et deux PMR du vendredi : 4 pour un quota commun de 3
+  expect(await commander(["t13", "t13", "t19", "t19"])).toBe("Il ne reste plus assez de billets « PMR ».");
+  expect(await commander(["t13", "t19"])).toBe("en_attente");
+  const ev = await page.evaluate(() => window.__billetApi.evenement("rassemblement-de-printemps"));
+  expect(ev.tarifs.filter(t => t.nom === "PMR").map(t => t.restants)).toEqual([1, 1, 1]);
+  expect(await commander(["t16"])).toBe("en_attente");
+  expect((await page.evaluate(() => window.__billetApi.evenement("rassemblement-de-printemps"))).tarifs.filter(t => t.nom === "PMR").map(t => t.complet)).toEqual([true, true, true]);
+});
+
 test("formule désactivée : n'est plus proposée ni vendue", async ({ ouvrir, page }) => {
   const d = JSON.parse(JSON.stringify(data));
   d.formules.find(f => f.id === "f3").actif = false;

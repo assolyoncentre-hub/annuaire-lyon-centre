@@ -419,7 +419,7 @@
 
   // Étape 3 : jauges et limites. Toutes les quantités dans un seul tableau : la jauge totale (seulement pour une billetterie
   // sans dates : avec des dates, ce sont elles qui limitent, et une jauge restée en base est remise à vide à l'enregistrement),
-  // les places de chaque date, le quota de chaque tarif (par formule), le quota de chaque option. « Restantes » tient
+  // les places de chaque date, le quota de chaque tarif (par nom, commun à toutes les formules), le quota de chaque option. « Restantes » tient
   // compte des limites du dessus (jauge, dates de la formule). Contrôles en direct : erreurs (enregistrement refusé) et
   // avertissements (limite sans effet, places jamais vendables, formule complète à cause d'une date).
   async function afficherLimites(id) {
@@ -430,10 +430,18 @@
     document.title = "Jauges et limites – " + billetterie.nom;
     dessinerLimites();
   }
+  // Un quota par nom de tarif, commun à toutes les formules (comme une ligne de la grille des prix) : « PMR : 10 » vaut
+  // pour PMR en Vendredi seul, en Samedi + Dimanche, etc. La base le garde sur chacun de ces tarifs (déclencheur
+  // quota_par_nom) et compte les billets de tous (billet.places_prises).
+  function quotasTarifs() {
+    const noms = [...new Set(cat.tarifs.filter(t => t.actif).map(t => t.nom))];
+    return noms.map(nom => {
+      const tous = cat.tarifs.filter(t => t.nom === nom), ts = tous.filter(t => t.actif);
+      return { nom, ts, rep: ts[0], cle: "t:" + ts[0].id, vendues: tous.reduce((a, t) => a + (t.vendus || 0), 0) };
+    });
+  }
   function dessinerLimites() {
     const b = billetterie;
-    const tarifs = cat.tarifs.filter(t => t.actif);
-    const groupes = cat.formules.length ? [...cat.formules.map(f => ({ f, ts: tarifs.filter(t => t.formule_id === f.id) })), { f: null, ts: tarifs.filter(t => !t.formule_id) }].filter(g => g.ts.length) : [{ f: null, ts: tarifs }];
     const champ = (cle, val, label) => '<input type="number" min="1" step="1" inputmode="numeric" class="ba-l-champ" data-cle="' + cle + '" value="' + esc(val ?? "") + '" max="9999" placeholder="—" aria-label="' + esc(label) + '">';
     const ligne = (cle, nom, vendues, limite, extra = {}) => '<tr data-ligne="' + cle + '"><th scope="row"><span class="ba-l-nom">' + extra.icone + esc(nom) + '</span><span class="ba-l-msg" id="ba-l-msg-' + cle + '"></span></th>' +
       '<td data-l="Maximum">' + champ(cle, limite, "Limite : " + (extra.libelle || nom)) + (extra.affichee !== undefined ? '<label class="check ba-l-affiche"><input type="checkbox" data-affiche="' + cle + '"' + (extra.affichee ? " checked" : "") + ' aria-label="' + esc(extra.libelleAffiche + " : " + (extra.libelle || nom)) + '"> ' + extra.libelleAffiche + "</label>" : "") + "</td>" +
@@ -442,14 +450,14 @@
       "</tr>";
     const groupe = (titre, lignes) => '<tbody><tr class="ba-l-groupe"><th scope="rowgroup" colspan="4">' + esc(titre) + "</th></tr>" + lignes + "</tbody>";
     $("ba-main").innerHTML = entete(b, "limites") +
-      '<p class="aide ba-g-aide">Toutes les limites de la billetterie. Vide : sans limite. « Restantes » tient compte des limites du dessus : ' + (cat.dates.length ? "places des dates de la formule." : "jauge totale de l\'événement.") + "</p>" +
+      '<p class="aide ba-g-aide">Toutes les limites de la billetterie. Vide : sans limite. « Restantes » tient compte des limites du dessus : ' + (cat.dates.length ? "places des dates de ses formules." : "jauge totale de l\'événement.") + "</p>" +
       '<div class="ba-g-cadre"><table class="ba-grille ba-limites"><thead><tr><th scope="col">Limite</th><th scope="col">Maximum</th><th scope="col" class="num">Vendues</th><th scope="col">Restantes</th></tr></thead>' +
       (cat.dates.length
         ? groupe("Dates", '<tr class="ba-l-reglage"><td colspan="4"><label class="check ba-l-affiche"><input type="checkbox" data-affiche="jauge"' + (b.places_restantes_affichees ? " checked" : "") + "> Afficher les places restantes des formules</label></td></tr>" +
           cat.dates.map(d => ligne("d:" + d.id, d.nom, d.prises || 0, d.places, { icone: "" })).join(""))
         : groupe("Événement", ligne("jauge", "Jauge totale", b.billets || 0, b.jauge, { icone: "", affichee: !!b.places_restantes_affichees, libelleAffiche: "Afficher les places restantes" }))) +
-      groupes.map(g => groupe(g.f ? "Tarifs · " + g.f.nom : cat.formules.length ? "Tarifs sans formule" : "Tarifs",
-        g.ts.map(t => ligne("t:" + t.id, t.nom, t.vendus || 0, t.quantite_max, { icone: "", libelle: nomTarif(t), affichee: !!t.quantite_restante_affichee, libelleAffiche: "Afficher le reste" })).join(""))).join("") +
+      (quotasTarifs().length ? groupe("Tarifs", quotasTarifs().map(g => ligne(g.cle, g.nom, g.vendues, g.rep.quantite_max,
+        { icone: "", affichee: !!g.rep.quantite_restante_affichee, libelleAffiche: "Afficher le reste" })).join("")) : "") +
       (cat.options.length ? groupe("Options", cat.options.map(o => ligne("o:" + o.id, o.nom, o.choisies || 0, o.quantite_max, { icone: o.icone ? billetIcones.svg(o.icone, "ic-or") : "" })).join("")) : "") +
       "</table></div>" +
       '<ul class="ba-l-bilan" id="ba-l-bilan" aria-live="polite"></ul>' +
@@ -473,27 +481,41 @@
       lignes.push({ cle: "d:" + d.id, vendues: d.prises || 0, lim, rest: propre, par: "" });
       return { d, lim, propre };
     });
-    const formulesSignalees = new Set();
-    for (const t of cat.tarifs.filter(x => x.actif)) {
-      const cle = "t:" + t.id, lim = valeurLimite(cle), vendues = t.vendus || 0;
-      let rest = reste(lim, vendues), par = "";
-      const f = cat.formules.find(x => x.id === t.formule_id);
-      const ds = f ? dates.filter(x => (f.date_ids || []).includes(x.d.id) && x.lim != null) : [];
-      for (const x of ds) if (x.propre != null && (rest == null || x.propre < rest)) { rest = x.propre; par = "limité par « " + x.d.nom + " »"; }
+    // Un tarif se vend dans chacune de ses formules : il lui reste au plus les places de la formule la moins remplie ;
+    // ses billets ne dépassent jamais les places de toutes les dates qu'il couvre (une date sans quota : pas de borne)
+    const restFormule = f => {
+      const ds = dates.filter(x => (f.date_ids || []).includes(x.d.id));
+      if (!ds.length || ds.some(x => x.propre == null)) return null;
+      const x = ds.reduce((a, y) => (y.propre < a.propre ? y : a));
+      return { r: x.propre, nom: x.d.nom };
+    };
+    const quotas = quotasTarifs();
+    for (const g of quotas) {
+      const lim = valeurLimite(g.cle);
+      let rest = reste(lim, g.vendues), par = "";
+      const fs = g.ts.map(t => cat.formules.find(f => f.id === t.formule_id)).filter(Boolean);
+      if (fs.length === g.ts.length && fs.length) {
+        const rf = fs.map(restFormule);
+        if (rf.every(Boolean)) {
+          const x = rf.reduce((a, y) => (y.r > a.r ? y : a)), memes = new Set(rf.map(y => y.nom));
+          if (rest == null || x.r < rest) { rest = x.r; par = memes.size === 1 ? "limité par « " + x.nom + " »" : "limité par les dates"; }
+        }
+        const couvertes = dates.filter(x => fs.some(f => (f.date_ids || []).includes(x.d.id)));
+        const borne = couvertes.length && couvertes.every(x => x.lim != null) ? couvertes.reduce((a, x) => a + x.lim, 0) : null;
+        if (lim != null && borne != null && lim > borne) dire(g.cle, "attention", "Quota supérieur aux places de ses dates (" + borne + ") : sans effet.");
+      }
       if (resteJauge != null && (rest == null || resteJauge < rest)) { rest = resteJauge; par = "limité par la jauge"; }
-      lignes.push({ cle, vendues, lim, rest, par });
-      const minDates = ds.length ? Math.min(...ds.map(x => x.lim)) : null;
-      if (lim != null && minDates != null && lim > minDates) dire(cle, "attention", "Quota supérieur aux places de ses dates (" + minDates + ") : sans effet.");
-      else if (lim != null && jauge != null && lim > jauge) dire(cle, "attention", "Quota supérieur à la jauge totale (" + jauge + ") : sans effet.");
-      if (f && ds.some(x => x.propre === 0) && !formulesSignalees.has(f.id) && formulesSignalees.add(f.id)) dire(cle, "attention", "Formule « " + f.nom + " » complète : « " + ds.find(x => x.propre === 0).d.nom + " » n'a plus de place.");
+      if (lim != null && jauge != null && lim > jauge) dire(g.cle, "attention", "Quota supérieur à la jauge totale (" + jauge + ") : sans effet.");
+      lignes.push({ cle: g.cle, vendues: g.vendues, lim, rest, par });
     }
-    // Places d'une date jamais vendables : tous les tarifs qui la prennent ont un quota, et leur somme est plus petite
     for (const x of dates) {
+      // Date pleine : les formules qui la couvrent sont complètes
+      const fs = cat.formules.filter(f => (f.date_ids || []).includes(x.d.id));
+      if (x.propre === 0 && fs.length) dire("d:" + x.d.id, "attention", "Plus de place : " + (fs.length > 1 ? "formules " : "formule ") + fs.map(f => "« " + f.nom + " »").join(", ") + (fs.length > 1 ? " complètes." : " complète."));
+      // Places jamais vendables : tous les tarifs qui la prennent ont un quota, et leur somme est plus petite
       if (x.lim == null) continue;
-      const ts = cat.tarifs.filter(t => t.actif && cat.formules.find(f => f.id === t.formule_id)?.date_ids?.includes(x.d.id));
-      if (!ts.length) continue;
-      const quotas = ts.map(t => valeurLimite("t:" + t.id));
-      if (quotas.every(q => q > 0)) { const somme = quotas.reduce((a, q) => a + q, 0); if (somme < x.lim) dire("d:" + x.d.id, "attention", (x.lim - somme) + " place(s) jamais vendable(s) : les quotas de ses tarifs ne font que " + somme + "."); }
+      const qs = quotas.filter(g => g.ts.some(t => fs.some(f => f.id === t.formule_id))).map(g => valeurLimite(g.cle));
+      if (qs.length && qs.every(q => q > 0)) { const somme = qs.reduce((a, q) => a + q, 0); if (somme < x.lim) dire("d:" + x.d.id, "attention", (x.lim - somme) + " place(s) jamais vendable(s) : les quotas de ses tarifs ne font que " + somme + "."); }
     }
     for (const o of cat.options) { const cle = "o:" + o.id; lignes.push({ cle, vendues: o.choisies || 0, lim: valeurLimite(cle), rest: reste(valeurLimite(cle), o.choisies || 0), par: "" }); }
     let erreurs = 0;
@@ -529,10 +551,11 @@
     if (valeurLimite("jauge") !== (b.jauge ?? null)) pb.jauge = valeurLimite("jauge");
     if (affiche("jauge") !== !!b.places_restantes_affichees) pb.places_restantes_affichees = affiche("jauge");
     for (const d of cat.dates) if (valeurLimite("d:" + d.id) !== (d.places ?? null)) ecrire.push(["date", d.id, { places: valeurLimite("d:" + d.id) }]);
-    for (const t of cat.tarifs.filter(x => x.actif)) {
-      const p = {}, c = "t:" + t.id;
-      if (valeurLimite(c) !== (t.quantite_max ?? null)) p.quantite_max = valeurLimite(c);
-      if (affiche(c) !== !!t.quantite_restante_affichee) p.quantite_restante_affichee = affiche(c);
+    // Un seul tarif de chaque nom : la base recopie son quota sur les autres (déclencheur quota_par_nom)
+    for (const g of quotasTarifs()) {
+      const p = {}, c = g.cle, t = g.rep;
+      if (g.ts.some(x => valeurLimite(c) !== (x.quantite_max ?? null))) p.quantite_max = valeurLimite(c);
+      if (g.ts.some(x => affiche(c) !== !!x.quantite_restante_affichee)) p.quantite_restante_affichee = affiche(c);
       if (Object.keys(p).length) ecrire.push(["tarif", t.id, p]);
     }
     for (const o of cat.options) if (valeurLimite("o:" + o.id) !== (o.quantite_max ?? null)) ecrire.push(["option", o.id, { quantite_max: valeurLimite("o:" + o.id) }]);

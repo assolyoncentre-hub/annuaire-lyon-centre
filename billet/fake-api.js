@@ -10,10 +10,11 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
   const log = (name, arg) => window.__billetCalls.push({ name, arg });
   const now = () => Date.now();
   const t = d => (d ? Date.parse(d) : null);
-  // Comme billet.places_prises
+  // Comme billet.places_prises : avec un tarif, les billets de tous les tarifs du même nom (quota commun aux formules)
+  const memeNom = (tarif, id) => { const t = S.tarifs.find(x => x.id === tarif), u = S.tarifs.find(x => x.id === id); return !!t && !!u && u.billetterie_id === t.billetterie_id && u.nom === t.nom; };
   const prises = (billetterie, tarif) => S.participants.filter(p => {
     const c = S.commandes.find(x => x.id === p.commande_id);
-    if (!c || c.billetterie_id !== billetterie || (tarif && p.tarif_id !== tarif)) return false;
+    if (!c || c.billetterie_id !== billetterie || (tarif && !memeNom(tarif, p.tarif_id))) return false;
     return ["valide", "hors_ligne"].includes(p.etat) || (p.etat === "en_attente" && c.etat === "en_attente" && t(c.expire_le) > now());
   }).length;
   const moi = () => (user ? String(user).toLowerCase() : null);
@@ -228,13 +229,20 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       const table = TABLES[type];
       if (!table) throw new Error("Type inconnu.");
       controler(b, table, id);
-      const ancien = id ? S[table].find(x => x.id === id) : null;
+      const ancien = id ? S[table].find(x => x.id === id) : null, nomAvant = ancien?.nom;
       const x = ancien ? JSON.parse(JSON.stringify(ancien))
         : { id: type[0] + "n" + nElement++, billetterie_id: b, ordre: Math.max(0, ...S[table].filter(e => e.billetterie_id === b).map(e => e.ordre || 0)) + 1,
           ...(type === "tarif" ? { type: "fixe", actif: true } : type === "option" ? { type: "fixe" } : type === "question" ? { type: "texte_court" } : type === "formule" ? { actif: true } : {}) };
       if (type === "code") delete x.ordre;
       ENREGISTRER[type](b, x, p || {});
       if (ancien) Object.assign(ancien, x); else S[table].push(x);
+      // Comme le déclencheur quota_par_nom : un tarif nouveau ou renommé reprend le quota des tarifs de son nom ; un quota
+      // changé est recopié sur eux
+      if (type === "tarif") {
+        const t = ancien || x, autres = S.tarifs.filter(u => u.billetterie_id === b && u.nom === t.nom && u.id !== t.id);
+        if (autres.length && (!ancien || nomAvant !== t.nom)) Object.assign(t, { quantite_max: autres[0].quantite_max ?? null, quantite_restante_affichee: !!autres[0].quantite_restante_affichee });
+        else if (autres.length) for (const u of autres) Object.assign(u, { quantite_max: t.quantite_max ?? null, quantite_restante_affichee: !!t.quantite_restante_affichee });
+      }
       // Comme le déclencheur jauge_sans_dates : une billetterie avec des dates n'a plus de jauge totale
       if (type === "date" && !ancien) { const bb = S.billetteries.find(e => e.id === b); if (bb) bb.jauge = null; }
       return catalogue(b);
@@ -330,7 +338,9 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
         const t = S.tarifs.find(x => x.id === id && x.billetterie_id === b.id && x.actif !== false);
         if (!t) throw new Error("Ce tarif n'est plus proposé.");
         if (t.max_par_commande && n > t.max_par_commande) throw new Error("Pas plus de " + t.max_par_commande + " billet(s) « " + t.nom + " » par commande.");
-        if (t.quantite_max && prises(b.id, t.id) + n > t.quantite_max) throw new Error("Il ne reste plus assez de billets « " + t.nom + " ».");
+        // Comme le déclencheur controler_quota_tarif : quota commun aux tarifs du même nom
+        const n2 = Object.entries(nb).filter(([id2]) => memeNom(id, id2)).reduce((a, [, k]) => a + k, 0);
+        if (t.quantite_max && prises(b.id, t.id) + n2 > t.quantite_max) throw new Error("Il ne reste plus assez de billets « " + t.nom + " ».");
       }
       if (b.jauge && prises(b.id) + parts.length > b.jauge) throw new Error("Il ne reste plus assez de places.");
       // Comme le déclencheur billet.controler_dates, billet par billet
