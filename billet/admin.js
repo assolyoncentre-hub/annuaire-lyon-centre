@@ -1,6 +1,7 @@
 // [module billet] Back-office : liste des billetteries, fiche d'une billetterie (étape 1 : informations, dates, lieu,
-// présentation, personnalisation, paramètres de vente, diffusion) et son catalogue (étape 2 : tarifs, options,
-// questions, codes promo, et dates et formules pour un parcours d'achat en étapes). Adresses : admin.html (liste), #nouvelle, #b/<id>, #b/<id>/catalogue.
+// présentation, personnalisation, paramètres de vente, diffusion), son catalogue (étape 2 : tarifs, options,
+// questions, codes promo, et dates et formules pour un parcours d'achat en étapes) et ses limites (étape 3 : jauge, places
+// des dates, quotas). Adresses : admin.html (liste), #nouvelle, #b/<id>, #b/<id>/catalogue, #b/<id>/limites.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -165,8 +166,7 @@
         image("banniere_url", b.banniere_url) + image("vignette_url", b.vignette_url) +
       "</fieldset>" +
       '<fieldset><legend>Vente</legend>' +
-        '<div class="ba-duo">' + champ("jauge", 'Jauge <span class="opt">(places au total, vide : sans limite)</span>', b.jauge, 'type="number" min="1" step="1" inputmode="numeric"') +
-        '<div class="field"><span class="lbl">&nbsp;</span>' + case_("places_restantes_affichees", "Afficher les places restantes", b.places_restantes_affichees).replace('<div class="field">', "").replace(/<\/div>$/, "") + "</div></div>" +
+        // Jauge et places restantes : onglet « 3. Jauges et limites »
         '<div class="ba-duo">' + champ("vente_debut", 'Ouverture de la vente <span class="opt">(vide : dès la publication)</span>', versLocal(b.vente_debut), 'type="datetime-local"') +
         champ("vente_fin", 'Fermeture de la vente <span class="opt">(vide : à la fin de l\'événement)</span>', versLocal(b.vente_fin), 'type="datetime-local"') + "</div>" +
         case_("don_propose", "Proposer un don en plus à la paroisse", b.don_propose) +
@@ -236,7 +236,6 @@
         lieu_nom: f.lieu_nom.value, lieu_adresse: f.lieu_adresse.value, lieu_code_postal: f.lieu_code_postal.value, lieu_ville: f.lieu_ville.value,
         presentation: f.presentation.value, description: f.description.value, message_remerciement: f.message_remerciement.value,
         couleur: f.couleur.value, banniere_url: f.banniere_url.value, vignette_url: f.vignette_url.value,
-        jauge: nombre(f.jauge.value), places_restantes_affichees: f.places_restantes_affichees.checked,
         vente_debut: versIso(f.vente_debut.value), vente_fin: versIso(f.vente_fin.value),
         don_propose: f.don_propose.checked, don_suggere_centimes: f.don_propose.checked && nombre(f.don_suggere.value) ? Math.round(nombre(f.don_suggere.value) * 100) : null,
         contact_email: f.contact_email.value, contact_telephone: f.contact_telephone.value, etat: f.etat.value,
@@ -257,13 +256,14 @@
       finally { if ($("ba-enregistrer")) $("ba-enregistrer").disabled = false; }
     });
   }
-  // Barre du haut et onglets d'une billetterie (étape 1 / étape 2)
+  // Barre du haut et onglets d'une billetterie (étapes 1, 2 et 3)
   // actions : boutons ajoutés à droite de la barre (fiche : Supprimer, Enregistrer)
   function entete(b, onglet, actions = "") {
     return '<div class="ba-barre ba-barre-haut"><a class="btn btn-ghost" href="#">← Toutes les billetteries</a>' + (b.id && b.etat !== "brouillon" ? '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lienPublic(b)) + '">Voir la page</a>' : "") +
       (actions ? '<span class="esp"></span>' + actions : "") + "</div>" +
       (onglet ? '<nav class="ba-onglets" aria-label="Étapes de la billetterie"><a href="#b/' + esc(b.id) + '"' + (onglet === "fiche" ? ' aria-current="page"' : "") + ">1. La billetterie</a>" +
-        '<a href="#b/' + esc(b.id) + '/catalogue"' + (onglet === "catalogue" ? ' aria-current="page"' : "") + ">2. Dates, tarifs et options</a></nav>" : "");
+        '<a href="#b/' + esc(b.id) + '/catalogue"' + (onglet === "catalogue" ? ' aria-current="page"' : "") + ">2. Dates, tarifs et options</a>" +
+        '<a href="#b/' + esc(b.id) + '/limites"' + (onglet === "limites" ? ' aria-current="page"' : "") + ">3. Jauges et limites</a></nav>" : "");
   }
   function montrerErreur(msg, champ) {
     const p = $("ba-erreur"); p.textContent = msg; p.hidden = false;
@@ -367,7 +367,7 @@
           '<span class="ba-g-meta">' + (t.quantite_max ? t.vendus + " / " + t.quantite_max : t.vendus + (t.vendus > 1 ? " vendus" : " vendu")) + "</span>" : "") + "</td>";
     };
     return '<section class="ba-section" id="ba-tarifs" aria-labelledby="ba-tarifs-titre"><div class="ba-barre"><h2 id="ba-tarifs-titre">Tarifs (' + cat.tarifs.filter(t => t.actif).length + ")</h2></div>" +
-      '<p class="aide ba-g-aide">Un tarif par ligne, une formule par colonne : indiquez le prix de chaque case (0 = gratuit), ou laissez-la vide si ce tarif n\'est pas proposé dans cette formule. « … » règle une case : quota de places, description, prix libre.</p>' +
+      '<p class="aide ba-g-aide">Un tarif par ligne, une formule par colonne : indiquez le prix de chaque case (0 = gratuit), ou laissez-la vide si ce tarif n\'est pas proposé dans cette formule. « … » règle une case : description, prix libre. Les quotas : onglet « 3. Jauges et limites ».</p>' +
       '<div class="ba-g-cadre"><table class="ba-grille"><thead><tr><th scope="col">Tarif</th>' + cat.formules.map(f => '<th scope="col">' + esc(f.nom) + "</th>").join("") + "</tr></thead><tbody>" +
       lignes.map(nom => '<tr><th scope="row">' + esc(nom) + "</th>" + cat.formules.map(f => cellule(nom, f)).join("") + "</tr>").join("") +
       '<tr class="ba-g-nouveau"><th scope="row"><input id="ba-g-nom" maxlength="80" autocomplete="off" placeholder="Nouveau tarif" aria-label="Nom d\'un nouveau tarif"></th>' +
@@ -417,6 +417,145 @@
     });
   }
 
+  // Étape 3 : jauges et limites. Toutes les quantités dans un seul tableau : la jauge de l'événement, les places de chaque
+  // date, le quota et le maximum par commande de chaque tarif (par formule), le quota de chaque option. « Restantes » tient
+  // compte des limites du dessus (jauge, dates de la formule). Contrôles en direct : erreurs (enregistrement refusé) et
+  // avertissements (limite sans effet, places jamais vendables, formule complète à cause d'une date).
+  async function afficherLimites(id) {
+    billetterie = await bapi.adminLire(id);
+    cat = await bapi.adminCatalogue(id);
+    cat.formules ||= []; cat.dates ||= [];
+    $("ba-sous-titre").textContent = billetterie.nom;
+    document.title = "Jauges et limites – " + billetterie.nom;
+    dessinerLimites();
+  }
+  const MAX_COMMANDE = 50;
+  function dessinerLimites() {
+    const b = billetterie;
+    const tarifs = cat.tarifs.filter(t => t.actif);
+    const groupes = cat.formules.length ? [...cat.formules.map(f => ({ f, ts: tarifs.filter(t => t.formule_id === f.id) })), { f: null, ts: tarifs.filter(t => !t.formule_id) }].filter(g => g.ts.length) : [{ f: null, ts: tarifs }];
+    const champ = (cle, val, label) => '<input type="number" min="1" step="1" inputmode="numeric" class="ba-l-champ" data-cle="' + cle + '" value="' + esc(val ?? "") + '" placeholder="Sans limite" aria-label="' + esc(label) + '">';
+    const ligne = (cle, nom, vendues, limite, extra = {}) => '<tr data-ligne="' + cle + '"><th scope="row"><span class="ba-l-nom">' + extra.icone + esc(nom) + '</span><span class="ba-l-msg" id="ba-l-msg-' + cle + '"></span></th>' +
+      '<td class="num" data-l="Vendues">' + vendues + '</td><td data-l="Maximum">' + champ(cle, limite, "Limite : " + (extra.libelle || nom)) + (extra.affichee !== undefined ? '<label class="check ba-l-affiche"><input type="checkbox" data-affiche="' + cle + '"' + (extra.affichee ? " checked" : "") + ' aria-label="' + esc(extra.libelleAffiche + " : " + (extra.libelle || nom)) + '"> ' + extra.libelleAffiche + "</label>" : "") + "</td>" +
+      '<td class="ba-l-reste" data-l="Restantes"><span class="ba-l-n" id="ba-l-n-' + cle + '"></span><span class="ba-l-barre" aria-hidden="true"><span id="ba-l-b-' + cle + '"></span></span><span class="ba-l-par" id="ba-l-par-' + cle + '"></span></td>' +
+      (extra.parCommande !== undefined ? '<td data-l="Max. par commande"><input type="number" min="1" max="' + MAX_COMMANDE + '" step="1" inputmode="numeric" class="ba-l-champ" data-cle="' + cle + ':pc" value="' + esc(extra.parCommande ?? "") + '" placeholder="' + MAX_COMMANDE + '" aria-label="' + esc("Maximum par commande : " + (extra.libelle || nom)) + '"></td>' : "<td></td>") + "</tr>";
+    const groupe = (titre, lignes) => '<tbody><tr class="ba-l-groupe"><th scope="rowgroup" colspan="5">' + esc(titre) + "</th></tr>" + lignes + "</tbody>";
+    $("ba-main").innerHTML = entete(b, "limites") +
+      '<p class="aide ba-g-aide">Toutes les limites de la billetterie. Vide : sans limite. « Restantes » tient compte des limites du dessus : jauge de l\'événement, places des dates de la formule.</p>' +
+      '<div class="ba-g-cadre"><table class="ba-grille ba-limites"><thead><tr><th scope="col">Limite</th><th scope="col" class="num">Vendues</th><th scope="col">Maximum</th><th scope="col">Restantes</th><th scope="col">Max. par commande</th></tr></thead>' +
+      groupe("Événement", ligne("jauge", "Jauge totale", b.billets || 0, b.jauge, { icone: "", affichee: !!b.places_restantes_affichees, libelleAffiche: "Afficher les places restantes" })) +
+      (cat.dates.length ? groupe("Dates", cat.dates.map(d => ligne("d:" + d.id, d.nom, d.prises || 0, d.places, { icone: "" })).join("")) : "") +
+      groupes.map(g => groupe(g.f ? "Tarifs · " + g.f.nom : cat.formules.length ? "Tarifs sans formule" : "Tarifs",
+        g.ts.map(t => ligne("t:" + t.id, t.nom, t.vendus || 0, t.quantite_max, { icone: "", libelle: nomTarif(t), parCommande: t.max_par_commande, affichee: !!t.quantite_restante_affichee, libelleAffiche: "Afficher le reste" })).join(""))).join("") +
+      (cat.options.length ? groupe("Options", cat.options.map(o => ligne("o:" + o.id, o.nom, o.choisies || 0, o.quantite_max, { icone: o.icone ? billetIcones.svg(o.icone, "ic-or") : "" })).join("")) : "") +
+      "</table></div>" +
+      '<ul class="ba-l-bilan" id="ba-l-bilan" aria-live="polite"></ul>' +
+      '<p class="ba-erreur" id="ba-l-erreur" role="alert" hidden></p><div class="ba-actions"><span class="esp"></span><button type="button" class="btn btn-primary" id="ba-l-enregistrer">Enregistrer les limites</button></div>';
+    const main = $("ba-main");
+    main.querySelectorAll(".ba-l-champ, [data-affiche]").forEach(el => el.addEventListener("input", controlerLimites));
+    $("ba-l-enregistrer").addEventListener("click", enregistrerLimites);
+    controlerLimites();
+  }
+  // Valeurs saisies : { cle: nombre | null | NaN }
+  const valeurLimite = cle => { const el = document.querySelector('.ba-l-champ[data-cle="' + cle + '"]'); if (!el) return null; const v = el.value.trim(); return v === "" ? null : Number(v); };
+  // Calcule les restantes et les messages de chaque ligne ; renvoie le nombre d'erreurs
+  function controlerLimites() {
+    const b = billetterie, msgs = {}, dire = (cle, niveau, texte) => (msgs[cle] ||= []).push({ niveau, texte });
+    const entier = v => v == null || (Number.isInteger(v) && v > 0);
+    const reste = (lim, vendues) => (lim == null || !(lim > 0) ? null : Math.max(lim - vendues, 0));
+    const jauge = valeurLimite("jauge"), resteJauge = reste(jauge, b.billets || 0);
+    const lignes = [{ cle: "jauge", vendues: b.billets || 0, lim: jauge, rest: resteJauge, par: "" }];
+    const dates = cat.dates.map(d => {
+      const lim = valeurLimite("d:" + d.id), propre = reste(lim, d.prises || 0);
+      let rest = propre, par = "";
+      if (resteJauge != null && (rest == null || resteJauge < rest)) { rest = resteJauge; par = "limité par la jauge"; }
+      lignes.push({ cle: "d:" + d.id, vendues: d.prises || 0, lim, rest, par });
+      if (lim != null && jauge != null && lim > jauge) dire("d:" + d.id, "attention", "Plus de places que la jauge totale (" + jauge + ") : la jauge limitera d'abord.");
+      return { d, lim, propre, rest };
+    });
+    const formulesSignalees = new Set();
+    for (const t of cat.tarifs.filter(x => x.actif)) {
+      const cle = "t:" + t.id, lim = valeurLimite(cle), pc = valeurLimite(cle + ":pc"), vendues = t.vendus || 0;
+      let rest = reste(lim, vendues), par = "";
+      const f = cat.formules.find(x => x.id === t.formule_id);
+      const ds = f ? dates.filter(x => (f.date_ids || []).includes(x.d.id) && x.lim != null) : [];
+      for (const x of ds) if (x.propre != null && (rest == null || x.propre < rest)) { rest = x.propre; par = "limité par « " + x.d.nom + " »"; }
+      if (resteJauge != null && (rest == null || resteJauge < rest)) { rest = resteJauge; par = "limité par la jauge"; }
+      lignes.push({ cle, vendues, lim, rest, par });
+      if (!entier(pc)) dire(cle, "erreur", "Le maximum par commande doit être un nombre entier positif.");
+      else if (pc != null && pc > MAX_COMMANDE) dire(cle, "erreur", "Pas plus de " + MAX_COMMANDE + " billets par commande.");
+      else if (pc != null && lim != null && pc > lim) dire(cle, "erreur", "Le maximum par commande dépasse le quota du tarif (" + lim + ").");
+      const minDates = ds.length ? Math.min(...ds.map(x => x.lim)) : null;
+      if (lim != null && minDates != null && lim > minDates) dire(cle, "attention", "Quota supérieur aux places de ses dates (" + minDates + ") : sans effet.");
+      else if (lim != null && jauge != null && lim > jauge) dire(cle, "attention", "Quota supérieur à la jauge totale (" + jauge + ") : sans effet.");
+      if (f && ds.some(x => x.propre === 0) && !formulesSignalees.has(f.id) && formulesSignalees.add(f.id)) dire(cle, "attention", "Formule « " + f.nom + " » complète : « " + ds.find(x => x.propre === 0).d.nom + " » n'a plus de place.");
+    }
+    // Places d'une date jamais vendables : tous les tarifs qui la prennent ont un quota, et leur somme est plus petite
+    for (const x of dates) {
+      if (x.lim == null) continue;
+      const ts = cat.tarifs.filter(t => t.actif && cat.formules.find(f => f.id === t.formule_id)?.date_ids?.includes(x.d.id));
+      if (!ts.length) continue;
+      const quotas = ts.map(t => valeurLimite("t:" + t.id));
+      if (quotas.every(q => q > 0)) { const somme = quotas.reduce((a, q) => a + q, 0); if (somme < x.lim) dire("d:" + x.d.id, "attention", (x.lim - somme) + " place(s) jamais vendable(s) : les quotas de ses tarifs ne font que " + somme + "."); }
+    }
+    for (const o of cat.options) { const cle = "o:" + o.id; lignes.push({ cle, vendues: o.choisies || 0, lim: valeurLimite(cle), rest: reste(valeurLimite(cle), o.choisies || 0), par: "" }); }
+    let erreurs = 0;
+    for (const l of lignes) {
+      if (!entier(l.lim)) dire(l.cle, "erreur", "La limite doit être un nombre entier positif, ou vide.");
+      else if (l.lim != null && l.lim < l.vendues) dire(l.cle, "erreur", "Déjà " + l.vendues + " vendu(e)s : la limite ne peut pas être plus basse.");
+      const ms = msgs[l.cle] || [];
+      erreurs += ms.filter(m => m.niveau === "erreur").length;
+      $("ba-l-msg-" + l.cle).innerHTML = ms.map(m => '<span class="' + m.niveau + '">' + esc(m.texte) + "</span>").join("");
+      const champ = document.querySelector('.ba-l-champ[data-cle="' + l.cle + '"]');
+      champ.setAttribute("aria-invalid", String(ms.some(m => m.niveau === "erreur" && !/par commande/.test(m.texte))));
+      const pc = document.querySelector('.ba-l-champ[data-cle="' + l.cle + ':pc"]');
+      if (pc) pc.setAttribute("aria-invalid", String(ms.some(m => m.niveau === "erreur" && /par commande/.test(m.texte))));
+      if (ms.length) champ.setAttribute("aria-describedby", "ba-l-msg-" + l.cle); else champ.removeAttribute("aria-describedby");
+      // Restantes et barre de remplissage (vert, orange au-delà de 80 %, rouge complet)
+      const lim = entier(l.lim) ? l.lim : null;
+      $("ba-l-n-" + l.cle).textContent = l.rest == null ? "Sans limite" : String(l.rest);
+      $("ba-l-par-" + l.cle).textContent = l.par;
+      const taux = lim ? Math.min(l.vendues / lim, 1) : 0, barre = $("ba-l-b-" + l.cle);
+      barre.parentNode.hidden = !lim;
+      barre.style.width = (taux * 100).toFixed(1) + "%";
+      barre.className = l.rest === 0 || taux >= 1 ? "plein" : taux > .8 ? "haut" : "";
+    }
+    const nbAtt = Object.values(msgs).flat().filter(m => m.niveau === "attention").length;
+    $("ba-l-bilan").innerHTML = (erreurs ? '<li class="erreur">' + (erreurs > 1 ? erreurs + " erreurs à corriger" : "1 erreur à corriger") + " avant d'enregistrer.</li>" : "") +
+      (nbAtt ? '<li class="attention">' + (nbAtt > 1 ? nbAtt + " avertissements" : "1 avertissement") + " : enregistrable, mais à vérifier.</li>" : "");
+    return erreurs;
+  }
+  async function enregistrerLimites() {
+    const err = $("ba-l-erreur"); err.hidden = true;
+    if (controlerLimites()) { err.textContent = "Corrigez les limites en rouge avant d'enregistrer."; err.hidden = false; document.querySelector('.ba-l-champ[aria-invalid="true"]')?.focus(); return; }
+    const affiche = cle => document.querySelector('[data-affiche="' + cle + '"]')?.checked;
+    const b = billetterie, ecrire = [];
+    const pb = {};
+    if (valeurLimite("jauge") !== (b.jauge ?? null)) pb.jauge = valeurLimite("jauge");
+    if (affiche("jauge") !== !!b.places_restantes_affichees) pb.places_restantes_affichees = affiche("jauge");
+    for (const d of cat.dates) if (valeurLimite("d:" + d.id) !== (d.places ?? null)) ecrire.push(["date", d.id, { places: valeurLimite("d:" + d.id) }]);
+    for (const t of cat.tarifs.filter(x => x.actif)) {
+      const p = {}, c = "t:" + t.id;
+      if (valeurLimite(c) !== (t.quantite_max ?? null)) p.quantite_max = valeurLimite(c);
+      if (valeurLimite(c + ":pc") !== (t.max_par_commande ?? null)) p.max_par_commande = valeurLimite(c + ":pc");
+      if (affiche(c) !== !!t.quantite_restante_affichee) p.quantite_restante_affichee = affiche(c);
+      if (Object.keys(p).length) ecrire.push(["tarif", t.id, p]);
+    }
+    for (const o of cat.options) if (valeurLimite("o:" + o.id) !== (o.quantite_max ?? null)) ecrire.push(["option", o.id, { quantite_max: valeurLimite("o:" + o.id) }]);
+    if (!ecrire.length && !Object.keys(pb).length) return toast("Aucun changement");
+    const bouton = $("ba-l-enregistrer"); bouton.disabled = true;
+    try {
+      if (Object.keys(pb).length) billetterie = { ...billetterie, ...await bapi.adminEnregistrer(b.id, pb) };
+      for (const [type, id, p] of ecrire) cat = await bapi.adminElementEnregistrer(type, b.id, id, p);
+      billetterie = await bapi.adminLire(b.id);
+      dessinerLimites(); toast("Limites enregistrées");
+      $("ba-l-enregistrer")?.focus();
+    } catch (e) {
+      cat = await bapi.adminCatalogue(b.id).catch(() => cat);
+      dessinerLimites(); const p = $("ba-l-erreur"); p.textContent = erreur(e); p.hidden = false;
+    } finally { if ($("ba-l-enregistrer")) $("ba-l-enregistrer").disabled = false; }
+  }
+
   // Cases à cocher des tarifs ou des options d'un élément
   const cases = (nom, legende, elements, coches, aide = "") => elements.length ? '<fieldset class="ba-cases"><legend>' + legende + "</legend>" + (aide ? '<span class="aide">' + aide + "</span>" : "") +
     elements.map(e => '<label class="check"><input type="checkbox" name="' + nom + '" value="' + esc(e.id) + '"' + (coches.includes(e.id) ? " checked" : "") + "> " + esc(e.nom) + "</label>").join("") + "</fieldset>" : "";
@@ -449,7 +588,7 @@
       corps = champ("nom", "Nom de la date", da.nom, 'required maxlength="80" autocomplete="off" aria-describedby="f-nom-aide"', "Par exemple « Vendredi », ou « Samedi + Dimanche ».") +
         '<div class="ba-duo">' + champ("ddebut", "Début (jour et heure)", versLocal(da.debut), 'type="datetime-local" required') +
         champ("dfin", 'Fin <span class="opt">(facultatif)</span>', versLocal(da.fin), 'type="datetime-local"') + "</div>" +
-        champ("places", 'Quota de places <span class="opt">(vide : sans limite)</span>', da.places, 'type="number" min="1" step="1" inputmode="numeric"');
+        '<p class="aide">Les places de la date se règlent dans l\'onglet « 3. Jauges et limites ».</p>';
     } else if (type === "tarif") {
       const t = x || { type: "fixe", actif: true, montant_centimes: null, formule_id: cat.formules.length === 1 ? cat.formules[0].id : null };
       corps = champ("nom", "Nom du tarif", t.nom, 'required maxlength="80" autocomplete="off"') +
@@ -459,17 +598,14 @@
         radios("type", "Type de tarif", [["fixe", "Prix fixe"], ["libre", "Prix libre"], ["gratuit", "Gratuit"]], t.type) +
         '<div class="ba-duo">' + champ("montant", "Prix (€)", t.type === "fixe" ? enEuros(t.montant_centimes) : "", 'type="number" min="0" step="0.01" inputmode="decimal"') +
         champ("minimum", 'Minimum (€) <span class="opt">(facultatif)</span>', enEuros(t.minimum_centimes), 'type="number" min="0" step="0.01" inputmode="decimal"') + "</div>" +
-        '<div class="ba-duo">' + champ("quantite_max", 'Quantité <span class="opt">(vide : sans limite)</span>', t.quantite_max, 'type="number" min="1" step="1" inputmode="numeric"') +
-        champ("max_par_commande", 'Maximum par commande <span class="opt">(facultatif)</span>', t.max_par_commande, 'type="number" min="1" step="1" inputmode="numeric"') + "</div>" +
-        case_("quantite_restante_affichee", "Afficher la quantité restante", t.quantite_restante_affichee) +
+        '<p class="aide">Quota et maximum par commande : onglet « 3. Jauges et limites ».</p>' +
         case_("actif", "Proposé à la vente", t.actif);
     } else if (type === "option") {
       const o = x || { type: "fixe", prix_centimes: null, tarif_ids: cat.tarifs.filter(t => t.actif).map(t => t.id) };
       corps = champ("nom", "Nom de l'option", o.nom, 'required maxlength="80" autocomplete="off"') +
         zone("description", 'Description <span class="opt">(250 caractères)</span>', o.description, 'maxlength="250" rows="2"') +
         radios("type", "Type d'option", [["fixe", "Payante"], ["gratuit", "Gratuite"]], o.type) +
-        '<div class="ba-duo">' + champ("prix", "Prix (€)", o.type === "fixe" ? enEuros(o.prix_centimes) : "", 'type="number" min="0" step="0.01" inputmode="decimal"') +
-        champ("quantite_max", 'Quantité <span class="opt">(vide : sans limite)</span>', o.quantite_max, 'type="number" min="1" step="1" inputmode="numeric"') + "</div>" +
+        champ("prix", "Prix (€)", o.type === "fixe" ? enEuros(o.prix_centimes) : "", 'type="number" min="0" step="0.01" inputmode="decimal"') +
         case_("obligatoire", "Obligatoire (ajoutée à chaque billet des tarifs cochés)", o.obligatoire) +
         choixIcone(o.icone) +
         cases("tarif", "Proposée avec les tarifs", tarifsNommes(), o.tarif_ids);
@@ -524,22 +660,19 @@
         if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
         if (!f.ddebut.value) return echec("Indiquez le jour et l'heure de début.", f.ddebut);
         if (f.dfin.value && new Date(f.dfin.value) < new Date(f.ddebut.value)) return echec("La fin doit être après le début.", f.dfin);
-        const pl = entierOuVide(f.places.value);
-        if (pl != null && !(Number.isInteger(pl) && pl > 0)) return echec("Le quota doit être un nombre entier positif, ou vide.", f.places);
-        p = { nom: f.nom.value, debut: versIso(f.ddebut.value), fin: versIso(f.dfin.value), places: pl };
+        p = { nom: f.nom.value, debut: versIso(f.ddebut.value), fin: versIso(f.dfin.value) };
       } else if (type === "tarif") {
         const t = f.querySelector("input[name=type]:checked").value;
         if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
         if (t === "fixe" && !(versCentimes(f.montant.value) > 0)) return echec("Indiquez le prix (ou choisissez « Gratuit »).", f.montant);
         p = { nom: f.nom.value, description: f.description.value, type: t, montant_centimes: t === "fixe" ? versCentimes(f.montant.value) : 0,
-          minimum_centimes: t === "libre" ? versCentimes(f.minimum.value) : null, quantite_max: entierOuVide(f.quantite_max.value), max_par_commande: entierOuVide(f.max_par_commande.value),
-          quantite_restante_affichee: f.quantite_restante_affichee.checked, actif: f.actif.checked, ...(f.formule ? { formule_id: f.formule.value || null } : {}) };
+          minimum_centimes: t === "libre" ? versCentimes(f.minimum.value) : null, actif: f.actif.checked, ...(f.formule ? { formule_id: f.formule.value || null } : {}) };
       } else if (type === "option") {
         const t = f.querySelector("input[name=type]:checked").value;
         if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
         if (t === "fixe" && !(versCentimes(f.prix.value) > 0)) return echec("Indiquez le prix (ou choisissez « Gratuite »).", f.prix);
         p = { nom: f.nom.value, description: f.description.value, type: t, prix_centimes: t === "fixe" ? versCentimes(f.prix.value) : 0,
-          quantite_max: entierOuVide(f.quantite_max.value), obligatoire: f.obligatoire.checked, tarif_ids: coches(f, "tarif"),
+          obligatoire: f.obligatoire.checked, tarif_ids: coches(f, "tarif"),
           icone: f.querySelector("input[name=icone]:checked")?.value || "" };
       } else if (type === "question") {
         if (!f.intitule.value.trim()) return echec("Écrivez la question.", f.intitule);
@@ -567,6 +700,7 @@
     try {
       if (h === "#nouvelle") await afficherFiche(null);
       else if (/^#b\/[^/]+\/catalogue$/.test(h)) await afficherCatalogue(decodeURIComponent(h.slice(3, -10)));
+      else if (/^#b\/[^/]+\/limites$/.test(h)) await afficherLimites(decodeURIComponent(h.slice(3, -8)));
       else if (h.startsWith("#b/")) await afficherFiche(decodeURIComponent(h.slice(3)));
       else await afficherListe();
       window.scrollTo(0, 0);

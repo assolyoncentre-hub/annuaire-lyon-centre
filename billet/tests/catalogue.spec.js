@@ -26,7 +26,7 @@ test("catalogue : tarifs vendus, options, questions et codes, onglets @mobile", 
   expect(await audit(page)).toEqual([]);
 });
 
-test("ajouter un tarif : prix en euros, quantité ; il apparaît sur la page publique", async ({ ouvrirAdmin, page }) => {
+test("ajouter un tarif : prix en euros ; il apparaît sur la page publique", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin("#b/b1/catalogue");
   await page.getByRole("button", { name: "Ajouter un tarif" }).click();
   await expect(dialogue(page).locator("h2")).toHaveText("Nouveau tarif");
@@ -37,13 +37,14 @@ test("ajouter un tarif : prix en euros, quantité ; il apparaît sur la page pub
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("#ba-d-erreur")).toHaveText("Indiquez le prix (ou choisissez « Gratuit »).");
   await page.getByLabel("Prix (€)").fill("8.5");
-  await page.getByRole("spinbutton", { name: "Quantité (vide : sans limite)" }).fill("20");
+  // Quota et maximum par commande : dans « 3. Jauges et limites »
+  await expect(page.getByRole("spinbutton", { name: /Quantité/ })).toHaveCount(0);
   expect(await audit(page)).toEqual([]);
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(dialogue(page)).toBeHidden();
-  await expect(page.locator("#ba-tarifs li").last()).toContainText("Étudiant8,50 € · 0 / 20 vendus");
+  await expect(page.locator("#ba-tarifs li").last()).toContainText("Étudiant8,50 € · 0 vendu");
   const [{ arg }] = await appels(page, "adminElementEnregistrer");
-  expect(arg).toMatchObject({ type: "tarif", b: "b1", p: { nom: "Étudiant", type: "fixe", montant_centimes: 850, quantite_max: 20, minimum_centimes: null, actif: true } });
+  expect(arg).toMatchObject({ type: "tarif", b: "b1", p: { nom: "Étudiant", type: "fixe", montant_centimes: 850, minimum_centimes: null, actif: true } });
   const e = await page.evaluate(() => window.__billetApi.evenement("concert-de-noel"));
   expect(e.tarifs.map(t => t.nom)).toContain("Étudiant");
 });

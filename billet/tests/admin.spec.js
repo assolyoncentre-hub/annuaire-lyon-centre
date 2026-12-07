@@ -50,7 +50,8 @@ test("créer une billetterie : adresse proposée d'après le nom, dates, lieu, b
   await page.getByLabel("Fin", { exact: true }).fill("2027-06-24T23:00");
   await page.getByLabel("Code postal").fill("69002");
   await page.getByLabel("Ville").fill("Lyon");
-  await page.getByLabel("Jauge").fill("150");
+  // La jauge ne se règle plus ici, mais dans « 3. Jauges et limites »
+  await expect(page.getByLabel("Jauge")).toHaveCount(0);
   expect(await audit(page)).toEqual([]);
   await page.getByRole("button", { name: "Créer la billetterie" }).click();
   await expect(page.locator("#ba-toast")).toHaveText("Billetterie créée : ajoutez maintenant ses tarifs");
@@ -59,7 +60,7 @@ test("créer une billetterie : adresse proposée d'après le nom, dates, lieu, b
   await expect(page.locator("#ba-tarifs")).toContainText("Aucun tarif");
   const [{ arg }] = await appels(page, "adminEnregistrer");
   expect(arg.id).toBeUndefined();
-  expect(arg.p).toMatchObject({ nom: "Fête de la Saint-Jean !", slug: "fete-de-la-saint-jean", duree: "journee", jauge: 150, etat: "brouillon", lieu_ville: "Lyon", don_suggere_centimes: null });
+  expect(arg.p).toMatchObject({ nom: "Fête de la Saint-Jean !", slug: "fete-de-la-saint-jean", duree: "journee", etat: "brouillon", lieu_ville: "Lyon", don_suggere_centimes: null });
   expect(new Date(arg.p.debut).getTime()).toBe(new Date("2027-06-24T19:30").getTime());
   // Brouillon : ni lien ni bouton « Voir la page »
   await page.getByRole("link", { name: "1. La billetterie" }).click();

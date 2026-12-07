@@ -225,7 +225,7 @@ test("back-office : dates de l'événement, formules et tarifs rattachés @mobil
   await expect(page.locator("#ba-formules li").last()).toContainText("Aucune date · 1 tarif");
 });
 
-test("grille des prix : modifier, retirer, ajouter une ligne, régler le quota d'une case @mobile", async ({ ouvrirAdmin, page }) => {
+test("grille des prix : modifier, retirer, ajouter une ligne, régler une case @mobile", async ({ ouvrirAdmin, page }) => {
   const d = JSON.parse(JSON.stringify(data));
   d.participants.push({ id: "px", commande_id: "c1", tarif_id: "t13", etat: "valide" });
   await ouvrirAdmin("#b/b5/catalogue", { data: d });
@@ -250,11 +250,11 @@ test("grille des prix : modifier, retirer, ajouter une ligne, régler le quota d
   // Sur la page publique, la case vide n'est plus proposée
   const e = await page.evaluate(() => window.__billetApi.evenement("rassemblement-de-printemps"));
   expect(e.tarifs.filter(t => t.formule_id === "f1").map(t => t.nom)).toEqual(["Tarif normal", "Tarif moins de 30 ans"]);
-  // « … » : le quota d'une case
+  // « … » : la description d'une case
   await page.getByRole("button", { name: "Réglages de « PMR », « Vendredi seul »" }).click();
-  await page.getByRole("spinbutton", { name: "Quantité (vide : sans limite)" }).fill("20");
+  await page.getByLabel("Description").fill("Accès de plain-pied");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(page.locator("#ba-tarifs tbody tr").nth(2).locator("td").nth(2)).toContainText("0 / 20");
+  expect((await page.evaluate(() => window.__billetS.tarifs.find(t => t.id === "t19"))).description).toBe("Accès de plain-pied");
 });
 
 test("un seul tarif par formule : le nombre de billets se choisit sur la formule @mobile", async ({ ouvrir, page }) => {

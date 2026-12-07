@@ -15,7 +15,12 @@ Tout le module est identifiable et peut être retiré sans toucher au reste de l
   Back-office : `…/billet/admin.html`, qui reprend la session de l'annuaire, ouvert dans un cadre par l'onglet
   « Billetterie » de l'annuaire (`#billet`, `billet/onglet.js`) ; réservé aux gestionnaires de `billet.gestionnaires`
   (fonction `billet_mon_droit` : « toutes » ou « gestionnaire ») ; les administrateurs de l'annuaire n'y ont pas accès d'office. Adresses : `#nouvelle`, `#b/<id>` (la billetterie), `#b/<id>/catalogue`
-  (tarifs, options, questions et codes promo ; une création mène directement à cette 2e étape).
+  (tarifs, options, questions et codes promo ; une création mène directement à cette 2e étape), `#b/<id>/limites` (3e
+  étape « Jauges et limites » : jauge de l'événement, places des dates, quota et maximum par commande des tarifs, quota
+  des options, dans un seul tableau avec vendues, restantes (compte tenu de la jauge et des dates de la formule) et
+  contrôles en direct : erreurs bloquantes (limite sous les ventes, plus de 50 par commande ou plus que le quota),
+  avertissements (limite sans effet, places jamais vendables, formule complète à cause d'une date) ; ces quantités
+  ne se saisissent plus ailleurs).
 - **Base** : tables dans le schéma `billet` ; fonctions appelables (RPC) dans `public`, toutes nommées `billet_*` ;
   pas de colonne ajoutée aux tables de l'annuaire (les gestionnaires sont dans `billet.gestionnaires`).
 - **Fonctions Edge** : nommées `billet-*`, source dans `edge/<nom>/index.ts`. Secrets : `BILLET_*`.
