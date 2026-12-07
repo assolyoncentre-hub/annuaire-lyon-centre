@@ -1,5 +1,5 @@
 // [module billet] Page publique d'un événement.
-const { test, expect, data } = require("./helpers");
+const { test, expect, data, quantite } = require("./helpers");
 const axePath = require.resolve("axe-core/axe.min.js");
 
 async function audit(page) {
@@ -20,7 +20,7 @@ test("événement public : présentation, infos pratiques et tarifs actifs @mobi
   // 120 places, 2 billets vendus
   await expect(page.locator("#bt-places")).toHaveText("118 places restantes");
   // Jusqu'à 50 billets par commande (sans maximum propre au tarif)
-  await expect(page.getByLabel("Nombre de billets « Adulte »")).toHaveAttribute("max", "50");
+  await expect(page.getByLabel("Nombre de billets « Adulte »")).toHaveAttribute("data-max", "50");
   const tarifs = page.locator("#bt-tarifs li");
   await expect(tarifs).toHaveCount(3); // l'ancien tarif, désactivé, n'apparaît pas
   await expect(tarifs.nth(0)).toContainText("Adulte");
@@ -86,7 +86,7 @@ test("bannière : tout en haut du contenu, pas dans le bandeau du haut", async (
   await expect(page.locator(".bt-banniere .bt-theme")).toHaveText(/chorale/);
   expect(await page.locator(".bt-banniere .bt-theme").evaluate(h => getComputedStyle(h).color)).toBe("rgb(255, 255, 255)");
   // Sur le formulaire aussi : la bannière, puis le thème en titre
-  await page.getByLabel("Nombre de billets « Adulte »").fill("1");
+  await quantite(page, "Adulte", 1);
   await page.getByRole("button", { name: "Réserver" }).click();
   await expect(page.locator("#bt-main > :first-child")).toHaveClass("bt-banniere avec-theme");
   await expect(page.locator(".bt-banniere .bt-theme")).toHaveText(/chorale/);

@@ -95,7 +95,7 @@
     majNb();
     $("bt-reserver").addEventListener("click", () => {
       const n = Object.values(quantites).reduce((a, b) => a + b, 0);
-      if (!n) { erreurChoix("Choisissez au moins un billet."); document.querySelector(".bt-qte")?.focus(); return; }
+      if (!n) { erreurChoix("Choisissez au moins un billet."); document.querySelector(".bt-plus:not(:disabled)")?.focus(); return; }
       if (n > MAX_COMMANDE) return erreurChoix("Pas plus de " + MAX_COMMANDE + " billets par commande.");
       if (ev.places_restantes != null && n > ev.places_restantes) return erreurChoix("Il ne reste que " + ev.places_restantes + " place(s).");
       if (formulesSimples()) panier = Object.entries(quantites).filter(([, n]) => n > 0).map(([tarif_id, n]) => ({ tarif_id, options: [], n }));
@@ -134,27 +134,25 @@
     }).join("") + "</ul>";
   }
 
-  // Nombre de billets d'un tarif : « − » / champ / « + » (le champ se saisit aussi au clavier)
+  // Nombre de billets d'un tarif : « − » / nombre / « + » (seuls les boutons le changent ; le nombre est annoncé)
   function compteur(t, nom, max, val) {
     const v = Math.min(val || 0, max);
     return '<span class="bt-compteur"><button type="button" class="bt-moins" aria-label="Un billet « ' + esc(nom) + ' » de moins"' + (v ? "" : " disabled") + ">−</button>" +
-      '<input type="number" class="bt-qte" inputmode="numeric" min="0" max="' + max + '" value="' + v + '" data-tarif="' + esc(t.id) + '" aria-label="Nombre de billets « ' + esc(nom) + ' »">' +
+      '<span class="bt-qte" role="status" aria-live="polite" data-max="' + max + '" data-tarif="' + esc(t.id) + '" aria-label="Nombre de billets « ' + esc(nom) + ' »">' + v + "</span>" +
       '<button type="button" class="bt-plus" aria-label="Un billet « ' + esc(nom) + ' » de plus"' + (v < max ? "" : " disabled") + ">+</button></span>";
   }
   // Branche les compteurs de racine : surQuantite(id du tarif, nombre) à chaque changement
   function brancherCompteurs(racine, surQuantite) {
     racine.querySelectorAll(".bt-compteur").forEach(c => {
-      const champ = c.querySelector(".bt-qte"), max = +champ.max, moins = c.querySelector(".bt-moins"), plus = c.querySelector(".bt-plus");
-      const poser = (n, reecrire) => {
-        n = Math.max(0, Math.min(max, Math.floor(+n) || 0));
-        if (reecrire || +champ.value !== n) champ.value = n;
+      const champ = c.querySelector(".bt-qte"), max = +champ.dataset.max, moins = c.querySelector(".bt-moins"), plus = c.querySelector(".bt-plus");
+      const poser = n => {
+        n = Math.max(0, Math.min(max, n));
+        champ.textContent = n;
         moins.disabled = !n; plus.disabled = n >= max;
         surQuantite(champ.dataset.tarif, n);
       };
-      moins.addEventListener("click", () => { poser(+champ.value - 1, true); if (moins.disabled) plus.focus(); });
-      plus.addEventListener("click", () => { poser(+champ.value + 1, true); if (plus.disabled) moins.focus(); });
-      champ.addEventListener("input", () => { if (champ.value !== "") poser(champ.value); });
-      champ.addEventListener("change", () => poser(champ.value, true));
+      moins.addEventListener("click", () => { poser(+champ.textContent - 1); if (moins.disabled) plus.focus(); });
+      plus.addEventListener("click", () => { poser(+champ.textContent + 1); if (plus.disabled) moins.focus(); });
     });
   }
 
@@ -201,7 +199,7 @@
     erreurChoix("");
     dessinerEtape(); dessinerPanier();
     const zone = $("bt-assistant");
-    (zone.querySelector("input[name=bt-formule]:checked") || zone.querySelector("input:not(:disabled), select"))?.focus();
+    (zone.querySelector("input[name=bt-formule]:checked") || zone.querySelector(".bt-plus:not(:disabled), input:not(:disabled), select"))?.focus();
     annoncer(zone.querySelector("legend").textContent);
   }
 
@@ -248,7 +246,7 @@
       brancherCompteurs(zone, (id, n) => { etape.quantites[id] = n; erreurChoix(""); $("bt-suivant").textContent = libelle(); dessinerPanier(); });
       $("bt-precedent").addEventListener("click", () => allerA(1));
       $("bt-suivant").addEventListener("click", () => {
-        if (!tarifsChoisis(f).length) { erreurChoix("Choisissez au moins un billet."); zone.querySelector(".bt-qte")?.focus(); return; }
+        if (!tarifsChoisis(f).length) { erreurChoix("Choisissez au moins un billet."); zone.querySelector(".bt-plus:not(:disabled)")?.focus(); return; }
         if (avecOptions(f)) allerA(3); else ajouterAuPanier();
       });
       return;

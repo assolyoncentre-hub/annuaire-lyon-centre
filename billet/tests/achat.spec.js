@@ -1,5 +1,5 @@
 // [module billet] Parcours d'achat de la page publique (lot 4) : choix des billets, formulaire, commande.
-const { test, expect } = require("./helpers");
+const { test, expect, quantite } = require("./helpers");
 const axePath = require.resolve("axe-core/axe.min.js");
 
 async function audit(page) {
@@ -19,8 +19,8 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await ouvrir("?e=concert-de-noel");
   await page.getByRole("button", { name: "Réserver" }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Choisissez au moins un billet.");
-  await page.getByLabel("Nombre de billets « Adulte »").fill("2");
-  await page.getByLabel("Nombre de billets « Soutien »").fill("1");
+  await quantite(page, "Adulte", 2);
+  await quantite(page, "Soutien", 1);
   await expect(page.locator("#bt-nb")).toHaveText("3 billets choisis");
   await page.getByRole("button", { name: "Réserver" }).click();
 
@@ -68,7 +68,7 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
 
 test("inscription gratuite (billetterie privée) : confirmée tout de suite", async ({ ouvrir, page }) => {
   await ouvrir("?e=retraite-des-servants&k=jeton-prive-retraite");
-  await page.getByLabel("Nombre de billets « Servant »").fill("1");
+  await quantite(page, "Servant", 1);
   await page.getByRole("button", { name: "Réserver" }).click();
   await payeur(page);
   await page.getByRole("button", { name: "Valider l'inscription" }).click();
@@ -87,7 +87,7 @@ test("inscription gratuite (billetterie privée) : confirmée tout de suite", as
 
 test("refus de la base affiché : plus assez de billets entre-temps", async ({ ouvrir, page }) => {
   await ouvrir("?e=concert-de-noel");
-  await page.getByLabel("Nombre de billets « Enfant (moins de 12 ans) »").fill("2");
+  await quantite(page, "Enfant (moins de 12 ans)", 2);
   await page.getByRole("button", { name: "Réserver" }).click();
   await payeur(page);
   await page.getByLabel("Je participe").check();
@@ -98,7 +98,7 @@ test("refus de la base affiché : plus assez de billets entre-temps", async ({ o
   await expect(page.locator("#bt-erreur")).toHaveText("Il ne reste plus assez de billets « Enfant (moins de 12 ans) ».");
   // Retour au choix des billets, quantités gardées
   await page.getByRole("button", { name: "← Modifier le choix des billets" }).click();
-  await expect(page.getByLabel("Nombre de billets « Enfant (moins de 12 ans) »")).toHaveValue("2");
+  await expect(page.getByLabel("Nombre de billets « Enfant (moins de 12 ans) »")).toHaveText("2");
 });
 
 test("vente fermée ou complète : pas de choix de billets", async ({ ouvrir, page }) => {

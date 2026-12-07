@@ -1,5 +1,5 @@
 // [module billet] Dates et formules : parcours d'achat en étapes (formule, tarif, option, panier) et quotas par date.
-const { test, expect, data } = require("./helpers");
+const { test, expect, data, quantite } = require("./helpers");
 const axePath = require.resolve("axe-core/axe.min.js");
 
 async function audit(page) {
@@ -36,15 +36,15 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   // Le thème reste en tête ; titre « Billets » et infos pratiques seulement sur la 1re étape
   await expect(page.locator(".bt-theme")).toHaveText("Trois jours de louange, d'enseignements et de rencontres.");
   await expect(page.locator("#bt-billets-titre")).toBeHidden();
-  await expect(page.getByLabel("Nombre de billets « Tarif normal »")).toBeFocused();
+  await expect(page.getByRole("button", { name: "Un billet « Tarif normal » de plus" })).toBeFocused();
   await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Choisissez au moins un billet.");
   // Quantités au « + » / « − » (« − » grisé à 0, « + » grisé au maximum)
   await expect(page.getByRole("button", { name: "Un billet « Tarif normal » de moins" })).toBeDisabled();
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Un billet « Tarif normal » de plus" }).click();
   await page.getByRole("button", { name: "Un billet « Tarif normal » de moins" }).click();
-  await expect(page.getByLabel("Nombre de billets « Tarif normal »")).toHaveValue("2");
-  await page.getByLabel("Nombre de billets « Tarif moins de 30 ans »").fill("1");
+  await expect(page.getByLabel("Nombre de billets « Tarif normal »")).toHaveText("2");
+  await quantite(page, "Tarif moins de 30 ans", 1);
   // « Votre commande », à droite, fait l'addition dès l'étape 2
   await expect(page.getByRole("heading", { name: "Votre commande" })).toBeVisible();
   // Regroupée par formule, puis une ligne par tarif
@@ -64,7 +64,7 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(formule(page, "Samedi + Dimanche")).toBeChecked();
   await expect(formule(page, "Samedi + Dimanche")).toBeFocused();
   await page.getByRole("button", { name: "Suivant" }).click();
-  await expect(page.getByLabel("Nombre de billets « Tarif normal »")).toHaveValue("2");
+  await expect(page.getByLabel("Nombre de billets « Tarif normal »")).toHaveText("2");
 
   // Page 3 : le Carré Or sur une partie des billets
   await page.getByRole("button", { name: "Suivant" }).click();
@@ -85,7 +85,7 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await formule(page, "Vendredi seul").check();
   await page.getByRole("button", { name: "Suivant" }).click();
   await expect(lignes).toHaveCount(3);
-  await page.getByLabel("Nombre de billets « PMR »").fill("1");
+  await quantite(page, "PMR", 1);
   await page.getByRole("button", { name: "Suivant" }).click();
   await page.getByRole("button", { name: "Ajouter au panier" }).click();
   await expect(page.locator("#bt-panier-total")).toHaveText("195 €");
@@ -250,8 +250,8 @@ test("un seul tarif par formule : le nombre de billets se choisit sur la formule
   await expect(cartes.nth(2)).toContainText("4 places restantes");
   await page.getByRole("button", { name: "Réserver" }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Choisissez au moins un billet.");
-  await page.getByLabel("Nombre de billets « Vendredi + Samedi + Dimanche »").fill("2");
-  await page.getByLabel("Nombre de billets « Vendredi seul »").fill("1");
+  await quantite(page, "Vendredi + Samedi + Dimanche", 2);
+  await quantite(page, "Vendredi seul", 1);
   await expect(page.locator("#bt-nb")).toHaveText("3 billets choisis");
   expect(await audit(page)).toEqual([]);
   await page.getByRole("button", { name: "Réserver" }).click();
@@ -259,5 +259,5 @@ test("un seul tarif par formule : le nombre de billets se choisit sur la formule
     "Billet 1 · Vendredi + Samedi + Dimanche · Tarif normal", "Billet 2 · Vendredi + Samedi + Dimanche · Tarif normal", "Billet 3 · Vendredi seul · Tarif normal"]);
   // Retour : les quantités choisies sont gardées
   await page.locator("#bt-retour").click();
-  await expect(page.getByLabel("Nombre de billets « Vendredi + Samedi + Dimanche »")).toHaveValue("2");
+  await expect(page.getByLabel("Nombre de billets « Vendredi + Samedi + Dimanche »")).toHaveText("2");
 });

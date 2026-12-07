@@ -32,4 +32,11 @@ const test = base.extend({
   },
 });
 
-module.exports = { test, expect, data };
+// Règle le nombre de billets d'un tarif avec les boutons « + » / « − » (le nombre ne se saisit pas)
+async function quantite(page, nom, n) {
+  const v = +(await page.getByLabel("Nombre de billets « " + nom + " »").textContent());
+  for (let i = v; i < n; i++) await page.getByRole("button", { name: "Un billet « " + nom + " » de plus" }).click();
+  for (let i = v; i > n; i--) await page.getByRole("button", { name: "Un billet « " + nom + " » de moins" }).click();
+}
+
+module.exports = { test, expect, data, quantite };
