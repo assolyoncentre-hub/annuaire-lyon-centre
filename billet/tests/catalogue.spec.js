@@ -141,3 +141,27 @@ test("gestionnaire d'une autre billetterie : catalogue refusé", async ({ ouvrir
   await expect(page.locator("h2")).toHaveText("Impossible d'ouvrir cette page");
   expect(await appels(page, "adminCatalogue")).toEqual([]);
 });
+
+test("icône d'une option : choisie dans une grille Lucide, en or dans la liste et côté acheteur @mobile", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#b/b1/catalogue");
+  await page.getByRole("button", { name: "Vin chaud", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Aucune" })).toBeChecked();
+  await page.getByRole("radio", { name: "Café" }).check();
+  expect(await audit(page)).toEqual([]);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(dialogue(page)).toBeHidden();
+  const [{ arg }] = await appels(page, "adminElementEnregistrer");
+  expect(arg.p.icone).toBe("coffee");
+  // Dans la liste des options, l'icône précède le nom, en or
+  const icone = page.locator("#ba-options li").first().locator("svg.ic-or");
+  await expect(icone).toHaveCount(1);
+  expect(await icone.evaluate(x => getComputedStyle(x).color)).toBe("rgb(184, 134, 11)");
+  // Côté acheteur, l'option arrive avec son icône ; on peut la retirer (« Aucune »)
+  const e = await page.evaluate(() => window.__billetApi.evenement("concert-de-noel"));
+  expect(e.options.find(o => o.nom === "Vin chaud").icone).toBe("coffee");
+  await page.getByRole("button", { name: "Vin chaud", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Café" })).toBeChecked();
+  await page.getByRole("radio", { name: "Aucune" }).check();
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-options li").first().locator("svg")).toHaveCount(0);
+});

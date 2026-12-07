@@ -151,3 +151,15 @@ test("réservation expirée : plus de paiement possible", async ({ ouvrir, page 
   await expect(page.locator("#bt-confirmation h2")).toHaveText("Commande expirée");
   await expect(page.locator("#bt-payer")).toHaveCount(0);
 });
+
+test("option avec une icône : en or devant son nom dans le formulaire @mobile", async ({ ouvrir, page }) => {
+  const { data } = require("./helpers");
+  const d = JSON.parse(JSON.stringify(data));
+  d.options.find(o => o.id === "o1").icone = "coffee";
+  await ouvrir("?e=concert-de-noel", { data: d });
+  await quantite(page, "Adulte", 1);
+  await page.getByRole("button", { name: "Réserver" }).click();
+  const option = page.locator(".bt-billet").first().locator("label", { hasText: "Vin chaud" });
+  await expect(option.locator("svg.ic-or")).toHaveCount(1);
+  await expect(option.getByRole("checkbox", { name: /Vin chaud/ })).toBeVisible();
+});

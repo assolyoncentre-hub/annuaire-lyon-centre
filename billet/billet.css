@@ -2,7 +2,7 @@
 :root {
   --brand: #0060aa; --brand-ink: #ffffff; --page: var(--brand);
   --bg: #f4f7fb; --surface: #ffffff; --text: #0b1b2b; --muted: #5b6b7c; --border: #dde5ee;
-  --tint: rgba(0, 96, 170, .08); --alerte: #b42318;
+  --tint: rgba(0, 96, 170, .08); --alerte: #b42318; --or: #b8860b;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -150,7 +150,7 @@ button.ba-lien { padding: 0; border: 0; background: none; font: inherit; font-we
 .ba-dialog h2 { margin: 0 0 18px; color: var(--text); font: 700 22px/1.2 Phudu, Montserrat, sans-serif; letter-spacing: 0; text-transform: none; }
 .ba-dialog .ba-erreur { margin: 0 0 14px; }
 .ba-form fieldset.ba-cases { display: grid; gap: 8px; padding: 0; margin: 0 0 16px; border: 0; background: none; border-radius: 0; }
-.ba-form fieldset.ba-cases legend, .ba-form fieldset.ba-choix legend.lbl { padding: 0; margin: 0 0 8px; font: 600 12px/1.2 Montserrat, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.ba-form fieldset.ba-cases legend, .ba-form fieldset.ba-choix legend.lbl, .ba-form fieldset.ba-icones legend.lbl { padding: 0; margin: 0 0 8px; font: 600 12px/1.2 Montserrat, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .ba-form fieldset.ba-choix legend.lbl { width: 100%; }
 .ba-cases .aide { font-size: 13px; color: var(--muted); }
 .ba-cases label.check, .ba-choix label.check { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; }
@@ -251,3 +251,16 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 .ba-grille td { white-space: nowrap; }
 @media (max-width: 640px) { .ba-grille th, .ba-grille td { padding: 8px; } .ba-grille input { width: 76px; } .ba-grille tbody th { white-space: normal; min-width: 96px; } .ba-grille thead th { min-width: 0; } .ba-grille #ba-g-nom { width: 110px; } }
 @media (max-width: 640px) { .bt-compteur button { width: 36px; height: 36px; } .bt-compteur .bt-qte { width: 30px; } }
+
+/* Icônes Lucide des options (icones.js) : à la taille du texte, en or */
+.ic { display: inline-block; flex: none; width: 1.15em; height: 1.15em; margin-right: .35em; vertical-align: -.2em; }
+.ic-or { color: var(--or); }
+/* Choix de l'icône d'une option (back-office) : grille de pastilles, la choisie entourée */
+.ba-form fieldset.ba-icones { margin: 0 0 16px; padding: 0; border: 0; background: none; border-radius: 0; }
+.ba-icones-grille { display: flex; flex-wrap: wrap; gap: 6px; }
+.ba-icone { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 1.5px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; }
+.ba-icone input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.ba-icone .ic { width: 22px; height: 22px; margin: 0; }
+.ba-icone-aucune { width: auto; padding: 0 10px; font: 600 13px/1 Montserrat, sans-serif; color: var(--muted); }
+.ba-icone:has(input:checked) { border-color: var(--or); background: #fdf6e3; box-shadow: 0 0 0 2px var(--or); }
+.ba-icone:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }

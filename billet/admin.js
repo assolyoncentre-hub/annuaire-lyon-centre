@@ -25,6 +25,7 @@
       billetteries_don_suggere_centimes_check: "Le don suggéré doit être positif.", '"billetteries_check"': "La fin doit être après le début.",
       tarifs_nom_check: "Le nom est obligatoire (80 caractères au plus).", options_nom_check: "Le nom est obligatoire (80 caractères au plus).",
       tarifs_description_check: "La description fait 250 caractères au plus.", options_description_check: "La description fait 250 caractères au plus.",
+      options_icone_check: "Cette icône n'est pas reconnue.",
       questions_intitule_check: "La question est obligatoire (250 caractères au plus).", _quantite_max_check: "La quantité doit être un nombre positif.",
       tarifs_max_par_commande_check: "Le maximum par commande doit être un nombre positif.", _centimes_check: "Le montant ne peut pas être négatif.",
       codes_promo_code_check: "Le code : de 1 à 10 lettres ou chiffres, sans espace ni accent.", '"codes_promo_check"': "La réduction doit être positive (100 % au plus).",
@@ -328,7 +329,7 @@
       return '<section class="ba-section" id="ba-' + sec.cle + '" aria-labelledby="ba-' + sec.cle + '-titre"><div class="ba-barre"><h2 id="ba-' + sec.cle + '-titre">' + sec.titre + " (" + liste.length + ")</h2>" +
         '<button type="button" class="btn btn-ghost" data-ajout="' + sec.type + '">' + sec.ajout + "</button></div>" +
         (liste.length ? '<ul class="ba-liste">' + liste.map((x, i) => '<li class="ba-element' + ((sec.type === "tarif" || sec.type === "formule") && !x.actif ? " inactif" : "") + '"><span class="ba-titre">' +
-          '<button type="button" class="ba-lien" data-modifier="' + sec.type + '" data-id="' + esc(x.id) + '">' + esc(nomDe(sec.type, x)) + "</button>" +
+          '<button type="button" class="ba-lien" data-modifier="' + sec.type + '" data-id="' + esc(x.id) + '">' + (x.icone ? billetIcones.svg(x.icone, "ic-or") : "") + esc(nomDe(sec.type, x)) + "</button>" +
           '<span class="ba-meta">' + resume(sec.type, x).filter(Boolean).map(esc).join(" · ") + "</span></span>" +
           (sec.ordre && liste.length > 1 ? '<span class="ba-ordre">' +
             '<button type="button" class="btn btn-ghost" data-monter="' + sec.type + '" data-i="' + i + '" aria-label="Monter « ' + esc(nomDe(sec.type, x)) + ' »"' + (i ? "" : " disabled") + ">↑</button>" +
@@ -420,6 +421,11 @@
     elements.map(e => '<label class="check"><input type="checkbox" name="' + nom + '" value="' + esc(e.id) + '"' + (coches.includes(e.id) ? " checked" : "") + "> " + esc(e.nom) + "</label>").join("") + "</fieldset>" : "";
   const radios = (nom, legende, choix, val) => '<fieldset class="ba-choix"><legend class="lbl">' + legende + "</legend>" +
     choix.map(([v, l]) => '<label class="check"><input type="radio" name="' + nom + '" value="' + v + '"' + (val === v ? " checked" : "") + "> " + l + "</label>").join("") + "</fieldset>";
+  // Icône d'une option : une grille de boutons radio (icônes Lucide de icones.js, affichées en or), plus « Aucune »
+  const choixIcone = val => '<fieldset class="ba-icones"><legend class="lbl">Icône <span class="opt">(facultatif, affichée en or devant le nom)</span></legend><div class="ba-icones-grille">' +
+    '<label class="ba-icone ba-icone-aucune" title="Aucune"><input type="radio" name="icone" value=""' + (val ? "" : " checked") + '><span>Aucune</span></label>' +
+    billetIcones.liste.map(i => '<label class="ba-icone" title="' + esc(i.libelle) + '"><input type="radio" name="icone" value="' + esc(i.nom) + '"' + (val === i.nom ? " checked" : "") +
+      ' aria-label="' + esc(i.libelle) + '">' + billetIcones.svg(i.nom, "ic-or") + "</label>").join("") + "</div></fieldset>";
   // Valeur d'un champ number (point décimal : une virgule rendrait le champ vide)
   const enEuros = c => (c == null ? "" : String(c / 100));
   const coches = (f, nom) => [...f.querySelectorAll("input[name=" + nom + "]:checked")].map(c => c.value);
@@ -464,6 +470,7 @@
         '<div class="ba-duo">' + champ("prix", "Prix (€)", o.type === "fixe" ? enEuros(o.prix_centimes) : "", 'type="number" min="0" step="0.01" inputmode="decimal"') +
         champ("quantite_max", 'Quantité <span class="opt">(vide : sans limite)</span>', o.quantite_max, 'type="number" min="1" step="1" inputmode="numeric"') + "</div>" +
         case_("obligatoire", "Obligatoire (ajoutée à chaque billet des tarifs cochés)", o.obligatoire) +
+        choixIcone(o.icone) +
         cases("tarif", "Proposée avec les tarifs", tarifsNommes(), o.tarif_ids);
     } else if (type === "question") {
       const q = x || { type: "texte_court", obligatoire: false, tarif_ids: cat.tarifs.filter(t => t.actif).map(t => t.id), option_ids: [] };
@@ -531,7 +538,8 @@
         if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
         if (t === "fixe" && !(versCentimes(f.prix.value) > 0)) return echec("Indiquez le prix (ou choisissez « Gratuite »).", f.prix);
         p = { nom: f.nom.value, description: f.description.value, type: t, prix_centimes: t === "fixe" ? versCentimes(f.prix.value) : 0,
-          quantite_max: entierOuVide(f.quantite_max.value), obligatoire: f.obligatoire.checked, tarif_ids: coches(f, "tarif") };
+          quantite_max: entierOuVide(f.quantite_max.value), obligatoire: f.obligatoire.checked, tarif_ids: coches(f, "tarif"),
+          icone: f.querySelector("input[name=icone]:checked")?.value || "" };
       } else if (type === "question") {
         if (!f.intitule.value.trim()) return echec("Écrivez la question.", f.intitule);
         const valeurs = f.valeurs.value.split("\n").map(v => v.trim()).filter(Boolean);

@@ -64,7 +64,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
     dates: S.dates.filter(x => x.billetterie_id === b).sort(parDebut).map(x => ({ fin: null, places: null, ordre: 0, ...x, formule_ids: formulesDe(x), prises: datePrise(x) })),
     tarifs: S.tarifs.filter(x => x.billetterie_id === b).sort((a, c) => ordreFormule(a.formule_id) - ordreFormule(c.formule_id) || parOrdre("nom")(a, c)).map(x => ({ description: null, formule_id: null, minimum_centimes: null, quantite_max: null,
       max_par_commande: null, quantite_restante_affichee: false, actif: true, ordre: 0, ...x, vendus: vendus(x.id) })),
-    options: S.options.filter(x => x.billetterie_id === b).sort(parOrdre("nom")).map(x => ({ description: null, quantite_max: null, obligatoire: false, ordre: 0, tarif_ids: [], ...x,
+    options: S.options.filter(x => x.billetterie_id === b).sort(parOrdre("nom")).map(x => ({ description: null, quantite_max: null, obligatoire: false, icone: null, ordre: 0, tarif_ids: [], ...x,
       choisies: S.options_choisies.filter(c => c.option_id === x.id && ["valide", "hors_ligne"].includes(S.participants.find(p => p.id === c.participant_id)?.etat)).length })),
     questions: S.questions.filter(x => x.billetterie_id === b).sort(parOrdre("intitule")).map(x => ({ valeurs: null, obligatoire: false, ordre: 0, tarif_ids: [], option_ids: [], ...x })),
     codes: S.codes_promo.filter(x => x.billetterie_id === b).sort((a, c) => a.code.localeCompare(c.code)).map(x => ({ debut: null, fin: null, utilisations_max: null, tarif_ids: [], ...x,
@@ -105,6 +105,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       const t = "tarif_ids" in p ? ids(b, "tarifs", p.tarif_ids) : null;
       for (const k of ["nom", "type", "obligatoire"]) if (k in p) x[k] = typeof p[k] === "string" ? p[k].trim() : p[k];
       if ("description" in p) x.description = texte(p.description);
+      if ("icone" in p) x.icone = texte(p.icone);
       for (const k of ["prix_centimes", "quantite_max"]) if (k in p) x[k] = entier(p[k]);
       x.prix_centimes = x.type === "gratuit" ? 0 : x.prix_centimes || 0;
       if (t) x.tarif_ids = t;
@@ -113,6 +114,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       if (!["fixe", "gratuit"].includes(x.type)) contrainte("options", "options_type_check");
       if (x.prix_centimes < 0) contrainte("options", "options_prix_centimes_check");
       if (x.quantite_max != null && !(x.quantite_max > 0)) contrainte("options", "options_quantite_max_check");
+      if (x.icone != null && !/^[a-z0-9-]{1,40}$/.test(x.icone)) contrainte("options", "options_icone_check");
     },
     question(b, x, p) {
       const t = "tarif_ids" in p ? ids(b, "tarifs", p.tarif_ids) : null;
@@ -278,7 +280,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
           restants: x.quantite_restante_affichee && x.quantite_max ? Math.max(x.quantite_max - prises(b.id, x.id), 0) : null,
         }));
       const options = S.options.filter(x => x.billetterie_id === b.id).sort(parOrdre("nom")).map(o => ({
-        id: o.id, nom: o.nom, description: o.description || null, type: o.type, prix_centimes: o.prix_centimes || 0, obligatoire: !!o.obligatoire,
+        id: o.id, nom: o.nom, description: o.description || null, type: o.type, prix_centimes: o.prix_centimes || 0, obligatoire: !!o.obligatoire, icone: o.icone || null,
         complet: !!o.quantite_max && optionsPrises(o.id) >= o.quantite_max, tarif_ids: o.tarif_ids || [] }));
       const questions = S.questions.filter(x => x.billetterie_id === b.id && x.type !== "fichier").sort(parOrdre("intitule")).map(q => ({
         id: q.id, intitule: q.intitule, type: q.type, valeurs: q.valeurs || null, obligatoire: !!q.obligatoire, tarif_ids: q.tarif_ids || [], option_ids: q.option_ids || [] }));

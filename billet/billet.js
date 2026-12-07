@@ -256,7 +256,7 @@
     }
     const lignesOptions = tarifsChoisis(f).flatMap(t => optionsLibres(t).map(o => {
       const n = etape.quantites[t.id], v = Math.min(etape.options[t.id + ":" + o.id] || 0, n);
-      return '<li><span><span class="bt-tarif-nom">' + esc(o.nom) + " · " + (o.type === "gratuit" ? "gratuite" : "+" + esc(euros(o.prix_centimes))) + "</span>" +
+      return '<li><span><span class="bt-tarif-nom">' + nomOption(o) + " · " + (o.type === "gratuit" ? "gratuite" : "+" + esc(euros(o.prix_centimes))) + "</span>" +
         (o.description ? '<span class="bt-tarif-desc">' + esc(o.description) + "</span>" : "") +
         '<span class="bt-tarif-desc">Pour vos billets « ' + esc(t.nom) + " »</span></span>" +
         '<span class="bt-droite"><select class="bt-qte bt-qte-option" data-cle="' + esc(t.id + ":" + o.id) + '" aria-label="Billets « ' + esc(t.nom) + " » avec « " + esc(o.nom) + ' »">' +
@@ -327,7 +327,7 @@
       const unitaire = (t.type === "fixe" ? t.montant_centimes : t.type === "libre" ? t.minimum_centimes || 0 : 0) + os.reduce((a, o) => a + o.prix_centimes, 0);
       total += unitaire * l.n;
       const n = "\u00a0×\u00a0" + l.n;
-      return '<li><span class="bt-cmd-nom">' + esc(t.nom + n) + (os.length ? '<span class="bt-tarif-desc">+ ' + os.map(o => esc(o.nom)).join(", ") + "</span>" : "") +
+      return '<li><span class="bt-cmd-nom">' + esc(t.nom + n) + (os.length ? '<span class="bt-tarif-desc">+ ' + os.map(nomOption).join(", ") + "</span>" : "") +
         (l.i != null ? '<button type="button" class="bt-retirer" data-i="' + l.i + '" aria-label="Retirer ' + esc(nomComplet(t) + n) + '">Retirer</button>' : "") + "</span>" +
         '<span class="bt-cmd-prix">' + esc(t.type === "libre" ? "dès " + euros(unitaire * l.n) : euros(unitaire * l.n)) + "</span></li>";
     };
@@ -352,6 +352,9 @@
   const billets = () => (parFormules() ? panier.flatMap(l => Array.from({ length: l.n }, () => ({ t: ev.tarifs.find(x => x.id === l.tarif_id), options: l.options })))
     : ev.tarifs.flatMap(t => Array.from({ length: quantites[t.id] || 0 }, () => ({ t, options: [] }))));
   const optionsDe = t => ev.options.filter(o => o.tarif_ids.includes(t.id));
+  // Icône de l'option (Lucide, en or), devant son nom
+  const ic = o => (o.icone && window.billetIcones ? billetIcones.svg(o.icone, "ic-or") : "");
+  const nomOption = o => ic(o) + esc(o.nom);
   const questionsDe = t => ev.questions.filter(x => x.tarif_ids.includes(t.id) || x.option_ids.some(o => optionsDe(t).some(op => op.id === o)));
 
   function champQuestion(i, x) {
@@ -391,7 +394,7 @@
             'type="number" min="' + (t.minimum_centimes || 0) / 100 + '" step="0.01" inputmode="decimal" required', t.minimum_centimes ? String(t.minimum_centimes / 100) : "") : "") +
           (opts.length ? '<fieldset class="ba-cases"><legend>Options</legend>' + opts.map(o =>
             '<label class="check"><input type="checkbox" name="opt-' + i + '" value="' + esc(o.id) + '"' + (o.obligatoire ? " checked disabled" : o.complet ? " disabled" : pre.includes(o.id) ? " checked" : "") + "> " +
-            esc(o.nom) + " · " + (o.type === "gratuit" ? "gratuite" : esc(euros(o.prix_centimes))) + (o.obligatoire ? " (incluse)" : o.complet ? " (épuisée)" : "") +
+            nomOption(o) + " · " + (o.type === "gratuit" ? "gratuite" : esc(euros(o.prix_centimes))) + (o.obligatoire ? " (incluse)" : o.complet ? " (épuisée)" : "") +
             (o.description ? '<span class="bt-tarif-desc">' + esc(o.description) + "</span>" : "") + "</label>").join("") + "</fieldset>" : "") +
           qs.map(x => champQuestion(i, x)).join("") + "</fieldset>";
       }).join("") +
@@ -464,7 +467,7 @@
       const montant = base - r + opts.reduce((a, o) => a + o.prix_centimes, 0);
       total += montant;
       lignes.push('<li><span>' + esc(nomComplet(t)) + (p.prenom || p.nom ? " · " + esc([p.prenom, p.nom].filter(Boolean).join(" ")) : "") +
-        (opts.length ? '<span class="bt-tarif-desc">+ ' + opts.map(o => esc(o.nom)).join(", ") + "</span>" : "") +
+        (opts.length ? '<span class="bt-tarif-desc">+ ' + opts.map(nomOption).join(", ") + "</span>" : "") +
         (r ? '<span class="bt-tarif-desc">Code ' + esc(code.code) + " : −" + esc(euros(r)) + "</span>" : "") + "</span><span>" + esc(euros(montant)) + "</span></li>");
     });
     if (c.don_centimes > 0) { total += c.don_centimes; lignes.push("<li><span>Don à la paroisse</span><span>" + esc(euros(c.don_centimes)) + "</span></li>"); }
