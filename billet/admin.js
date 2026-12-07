@@ -20,7 +20,7 @@
   function erreur(e) {
     const m = String(e?.message || e || "");
     const CONTRAINTES = { billetteries_slug_check: "L'adresse web ne doit contenir que des minuscules, des chiffres et des tirets (3 caractères au moins).",
-      billetteries_nom_check: "Le nom est obligatoire (80 caractères au plus).", billetteries_presentation_check: "La présentation courte fait 500 caractères au plus.",
+      billetteries_nom_check: "Le nom est obligatoire (80 caractères au plus).", billetteries_presentation_check: "Le thème fait 500 caractères au plus.",
       billetteries_jauge_check: "La jauge doit être un nombre positif.", billetteries_couleur_check: "La couleur n'est pas valide.",
       billetteries_don_suggere_centimes_check: "Le don suggéré doit être positif.", '"billetteries_check"': "La fin doit être après le début.",
       tarifs_nom_check: "Le nom est obligatoire (80 caractères au plus).", options_nom_check: "Le nom est obligatoire (80 caractères au plus).",
@@ -154,7 +154,7 @@
         '<div class="ba-duo">' + champ("lieu_code_postal", "Code postal", b.lieu_code_postal, 'inputmode="numeric" autocomplete="off"') + champ("lieu_ville", "Ville", b.lieu_ville, 'autocomplete="off"') + "</div>" +
       "</fieldset>" +
       '<fieldset><legend>Présentation</legend>' +
-        zone("presentation", 'Présentation courte <span class="opt">(500 caractères)</span>', b.presentation, 'maxlength="500" rows="3"') +
+        zone("presentation", 'Thème <span class="opt">(500 caractères)</span>', b.presentation, 'maxlength="500" rows="3"') +
         zone("description", 'Description détaillée <span class="opt">(facultatif)</span>', b.description, 'rows="6"') +
         zone("message_remerciement", 'Message de remerciement <span class="opt">(après l\'achat)</span>', b.message_remerciement, 'rows="3"') +
       "</fieldset>" +
