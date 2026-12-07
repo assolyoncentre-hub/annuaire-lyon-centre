@@ -110,9 +110,19 @@ a { color: var(--brand); }
 .ba-erreur { margin: 0; padding: 12px 16px; border-radius: 10px; background: #fdecea; color: var(--alerte); font-weight: 500; }
 .ba-diffusion { display: flex; gap: 8px; align-items: center; margin: 0 0 14px; }
 .ba-diffusion input { flex: 1; min-width: 0; }
+/* Formulaire de commande : chaque champ a la largeur de ce qu'on y saisit (jamais plus que la place disponible) */
+#bt-form .ba-duo { grid-template-columns: repeat(2, minmax(0, 17rem)); }
+#bt-form .l-email input { max-width: 26rem; }
+#bt-form .l-texte input { max-width: 26rem; }
+#bt-form .l-tel input { max-width: 12rem; }
+#bt-form .l-date input { max-width: 11rem; }
+#bt-form .l-nombre input { max-width: 9rem; }
+#bt-form .l-cp input { max-width: 7rem; }
+#bt-form .l-code .ba-diffusion input { flex: 0 1 11rem; }
+#bt-form .l-liste select { width: auto; min-width: 9rem; max-width: 100%; }
 .ba-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 8px; background: #0b1b2b; color: #fff; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .ba-toast.on { opacity: 1; }
-@media (max-width: 640px) { .ba-duo { grid-template-columns: 1fr; } .ba-liste li, .ba-form fieldset { padding-left: 16px; padding-right: 16px; } }
+@media (max-width: 640px) { .ba-duo, #bt-form .ba-duo { grid-template-columns: 1fr; } .ba-liste li, .ba-form fieldset { padding-left: 16px; padding-right: 16px; } }
 .ba-form fieldset.ba-choix { margin: 0 0 14px; padding: 0; border: 0; background: none; border-radius: 0; }
 /* Photos de la billetterie (bannière, vignette) : aperçu et boutons */
 .ba-image-apercu { display: block; max-width: 100%; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; object-fit: cover; }

@@ -56,6 +56,12 @@ module.exports = {
   ],
   questions: [
     { id: "q1", billetterie_id: "b1", intitule: "Allergies ou régime particulier", type: "texte_court", ordre: 1, tarif_ids: [], option_ids: ["o1"] },
+    // Une question de chaque type de longueur (rassemblement) : la largeur des champs suit la réponse attendue
+    { id: "q2", billetterie_id: "b5", intitule: "Téléphone", type: "telephone", ordre: 2, tarif_ids: ["t11"], option_ids: [] },
+    { id: "q3", billetterie_id: "b5", intitule: "Code postal", type: "code_postal", ordre: 3, tarif_ids: ["t11"], option_ids: [] },
+    { id: "q4", billetterie_id: "b5", intitule: "Date de naissance", type: "date", ordre: 4, tarif_ids: ["t11"], option_ids: [] },
+    { id: "q5", billetterie_id: "b5", intitule: "Paroisse", type: "liste", valeurs: ["Saint-Nizier", "Saint-Bonaventure", "Autre"], ordre: 5, tarif_ids: ["t11"], option_ids: [] },
+    { id: "q6", billetterie_id: "b5", intitule: "Un mot pour l'équipe", type: "texte_long", ordre: 6, tarif_ids: ["t11"], option_ids: [] },
   ],
   codes_promo: [
     { id: "k1", billetterie_id: "b1", code: "CHORALE", reduction_type: "pourcent", valeur: 50, tarif_ids: ["t1"] },

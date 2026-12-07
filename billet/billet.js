@@ -391,19 +391,21 @@
         code_postal: 'inputmode="numeric" maxlength="10" autocomplete="off"', texte_court: 'maxlength="250" autocomplete="off"' }[x.type] || 'maxlength="250"';
       input = '<input id="' + id + '" name="' + nom + '" ' + attrs + req + ">";
     }
+    // Largeur à la mesure de la réponse attendue (texte long : pleine largeur ; liste : largeur de ses choix)
+    const l = { texte_court: "l-texte", nombre: "l-nombre", date: "l-date", telephone: "l-tel", code_postal: "l-cp", liste: "l-liste", oui_non: "l-liste" }[x.type] || "";
     // Une question liée seulement à des options n'apparaît que si l'une d'elles est cochée
-    return '<div class="field" data-question="' + esc(x.id) + '" data-options="' + esc(x.option_ids.join(" ")) + '" data-tarif="' + (x.tarif_ids.length ? "1" : "") + '">' + label + input + "</div>";
+    return '<div class="field' + (l ? " " + l : "") + '" data-question="' + esc(x.id) + '" data-options="' + esc(x.option_ids.join(" ")) + '" data-tarif="' + (x.tarif_ids.length ? "1" : "") + '">' + label + input + "</div>";
   }
 
   // Étape 2 : participants, payeur, code promo, don, récapitulatif
   function formulaire() {
     const liste = billets();
-    const champ = (id, label, extra = "", val = "") => '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" name="' + id + '" value="' + esc(val) + '" ' + extra + "></div>";
+    const champ = (id, label, extra = "", val = "", l = "") => '<div class="field' + (l ? " " + l : "") + '"><label for="' + id + '">' + label + '</label><input id="' + id + '" name="' + id + '" value="' + esc(val) + '" ' + extra + "></div>";
     $("bt-main").innerHTML = tete(ev) + '<form class="ba-form bt-commande" id="bt-form" novalidate>' +
       '<div><button type="button" class="btn btn-ghost" id="bt-retour">← Modifier le choix des billets</button></div>' +
       '<fieldset><legend>Vos coordonnées</legend><div class="ba-duo">' +
         champ("bt-payeur-prenom", "Prénom", 'autocomplete="given-name" maxlength="80" required') + champ("bt-payeur-nom", "Nom", 'autocomplete="family-name" maxlength="80" required') + "</div>" +
-        champ("bt-payeur-email", "E-mail", 'type="email" autocomplete="email" required aria-describedby="bt-email-aide"') +
+        champ("bt-payeur-email", "E-mail", 'type="email" autocomplete="email" required aria-describedby="bt-email-aide"', "", "l-email") +
         '<span class="aide bt-aide" id="bt-email-aide">Les billets et la confirmation seront envoyés à cette adresse.</span>' +
       "</fieldset>" +
       liste.map(({ t, options: pre }, i) => {
@@ -413,18 +415,18 @@
           champ("bt-p" + i + "-nom", "Nom du participant", 'autocomplete="off" maxlength="80" required') + "</div>" +
           (i === 0 ? '<div class="field"><label class="check"><input type="checkbox" id="bt-moi"> Je participe (reprendre mes prénom et nom)</label></div>' : "") +
           (t.type === "libre" ? champ("bt-p" + i + "-montant", "Montant de votre choix (€)" + (t.minimum_centimes ? ' <span class="opt">(au moins ' + esc(euros(t.minimum_centimes)) + ")</span>" : ""),
-            'type="number" min="' + (t.minimum_centimes || 0) / 100 + '" step="0.01" inputmode="decimal" required', t.minimum_centimes ? String(t.minimum_centimes / 100) : "") : "") +
+            'type="number" min="' + (t.minimum_centimes || 0) / 100 + '" step="0.01" inputmode="decimal" required', t.minimum_centimes ? String(t.minimum_centimes / 100) : "", "l-nombre") : "") +
           (opts.length ? '<fieldset class="ba-cases"><legend>Options</legend>' + opts.map(o =>
             '<label class="check"><input type="checkbox" name="opt-' + i + '" value="' + esc(o.id) + '"' + (o.obligatoire ? " checked disabled" : o.complet ? " disabled" : pre.includes(o.id) ? " checked" : "") + "> " +
             nomOption(o) + " · " + (o.type === "gratuit" ? "gratuite" : esc(euros(o.prix_centimes))) + (o.obligatoire ? " (incluse)" : o.complet ? " (épuisée)" : "") +
             (o.description ? '<span class="bt-tarif-desc">' + esc(o.description) + "</span>" : "") + "</label>").join("") + "</fieldset>" : "") +
           qs.map(x => champQuestion(i, x)).join("") + "</fieldset>";
       }).join("") +
-      (ev.codes_promo ? '<fieldset><legend>Code promo</legend><div class="field"><label for="bt-code">Code <span class="opt">(facultatif)</span></label>' +
+      (ev.codes_promo ? '<fieldset><legend>Code promo</legend><div class="field l-code"><label for="bt-code">Code <span class="opt">(facultatif)</span></label>' +
         '<div class="ba-diffusion"><input id="bt-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" value="' + esc(code?.code || "") + '"><button type="button" class="btn btn-ghost" id="bt-code-appliquer">Appliquer</button></div>' +
         '<span class="aide" id="bt-code-etat" role="status"></span></div></fieldset>' : "") +
       (ev.don_propose ? '<fieldset><legend>Soutenir la paroisse</legend><div class="field"><label class="check"><input type="checkbox" id="bt-don-oui"> Ajouter un don à ma commande</label></div>' +
-        champ("bt-don", "Montant du don (€)", 'type="number" min="1" step="1" inputmode="decimal"', ev.don_suggere_centimes ? String(ev.don_suggere_centimes / 100) : "") + "</fieldset>" : "") +
+        champ("bt-don", "Montant du don (€)", 'type="number" min="1" step="1" inputmode="decimal"', ev.don_suggere_centimes ? String(ev.don_suggere_centimes / 100) : "", "l-nombre") + "</fieldset>" : "") +
       '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre">Récapitulatif</h2><ul id="bt-recap-lignes"></ul><p class="bt-total"><span>Total</span><strong id="bt-total"></strong></p></section>' +
       '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p>' +
       '<div class="ba-actions"><button type="submit" class="btn btn-primary" id="bt-valider">Valider la commande</button></div>' +
