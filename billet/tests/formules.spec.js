@@ -51,6 +51,11 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(page.locator(".bt-cmd-formule")).toHaveText(["Samedi + Dimanche"]);
   await expect(page.locator("#bt-panier li")).toHaveText(["Tarif normal × 2120 €", "Tarif moins de 30 ans × 140 €"]);
   await expect(page.locator("#bt-panier-total")).toHaveText("160 €");
+  // Sur ordinateur, la carte « Votre commande » est alignée sur la liste des tarifs
+  if ((page.viewportSize()?.width || 0) >= 900) {
+    const [a, b] = [await page.locator("#bt-panier").boundingBox(), await page.locator("#bt-etape-tarif .bt-tarifs").boundingBox()];
+    expect(Math.abs(a.y - b.y)).toBeLessThan(1);
+  }
   // Choix pas terminé : ni « Continuer » ni « Paiement sécurisé »
   await expect(page.locator("#bt-panier").getByRole("button", { name: "Continuer" })).toHaveCount(0);
   await expect(page.locator(".bt-securise")).toHaveCount(0);

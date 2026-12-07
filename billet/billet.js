@@ -294,6 +294,15 @@
 
   // « Votre commande » : le panier (lignes qu'on peut retirer) plus la sélection en cours, le total et « Continuer ».
   // Affichée dès qu'il y a un billet ; sur ordinateur, aussi vide à partir de l'étape 2 (la colonne ne saute pas)
+  // Sur ordinateur, « Votre commande » s'aligne sur la première carte de la colonne de gauche (pas sur le titre de l'étape)
+  function alignerCommande() {
+    const s = $("bt-panier"), g = document.querySelector(".bt-gauche");
+    if (!s || !g) return;
+    const carte = [...g.querySelectorAll(".bt-carte, .bt-tarifs, .bt-formule")].find(x => x.offsetParent);
+    s.style.marginTop = carte && matchMedia("(min-width: 900px)").matches ? Math.round(carte.getBoundingClientRect().top - g.getBoundingClientRect().top) + "px" : "";
+  }
+  addEventListener("resize", alignerCommande);
+
   function dessinerPanier() {
     const s = $("bt-panier");
     if (!s) return;
@@ -319,9 +328,10 @@
       (etape.page === 1 ? '<button type="button" class="btn btn-primary bt-continuer" id="bt-continuer">Continuer</button>' +
         '<p class="bt-securise"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Paiement sécurisé</p>' : "");
     $("bt-continuer")?.addEventListener("click", continuer);
+    alignerCommande();
     s.querySelectorAll(".bt-retirer").forEach(b => b.addEventListener("click", () => {
       panier.splice(+b.dataset.i, 1);
-      dessinerPanier(); dessinerEtape();
+      dessinerPanier(); dessinerEtape(); alignerCommande();
       annoncer("Retiré de la commande.");
       ($("bt-panier") && !$("bt-panier").hidden ? $("bt-panier-titre") : document.querySelector("input[name=bt-formule]:not(:disabled)"))?.focus();
     }));
