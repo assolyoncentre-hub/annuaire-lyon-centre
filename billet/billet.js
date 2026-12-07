@@ -71,6 +71,7 @@
     const choix = ouverte();
     // Assistant : la commande en cours dans une colonne à droite (en dessous sur téléphone)
     const assistant = e.tarifs.length && parFormules() && !formulesSimples();
+    const infos = (lieu.length ? "<dt>Lieu</dt><dd>" + lieu.map(esc).join("<br>") + "</dd>" : "") + (contact.length ? "<dt>Contact</dt><dd>" + contact.join("<br>") + "</dd>" : "");
     const gauche =
       // Description, titre « Billets » et infos pratiques : sur la 1re étape seulement
       (e.description ? '<section class="bt-carte bt-page1"><p class="bt-description">' + esc(e.description) + "</p></section>" : "") +
@@ -79,12 +80,12 @@
         : parFormules() && !formulesSimples() ? etapes()
         : (parFormules() ? listeFormules(choix) : listeTarifs(e.tarifs, choix, quantites)) +
           (choix ? '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p><div class="bt-suite"><span id="bt-nb" class="bt-nb"></span><button type="button" class="btn btn-primary" id="bt-reserver">Réserver</button></div>' : "")) +
-      // Infos pratiques après les billets
-      (lieu.length || contact.length ? '<div class="bt-page1"><h2>Infos pratiques</h2><dl class="bt-carte bt-infos">' +
-        (lieu.length ? "<dt>Lieu</dt><dd>" + lieu.map(esc).join("<br>") + "</dd>" : "") +
-        (contact.length ? "<dt>Contact</dt><dd>" + contact.join("<br>") + "</dd>" : "") + "</dl></div>" : "");
-    $("bt-main").innerHTML = tete(e) + (assistant ? '<div class="bt-colonnes"><div class="bt-gauche">' + gauche + "</div>" +
-      '<aside class="bt-carte bt-commande-cote" id="bt-panier" aria-labelledby="bt-panier-titre" hidden></aside></div>' : gauche);
+      // Infos pratiques après les billets (assistant : dans la colonne de droite)
+      (infos && !assistant ? '<div class="bt-page1"><h2>Infos pratiques</h2><dl class="bt-carte bt-infos">' + infos + "</dl></div>" : "");
+    // Assistant : à droite, les infos pratiques (1re étape) au format de « Votre commande », puis la commande
+    $("bt-main").innerHTML = tete(e) + (assistant ? '<div class="bt-colonnes"><div class="bt-gauche">' + gauche + '</div><div class="bt-cote">' +
+      (infos ? '<section class="bt-carte bt-commande-cote bt-infos-cote bt-page1" aria-labelledby="bt-infos-titre"><h2 id="bt-infos-titre">Infos pratiques</h2><dl class="bt-infos">' + infos + "</dl></section>" : "") +
+      '<aside class="bt-carte bt-commande-cote" id="bt-panier" aria-labelledby="bt-panier-titre" hidden></aside></div></div>' : gauche);
     // Commande en cours affichée tant que la vente est ouverte, même si le panier a pris les dernières places
     if (assistant) return e.vente === "ouverte" ? brancherEtapes() : dessinerEtape();
     if (!choix) return;
@@ -316,7 +317,7 @@
   // Affichée dès qu'il y a un billet ; sur ordinateur, aussi vide à partir de l'étape 2 (la colonne ne saute pas)
   // Sur ordinateur, « Votre commande » s'aligne sur la première carte de la colonne de gauche (pas sur le titre de l'étape)
   function alignerCommande() {
-    const s = $("bt-panier"), g = document.querySelector(".bt-gauche");
+    const s = document.querySelector(".bt-cote"), g = document.querySelector(".bt-gauche");
     if (!s || !g) return;
     const carte = [...g.querySelectorAll(".bt-carte, .bt-tarifs, .bt-formule")].find(x => x.offsetParent);
     s.style.marginTop = carte && matchMedia("(min-width: 900px)").matches ? Math.round(carte.getBoundingClientRect().top - g.getBoundingClientRect().top) + "px" : "";

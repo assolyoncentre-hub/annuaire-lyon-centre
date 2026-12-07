@@ -25,11 +25,20 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(page.locator(".bt-qte")).toHaveCount(0);
   // Assistant : rien de choisi, pas encore de « Votre commande » ; « Suivant » exige une formule
   await expect(page.locator("#bt-panier")).toBeHidden();
+  // Infos pratiques dans la colonne de droite, au format de « Votre commande » (1re étape seulement)
+  const infos = page.locator(".bt-cote .bt-infos-cote");
+  await expect(infos.getByRole("heading", { name: "Infos pratiques" })).toBeVisible();
+  await expect(infos).toContainText("69890 La Tour-de-Salvagny");
+  await expect(page.locator(".bt-gauche .bt-infos")).toHaveCount(0);
   await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Choisissez une formule.");
 
   // Page 2 : les tarifs de la formule, seuls à l'écran
   await formule(page, "Samedi + Dimanche").check();
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await expect(infos).toBeHidden();
+  await page.getByRole("button", { name: "← Précédent" }).click();
+  await expect(infos).toBeVisible();
   await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page.locator("#bt-etape-tarif legend")).toHaveText("2. Choisissez vos billets · Samedi + Dimanche");
   await expect(page.locator("#bt-etape-formule")).toHaveCount(0);

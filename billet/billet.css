@@ -207,7 +207,12 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 #bt-hero .wrap, #bt-main { max-width: 1140px; }
 .bt-colonnes { display: grid; gap: 24px; }
 @media (min-width: 900px) { .bt-colonnes { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
-  .bt-commande-cote { position: sticky; top: 16px; } }
+  .bt-cote { position: sticky; top: 16px; } }
+/* Colonne de droite de l'assistant : infos pratiques (1re étape) puis « Votre commande » ; sur téléphone, la commande d'abord */
+.bt-cote { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.bt-cote > [hidden] { display: none; }
+@media (max-width: 899px) { .bt-infos-cote { order: 1; } }
+.bt-infos-cote .bt-infos dd:last-child { margin-bottom: 0; }
 @media (max-width: 899px) { .bt-commande-cote.vide { display: none; } }
 .bt-gauche { min-width: 0; }
 .bt-gauche > :last-child { margin-bottom: 0; }
