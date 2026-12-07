@@ -1,5 +1,5 @@
 // [module billet] Dates et formules : parcours d'achat en étapes (formule, tarif, option, panier) et quotas par date.
-const { test, expect, data, quantite } = require("./helpers");
+const { test, expect, data, quantite, aDroite } = require("./helpers");
 const axePath = require.resolve("axe-core/axe.min.js");
 
 async function audit(page) {
@@ -206,6 +206,7 @@ test("back-office : dates de l'événement, formules et tarifs rattachés @mobil
   await expect(page.locator("#ba-formules li").last()).toContainText("Dates : Dimanche · 0 tarif");
   // La nouvelle formule a sa colonne dans la grille
   await page.getByLabel("Prix « Tarif normal », « Dimanche seul » (€)").fill("15");
+  await aDroite(page.getByRole("button", { name: "Enregistrer les prix" }));
   await page.getByRole("button", { name: "Enregistrer les prix" }).click();
   await expect(page.locator("#ba-toast")).toHaveText("Prix enregistrés");
   await expect(page.getByLabel("Prix « Tarif normal », « Dimanche seul » (€)")).toHaveValue("15");

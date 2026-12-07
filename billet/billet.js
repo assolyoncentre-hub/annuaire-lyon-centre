@@ -551,7 +551,7 @@
     $("bt-main").innerHTML = '<section class="bt-carte bt-confirmation" id="bt-confirmation"><h2>' + esc(titre) + "</h2><p>" + esc(texte) + "</p>" +
       (c.etat === "validee" && c.billetterie.message_remerciement ? '<p class="bt-description">' + esc(c.billetterie.message_remerciement) + "</p>" : "") +
       (alerte ? '<p class="ba-erreur" id="bt-erreur" role="alert">' + esc(alerte) + "</p>" : "") +
-      (c.etat === "en_attente" ? '<p><button type="button" class="btn btn-primary" id="bt-payer">Payer ' + esc(euros(c.total_centimes)) + " par carte</button></p>" : "") + "</section>" +
+      (c.etat === "en_attente" ? '<p class="ba-actions"><button type="button" class="btn btn-primary" id="bt-payer">Payer ' + esc(euros(c.total_centimes)) + " par carte</button></p>" : "") + "</section>" +
       '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre">Récapitulatif</h2><ul>' +
       c.participants.map(p => "<li><span>" + esc((p.formule ? p.formule + " · " : "") + p.tarif) + " · " + esc(p.prenom + " " + p.nom) + (p.options.length ? '<span class="bt-tarif-desc">+ ' + p.options.map(esc).join(", ") + "</span>" : "") +
         "</span><span>" + esc(euros(p.montant_centimes)) + "</span></li>").join("") +

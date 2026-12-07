@@ -39,4 +39,14 @@ async function quantite(page, nom, n) {
   for (let i = v; i > n; i--) await page.getByRole("button", { name: "Un billet « " + nom + " » de moins" }).click();
 }
 
-module.exports = { test, expect, data, quantite };
+// Règle de mise en page : un bouton principal est le plus à droite de sa ligne, collé au bord droit de son conteneur
+async function aDroite(loc) {
+  const r = await loc.evaluate(b => {
+    const p = b.parentElement, cs = getComputedStyle(p), pr = p.getBoundingClientRect(), br = b.getBoundingClientRect();
+    const voisins = [...p.querySelectorAll(".btn")].filter(x => x.offsetParent && Math.abs(x.getBoundingClientRect().top - br.top) < 4);
+    return { ecart: Math.round(pr.right - parseFloat(cs.paddingRight) - br.right), dernier: voisins.every(x => x.getBoundingClientRect().right <= br.right + 1) };
+  });
+  expect(r).toEqual({ ecart: 0, dernier: true });
+}
+
+module.exports = { test, expect, data, quantite, aDroite };

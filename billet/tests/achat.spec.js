@@ -1,5 +1,5 @@
 // [module billet] Parcours d'achat de la page publique (lot 4) : choix des billets, formulaire, commande.
-const { test, expect, quantite } = require("./helpers");
+const { test, expect, quantite, aDroite } = require("./helpers");
 const axePath = require.resolve("axe-core/axe.min.js");
 
 async function audit(page) {
@@ -58,6 +58,7 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await page.exposeFunction("__noter", a => envoyees.push(JSON.parse(a)));
   await page.evaluate(() => { const f = window.__billetApi.commander; window.__billetApi.commander = async (...a) => { await window.__noter(JSON.stringify(a)); return f(...a); }; });
   await page.route("https://checkout.stripe.com/**", r => r.fulfill({ contentType: "text/html", body: "<title>Stripe</title><h1>Paiement</h1>" }));
+  await aDroite(page.getByRole("button", { name: "Valider et payer 40 €" }));
   await page.getByRole("button", { name: "Valider et payer 40 €" }).click();
   await expect(page).toHaveURL("https://checkout.stripe.com/c/pay/cs_simule_1");
   const [[, , p]] = envoyees;
@@ -141,6 +142,7 @@ test("paiement abandonné : la commande attend, le bouton relance le paiement", 
   await ouvrir("?c=" + JETON, { data: avecCommande(data) });
   await expect(page.locator("#bt-confirmation h2")).toHaveText("Commande en attente de paiement");
   await page.route("https://checkout.stripe.com/**", r => r.fulfill({ contentType: "text/html", body: "<title>Stripe</title>" }));
+  await aDroite(page.getByRole("button", { name: "Payer 24 € par carte" }));
   await page.getByRole("button", { name: "Payer 24 € par carte" }).click();
   await expect(page).toHaveURL(/checkout\.stripe\.com\/c\/pay\/cs_simule_2$/);
 });

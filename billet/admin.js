@@ -712,7 +712,7 @@
   async function demarrer() {
     let moi = null;
     try { moi = await bapi.moi(); } catch { /* pas de session */ }
-    if (!moi) return message('<h2>Connexion nécessaire</h2><p>Connectez-vous à l\'annuaire, puis revenez sur cette page.</p><p><a class="btn btn-primary" href="../#billet" target="_top">Se connecter</a></p>');
+    if (!moi) return message('<h2>Connexion nécessaire</h2><p>Connectez-vous à l\'annuaire, puis revenez sur cette page.</p><p class="ba-actions"><a class="btn btn-primary" href="../#billet" target="_top">Se connecter</a></p>');
     try { droit = await bapi.monDroit(); } catch { droit = null; }
     if (!droit) return message("<h2>Accès réservé</h2><p>Le compte " + esc(moi) + " ne gère pas la billetterie : ce droit est réservé à ses responsables.</p>");
     window.addEventListener("hashchange", route);
