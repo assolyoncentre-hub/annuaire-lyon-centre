@@ -327,7 +327,7 @@
       const unitaire = (t.type === "fixe" ? t.montant_centimes : t.type === "libre" ? t.minimum_centimes || 0 : 0) + os.reduce((a, o) => a + o.prix_centimes, 0);
       total += unitaire * l.n;
       const n = "\u00a0×\u00a0" + l.n;
-      return '<li><span class="bt-cmd-nom">' + esc(t.nom + n) + (os.length ? '<span class="bt-tarif-desc">+ ' + os.map(nomOption).join(", ") + "</span>" : "") +
+      return '<li><span class="bt-cmd-nom">' + esc(t.nom + n) + (os.length ? '<span class="bt-tarif-desc">+ ' + os.map(o => esc(o.nom)).join(", ") + "</span>" : "") +
         (l.i != null ? '<button type="button" class="bt-retirer" data-i="' + l.i + '" aria-label="Retirer ' + esc(nomComplet(t) + n) + '">Retirer</button>' : "") + "</span>" +
         '<span class="bt-cmd-prix">' + esc(t.type === "libre" ? "dès " + euros(unitaire * l.n) : euros(unitaire * l.n)) + "</span></li>";
     };
