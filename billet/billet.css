@@ -8,7 +8,8 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
 .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
-.hero { background: var(--page); color: var(--brand-ink); }
+/* Anneau décoratif repris du bandeau de l'annuaire */
+.hero { background: var(--page) radial-gradient(circle at calc(100% - 90px) 50px, transparent 154px, rgba(255, 255, 255, .07) 154.5px 210px, transparent 210.5px) no-repeat; color: var(--brand-ink); }
 .hero .wrap { padding-top: 28px; padding-bottom: 32px; }
 /* Page publique : bandeau réduit au nom de l'événement */
 #bt-hero .wrap { padding-top: 16px; padding-bottom: 16px; }
