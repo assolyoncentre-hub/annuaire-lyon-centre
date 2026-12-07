@@ -55,7 +55,7 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 9. `09_billet_images.sql` → `billet_images` (photos de bannière et de vignette : espace de stockage public `billet-images`, un dossier par billetterie, dépôt réservé à ceux qui la gèrent via `billet_image_autorisee` ; exécutée le 6 décembre 2026 dans le SQL Editor)
 10. `10_billet_commande_50.sql` → `billet_commande_50` (jusqu'à 50 billets par commande au lieu de 20 : `billet_commander` reprise de la 5, seule la limite change ; exécutée le 7 décembre 2026 dans le SQL Editor)
 11. `11_billet_options_icone.sql` → `billet_options_icone` (icône facultative d'une option : colonne `options.icone`, nom d'une icône Lucide de `billet/icones.js` ; `billet_admin_option_enregistrer` et `billet_evenement` reprises en base avec un seul ajout chacune ; exécutée le 7 décembre 2026 dans le SQL Editor)
-12. `12_billet_droit_gestion.sql` → `billet_droit_gestion` (droit de l'onglet « Billetterie » : `billet.peut_gerer` et `billet_mon_droit` ne donnent plus rien d'office aux administrateurs de l'annuaire ; le compte qui a le droit « billetteries » (CLC) est inscrit gestionnaire de toutes les billetteries, adresse lue en base ; à exécuter dans le SQL Editor)
+12. `12_billet_droit_gestion.sql` → `billet_droit_gestion` (droit de l'onglet « Billetterie » : `billet.peut_gerer` et `billet_mon_droit` ne donnent plus rien d'office aux administrateurs de l'annuaire ; le compte qui a le droit « billetteries » (CLC) est inscrit gestionnaire de toutes les billetteries, adresse lue en base ; exécutée le 7 décembre 2026 dans le SQL Editor)
 
 ### Dates et formules
 
