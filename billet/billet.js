@@ -109,8 +109,10 @@
   }
   // En tête de chaque étape : la bannière, puis le thème en titre
   function tete(e) {
-    const banniere = e.banniere_url && /^(https:\/\/|data:image\/)/.test(e.banniere_url) ? '<img class="bt-banniere" alt="" src="' + esc(e.banniere_url) + '">' : "";
-    return banniere + (e.presentation ? '<h2 class="bt-theme">' + esc(e.presentation) + "</h2>" : "");
+    const theme = e.presentation ? '<h2 class="bt-theme">' + esc(e.presentation) + "</h2>" : "";
+    if (!(e.banniere_url && /^(https:\/\/|data:image\/)/.test(e.banniere_url))) return theme;
+    // Avec une photo, le thème s'écrit dessus, en blanc sur un dégradé sombre (lisible quelle que soit la photo)
+    return '<div class="bt-banniere' + (theme ? " avec-theme" : "") + '"><img alt="" src="' + esc(e.banniere_url) + '">' + theme + "</div>";
   }
   function erreurChoix(msg) { const p = $("bt-erreur"); p.textContent = msg; p.hidden = !msg; }
 

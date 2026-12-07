@@ -79,11 +79,13 @@ test("bannière : tout en haut du contenu, pas dans le bandeau du haut", async (
   const d = { ...data, billetteries: data.billetteries.map(b => (b.id === "b1" ? { ...b, banniere_url: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" } : b)) };
   await ouvrir("?e=concert-de-noel", { data: d });
   await expect(page.locator("#bt-hero img")).toHaveCount(0);
-  await expect(page.locator("#bt-main > :first-child")).toHaveClass("bt-banniere");
-  await expect(page.locator("#bt-main > :nth-child(2)")).toHaveClass("bt-theme");
+  await expect(page.locator("#bt-main > :first-child")).toHaveClass("bt-banniere avec-theme");
+  // Le thème s'écrit sur la photo, en blanc
+  await expect(page.locator(".bt-banniere > .bt-theme")).toHaveText(/chorale/);
+  expect(await page.locator(".bt-banniere > .bt-theme").evaluate(h => getComputedStyle(h).color)).toBe("rgb(255, 255, 255)");
   // Sur le formulaire aussi : la bannière, puis le thème en titre
   await page.getByLabel("Nombre de billets « Adulte »").selectOption("1");
   await page.getByRole("button", { name: "Réserver" }).click();
-  await expect(page.locator("#bt-main > :first-child")).toHaveClass("bt-banniere");
-  await expect(page.locator("#bt-main > :nth-child(2)")).toHaveText(/chorale/);
+  await expect(page.locator("#bt-main > :first-child")).toHaveClass("bt-banniere avec-theme");
+  await expect(page.locator(".bt-banniere > .bt-theme")).toHaveText(/chorale/);
 });

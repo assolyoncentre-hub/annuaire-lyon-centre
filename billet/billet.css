@@ -10,8 +10,12 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "DM
 .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
 .hero { background: var(--page); color: var(--brand-ink); }
 .hero .wrap { padding-top: 28px; padding-bottom: 32px; }
-.bt-banniere { display: block; width: 100%; aspect-ratio: 3; margin: 0 0 20px; border-radius: 12px; object-fit: cover; }
-.bt-banniere + h2, .bt-theme + .bt-page1 > h2:first-child { margin-top: 0; }
+/* Bannière ; le cadre garde le format 3:1 mais s'allonge si le thème est long */
+.bt-banniere { position: relative; display: flex; align-items: flex-end; aspect-ratio: 3; margin: 0 0 20px; border-radius: 12px; overflow: hidden; background: var(--page); }
+.bt-banniere img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.bt-banniere .bt-theme { position: relative; width: 100%; margin: 0; padding: 64px 20px 16px; color: #fff; font-size: clamp(20px, 5vw, 30px);
+  background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.18) 30%, rgba(0,0,0,.5) 65%, rgba(0,0,0,.72)); text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.bt-banniere + h2, .bt-banniere + .bt-page1 > h2:first-child, .bt-theme + .bt-page1 > h2:first-child { margin-top: 0; }
 .brand { font: 700 14px/1.2 Montserrat, sans-serif; letter-spacing: .16em; text-transform: uppercase; opacity: .9; }
 h1 { margin: 6px 0 8px; font: 700 clamp(34px, 7vw, 60px)/1 Phudu, Montserrat, sans-serif; text-transform: uppercase; letter-spacing: .01em; overflow-wrap: anywhere; }
 .sub { margin: 0; font-weight: 500; }
