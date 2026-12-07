@@ -37,7 +37,7 @@ test("ajouter un tarif : prix en euros ; il apparaît sur la page publique", asy
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("#ba-d-erreur")).toHaveText("Indiquez le prix (ou choisissez « Gratuit »).");
   await page.getByLabel("Prix (€)").fill("8.5");
-  // Quota et maximum par commande : dans « 3. Jauges et limites »
+  // Quota : dans « 3. Jauges et limites »
   await expect(page.getByRole("spinbutton", { name: /Quantité/ })).toHaveCount(0);
   expect(await audit(page)).toEqual([]);
   await page.getByRole("button", { name: "Enregistrer" }).click();

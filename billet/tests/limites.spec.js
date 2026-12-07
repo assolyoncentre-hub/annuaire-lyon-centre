@@ -20,7 +20,7 @@ test("jauges et limites : un seul tableau, restantes, erreurs et avertissements,
   await expect(ligne(page, "jauge").locator(".ba-l-n")).toHaveText("Sans limite");
   await expect(ligne(page, "t:t17").locator(".ba-l-n")).toHaveText("4");
   await expect(ligne(page, "t:t17").locator(".ba-l-par")).toHaveText("limité par « Vendredi »");
-  await expect(ligne(page, "t:t11").locator("td").first()).toHaveText("2");
+  await expect(ligne(page, "t:t11").locator("td.num")).toHaveText("2");
   expect(await audit(page)).toEqual([]);
 
   // Jauge de 200 : la date de 300 places devient sans effet
@@ -28,13 +28,14 @@ test("jauges et limites : un seul tableau, restantes, erreurs et avertissements,
   await expect(ligne(page, "d:d2").locator(".ba-l-msg")).toHaveText("Plus de places que la jauge totale (200) : la jauge limitera d'abord.");
   await expect(ligne(page, "d:d2").locator(".ba-l-n")).toHaveText("200");
   await expect(ligne(page, "d:d2").locator(".ba-l-par")).toHaveText("limité par la jauge");
-  // Erreurs : quota plus bas que les ventes, maximum par commande trop grand
+  // Erreurs : quota plus bas que les ventes ; le maximum par commande ne se règle plus ici
+  await expect(page.getByLabel(/^Maximum par commande/)).toHaveCount(0);
+  // Colonnes : la limite, puis les vendues
+  await expect(page.locator(".ba-limites thead th")).toHaveText(["Limite", "Maximum", "Vendues", "Restantes"]);
   await page.getByLabel("Limite : Samedi + Dimanche · Tarif normal").fill("1");
   await expect(ligne(page, "t:t11").locator(".ba-l-msg .erreur")).toHaveText("Déjà 2 vendu(e)s : la limite ne peut pas être plus basse.");
   await expect(page.getByLabel("Limite : Samedi + Dimanche · Tarif normal")).toHaveAttribute("aria-invalid", "true");
-  await page.getByLabel("Maximum par commande : Vendredi seul · PMR").fill("60");
-  await expect(ligne(page, "t:t19").locator(".ba-l-msg .erreur")).toHaveText("Pas plus de 50 billets par commande.");
-  await expect(page.locator("#ba-l-bilan .erreur")).toHaveText("2 erreurs à corriger avant d'enregistrer.");
+  await expect(page.locator("#ba-l-bilan .erreur")).toHaveText("1 erreur à corriger avant d'enregistrer.");
   await page.getByRole("button", { name: "Enregistrer les limites" }).click();
   await expect(page.locator("#ba-l-erreur")).toHaveText("Corrigez les limites en rouge avant d'enregistrer.");
   expect(await appels(page, "adminElementEnregistrer")).toEqual([]);
@@ -42,7 +43,6 @@ test("jauges et limites : un seul tableau, restantes, erreurs et avertissements,
   expect(await audit(page)).toEqual([]); // messages d'erreur et d'avertissement lisibles
   // Corrigé : enregistré, avertissement compris
   await page.getByLabel("Limite : Samedi + Dimanche · Tarif normal").fill("10");
-  await page.getByLabel("Maximum par commande : Vendredi seul · PMR").fill("3");
   await page.getByLabel("Afficher le reste : Samedi + Dimanche · Tarif normal").check();
   await expect(page.locator("#ba-l-bilan .erreur")).toHaveCount(0);
   await page.getByRole("button", { name: "Enregistrer les limites" }).click();
@@ -50,9 +50,8 @@ test("jauges et limites : un seul tableau, restantes, erreurs et avertissements,
   const S = await page.evaluate(() => window.__billetS);
   expect(S.billetteries.find(b => b.id === "b5").jauge).toBe(200);
   expect(S.tarifs.find(t => t.id === "t11")).toMatchObject({ quantite_max: 10, quantite_restante_affichee: true });
-  expect(S.tarifs.find(t => t.id === "t19").max_par_commande).toBe(3);
   // Seul ce qui a changé est envoyé
-  expect((await appels(page, "adminElementEnregistrer")).map(c => c.arg.id)).toEqual(["t11", "t19"]);
+  expect((await appels(page, "adminElementEnregistrer")).map(c => c.arg.id)).toEqual(["t11"]);
   await expect(page.getByLabel("Limite : Jauge totale")).toHaveValue("200");
 });
 
