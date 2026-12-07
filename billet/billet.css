@@ -188,8 +188,8 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 /* Assistant : « ← Précédent » à gauche, « Suivant » à droite */
 .bt-nav { justify-content: space-between; margin: 0 0 20px; }
 .bt-nav #bt-suivant { margin-left: auto; }
-/* Assistant : la page s'élargit pour « Votre commande » à droite (en dessous sur téléphone) */
-.bt-large .wrap { max-width: 1060px; }
+/* Page publique : zone de travail large, à toutes les étapes (« Votre commande » à droite, en dessous sur téléphone) */
+#bt-hero .wrap, #bt-main { max-width: 1140px; }
 .bt-colonnes { display: grid; gap: 24px; }
 @media (min-width: 900px) { .bt-colonnes { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
   .bt-commande-cote { position: sticky; top: 16px; } }

@@ -71,7 +71,6 @@
     const choix = ouverte();
     // Assistant : la commande en cours dans une colonne à droite (en dessous sur téléphone)
     const assistant = e.tarifs.length && parFormules() && !formulesSimples();
-    document.body.classList.toggle("bt-large", !!assistant);
     const gauche =
       // Description, titre « Billets » et infos pratiques : sur la 1re étape seulement
       (e.description ? '<section class="bt-carte bt-page1"><p class="bt-description">' + esc(e.description) + "</p></section>" : "") +
@@ -349,7 +348,6 @@
   function formulaire() {
     const liste = billets();
     const champ = (id, label, extra = "", val = "") => '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" name="' + id + '" value="' + esc(val) + '" ' + extra + "></div>";
-    document.body.classList.remove("bt-large");
     $("bt-main").innerHTML = tete(ev) + '<form class="ba-form bt-commande" id="bt-form" novalidate>' +
       '<div><button type="button" class="btn btn-ghost" id="bt-retour">← Modifier le choix des billets</button></div>' +
       '<fieldset><legend>Vos coordonnées</legend><div class="ba-duo">' +
