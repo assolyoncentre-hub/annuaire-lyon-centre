@@ -9,7 +9,6 @@
   const TZ = "Europe/Paris";
   const jourFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: TZ });
   const heureFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
-  const memeJour = (a, b) => jourFmt.format(a) === jourFmt.format(b);
   const euros = c => (c / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: c % 100 ? 2 : 0 });
   const versCentimes = v => (String(v ?? "").trim() === "" ? null : Math.round(Number(String(v).replace(",", ".")) * 100));
   const MAX_COMMANDE = 20;
@@ -17,13 +16,6 @@
   const slug = q.get("e"), jeton = q.get("k");
   let ev = null, quantites = {}, code = null, panier = [], etape = { page: 1, formule: null, quantites: {}, options: {} };
 
-  // « samedi 19 décembre 2026 · 20:00 – 22:00 », « Du … au … », ou rien pour un événement sans date
-  function quand(e) {
-    if (e.duree === "sans" || !e.debut) return "";
-    const d = new Date(e.debut), f = e.fin ? new Date(e.fin) : null;
-    if (!f || memeJour(d, f)) return jourFmt.format(d) + " · " + heureFmt.format(d) + (f && +f !== +d ? " – " + heureFmt.format(f) : "");
-    return "Du " + jourFmt.format(d) + " au " + jourFmt.format(f);
-  }
   function prix(t) {
     if (t.type === "gratuit") return "Gratuit";
     if (t.type === "libre") return t.minimum_centimes ? "Prix libre, dès " + euros(t.minimum_centimes) : "Prix libre";
@@ -40,7 +32,6 @@
     document.title = e.nom + " – Billetterie Église Lyon Centre";
     if (/^#[0-9a-f]{6}$/i.test(e.couleur || "")) document.documentElement.style.setProperty("--page", e.couleur);
     $("bt-nom").textContent = e.nom;
-    $("bt-quand").textContent = quand(e);
   }
 
   // Combien de billets de ce tarif peut-on encore prendre (0 si complet), panier déduit ; f : sa formule
@@ -526,7 +517,6 @@
   }
 
   function introuvable(titre = "Événement introuvable", texte = "Ce lien ne mène à aucun événement ouvert. Vérifiez l'adresse, ou demandez le bon lien à l'organisateur.") {
-    $("bt-quand").textContent = "";
     $("bt-main").innerHTML = '<section class="bt-introuvable"><h2>' + esc(titre) + "</h2><p>" + esc(texte) + "</p></section>";
   }
 

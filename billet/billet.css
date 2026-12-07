@@ -10,6 +10,9 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "DM
 .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
 .hero { background: var(--page); color: var(--brand-ink); }
 .hero .wrap { padding-top: 28px; padding-bottom: 32px; }
+/* Page publique : bandeau réduit au nom de l'événement */
+#bt-hero .wrap { padding-top: 16px; padding-bottom: 16px; }
+#bt-hero h1 { margin: 0; font-size: clamp(26px, 5vw, 40px); }
 /* Bannière ; le cadre garde le format 3:1 mais s'allonge si le thème est long */
 .bt-banniere { position: relative; display: flex; align-items: flex-end; aspect-ratio: 3; margin: 0 0 20px; border-radius: 12px; overflow: hidden; background: var(--page); }
 .bt-banniere img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

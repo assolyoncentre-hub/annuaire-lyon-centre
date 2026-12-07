@@ -12,7 +12,8 @@ test("événement public : présentation, infos pratiques et tarifs actifs @mobi
   await ouvrir("?e=concert-de-noel");
   await expect(page.locator("#bt-nom")).toHaveText("Concert de Noël");
   await expect(page).toHaveTitle(/Concert de Noël/);
-  await expect(page.locator("#bt-quand")).not.toBeEmpty();
+  // Bandeau réduit au nom : ni dates ni « Église Lyon Centre · Billetterie »
+  await expect(page.locator("#bt-hero")).toHaveText("Concert de Noël");
   await expect(page.getByRole("heading", { level: 1, name: /chorale/ })).toHaveClass("bt-theme");
   await expect(page.locator(".bt-infos")).toContainText("69002 Lyon");
   await expect(page.locator(".bt-infos a")).toHaveAttribute("href", "mailto:billetterie@example.org");
@@ -32,7 +33,6 @@ test("billetterie privée : seulement avec son jeton", async ({ ouvrir, page }) 
   await expect(page.locator("h2")).toHaveText("Événement introuvable");
   await ouvrir("?e=retraite-des-servants&k=jeton-prive-retraite");
   await expect(page.locator("#bt-nom")).toHaveText("Retraite des servants");
-  await expect(page.locator("#bt-quand")).toContainText(/^Du /);
   await expect(page.locator("#bt-tarifs li")).toContainText("Gratuit");
 });
 
