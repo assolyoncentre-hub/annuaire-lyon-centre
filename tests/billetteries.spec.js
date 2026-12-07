@@ -246,3 +246,22 @@ test("billetteries : avec réduction, un tableau par code de réduction @mobile"
   expect(csv.split("\r\n")).toHaveLength(4); // titres + 3 payeurs
   expect(await audit(page)).toEqual([]);
 });
+
+test("billetteries : d'où viennent-ils, les 12 premiers départements, puis les autres regroupés", async ({ open, page }) => {
+  await open({ user: BIL, hash: "#billetteries" });
+  await expect(page.locator("#bi-origine")).toBeVisible();
+  // 15 départements (01 à 15, de 15 participants à 1) et 2 codes illisibles
+  const noms = await page.evaluate(() => {
+    const billets = [];
+    for (let i = 1; i <= 15; i++) for (let k = 0; k <= 15 - i; k++) billets.push({ champs: [{ nom: "Code postal", reponse: String(i).padStart(2, "0") + "100" }] });
+    billets.push({ champs: [{ nom: "Code postal", reponse: "" }] }, { champs: [{ nom: "Code postal", reponse: "Lyon" }] });
+    const div = document.createElement("div");
+    div.innerHTML = bilOrigine([{ billets }]);
+    return [...div.querySelectorAll(".bi-dep li")].map(li => li.querySelector(".c").textContent + "|" + li.querySelector(".nm").textContent + "|" + li.querySelector(".v b").textContent);
+  });
+  expect(noms).toHaveLength(14);
+  expect(noms[0]).toBe("01|Ain|15");
+  expect(noms[11]).toMatch(/^12\|/);
+  expect(noms[12]).toBe("|3 autres départements|6"); // 13, 14 et 15 : 3 + 2 + 1 participants
+  expect(noms[13]).toBe("|Non renseigné ou étranger|2");
+});

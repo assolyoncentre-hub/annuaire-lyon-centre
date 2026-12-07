@@ -236,6 +236,7 @@ function bilDepartement(l) {
   return DEPARTEMENTS[d] ? d : null;
 }
 const bilNomDep = d => DEPARTEMENTS[d]?.[0] || BIL_OUTREMER[d] || d;
+const BIL_TOP_DEP = 12; // départements classés un par un ; les suivants sont regroupés en « N autres départements »
 function bilOrigine(stats) {
   const titre = '<section class="en-sec" id="bi-origine"><div class="en-sec-t"><div><h2>D\'où viennent-ils ?</h2><p>Département de chaque participant, d\'après le code postal donné à l\'inscription' +
     (stats.length > 1 ? ", sur les " + stats.length + " conférences cochées" : "") + ".</p></div></div>";
@@ -262,9 +263,9 @@ function bilOrigine(stats) {
   const phrase = tri.length ? tete.map(([d]) => esc(bilNomDep(d)) + " (" + d + ")").join(", ").replace(/, ([^,]*)$/, " et $1") + " : " + bilPart(cumul, total) + " des participants." : "";
   const ligne = (code, nom, n, cls = "") => '<li class="' + cls + '"><span class="c">' + esc(code) + '</span><span class="nm">' + esc(nom) + '</span><span class="v"><b>' + bilNb(n) + "</b> · " + bilPart(n, total) + "</span>" +
     '<span class="barre" aria-hidden="true"><span style="width:' + (n / max * 100).toFixed(1) + '%"></span></span></li>';
-  const top = tri.slice(0, 8), autres = tri.slice(8).reduce((t, [, n]) => t + n, 0);
+  const top = tri.slice(0, BIL_TOP_DEP), autres = tri.slice(BIL_TOP_DEP).reduce((t, [, n]) => t + n, 0);
   const liste = '<ol class="bi-dep">' + top.map(([d, n]) => ligne(d, bilNomDep(d), n)).join("") +
-    (autres ? ligne("", (tri.length - 8) + " autres départements", autres, "gris") : "") + (inconnus ? ligne("", "Non renseigné ou étranger", inconnus, "gris") : "") + "</ol>";
+    (autres ? ligne("", (tri.length - BIL_TOP_DEP) + " autres départements", autres, "gris") : "") + (inconnus ? ligne("", "Non renseigné ou étranger", inconnus, "gris") : "") + "</ol>";
   const resume = tri.slice(0, 10).map(([d, n]) => bilNomDep(d) + " (" + d + ") " + n).join(", ");
   return titre + '<div class="bi-origine"><figure class="bi-carte"><svg viewBox="0 0 560 539" role="img" aria-label="' + esc("Carte des départements d'origine. " + resume) + '">' + carte + "</svg>" +
       (outremer ? '<figcaption>Outre-mer : ' + bilNb(outremer) + "</figcaption>" : "") + "</figure>" +
