@@ -113,6 +113,8 @@ test("sans date : les champs de date disparaissent et partent vides", async ({ o
 test("supprimer : seulement sans commande", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin("#b/b1");
   await expect(page.locator("#ba-supprimer")).toBeDisabled();
+  // Bouton principal le plus à droite : Supprimer, puis Enregistrer
+  expect(await page.locator(".ba-barre-haut .btn").evaluateAll(l => l.map(b => b.textContent).slice(-2))).toEqual(["Supprimer", "Enregistrer"]);
   await ouvrirAdmin("#b/b3");
   page.once("dialog", d => d.accept());
   await page.locator("#ba-supprimer").click();

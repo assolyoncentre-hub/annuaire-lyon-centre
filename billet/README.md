@@ -86,6 +86,11 @@ formule, la liste simple des tarifs reste.
 3. Code : supprimer le dossier `billet/`, puis retirer les lignes marquées `[module billet]` listées par le `grep` ci-dessus.
 4. `npm test`.
 
+## Mise en page
+
+- Dans chaque groupe de boutons (back-office et page d'achat), le bouton principal (`btn-primary`) est toujours le plus
+  à droite : « Supprimer » puis « Enregistrer », « Annuler » puis « Enregistrer », « ← Précédent » puis « Suivant ».
+
 ## Tests et version de test
 
 - `npx playwright test billet/` : tests du module seuls (faux serveur `fake-api.js`, données `tests/data.js`).
