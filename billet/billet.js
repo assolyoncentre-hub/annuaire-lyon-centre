@@ -301,15 +301,19 @@
     s.hidden = !lignes.length && etape.page === 1;
     s.classList.toggle("vide", !lignes.length);
     let total = 0;
-    s.innerHTML = '<h2 id="bt-panier-titre" tabindex="-1">Votre commande</h2>' + (lignes.length ? "<ul>" + lignes.map(l => {
+    // Regroupées par formule (dans l'ordre des formules), puis une ligne par tarif : « Tarif normal × 2 »
+    const ligne = l => {
       const t = ev.tarifs.find(x => x.id === l.tarif_id), os = ev.options.filter(o => l.options.includes(o.id) || (o.obligatoire && o.tarif_ids.includes(t.id)));
       const unitaire = (t.type === "fixe" ? t.montant_centimes : t.type === "libre" ? t.minimum_centimes || 0 : 0) + os.reduce((a, o) => a + o.prix_centimes, 0);
       total += unitaire * l.n;
-      const libelle = nomComplet(t) + "\u00a0×\u00a0" + l.n;
-      return '<li><span class="bt-cmd-nom">' + esc(libelle) + (os.length ? '<span class="bt-tarif-desc">+ ' + os.map(o => esc(o.nom)).join(", ") + "</span>" : "") +
-        (l.i != null ? '<button type="button" class="bt-retirer" data-i="' + l.i + '" aria-label="Retirer ' + esc(libelle) + '">Retirer</button>' : "") + "</span>" +
+      const n = "\u00a0×\u00a0" + l.n;
+      return '<li><span class="bt-cmd-nom">' + esc(t.nom + n) + (os.length ? '<span class="bt-tarif-desc">+ ' + os.map(o => esc(o.nom)).join(", ") + "</span>" : "") +
+        (l.i != null ? '<button type="button" class="bt-retirer" data-i="' + l.i + '" aria-label="Retirer ' + esc(nomComplet(t) + n) + '">Retirer</button>' : "") + "</span>" +
         '<span class="bt-cmd-prix">' + esc(t.type === "libre" ? "dès " + euros(unitaire * l.n) : euros(unitaire * l.n)) + "</span></li>";
-    }).join("") + "</ul>" : '<p class="bt-cmd-vide">Choisissez vos billets : ils s\'ajouteront ici.</p>') +
+    };
+    const groupes = formules().map(f => ({ f, ls: lignes.filter(l => (ev.tarifs.find(x => x.id === l.tarif_id)?.formule_id || "") === f.id) })).filter(g => g.ls.length);
+    s.innerHTML = '<h2 id="bt-panier-titre" tabindex="-1">Votre commande</h2>' + (lignes.length ? '<div class="bt-cmd-lignes">' + groupes.map(g =>
+      '<h3 class="bt-cmd-formule">' + esc(g.f.nom) + "</h3><ul>" + g.ls.map(ligne).join("") + "</ul>").join("") + "</div>" : '<p class="bt-cmd-vide">Choisissez vos billets : ils s\'ajouteront ici.</p>') +
       '<p class="bt-total"><span>Total</span><strong id="bt-panier-total">' + esc(euros(total)) + "</strong></p>" +
       '<button type="button" class="btn btn-primary bt-continuer" id="bt-continuer">Continuer</button>' +
       '<p class="bt-securise"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Paiement sécurisé</p>';

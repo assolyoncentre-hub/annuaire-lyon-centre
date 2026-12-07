@@ -47,7 +47,9 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await page.getByLabel("Nombre de billets « Tarif moins de 30 ans »").fill("1");
   // « Votre commande », à droite, fait l'addition dès l'étape 2
   await expect(page.getByRole("heading", { name: "Votre commande" })).toBeVisible();
-  await expect(page.locator("#bt-panier li")).toHaveText(["Samedi + Dimanche · Tarif normal × 2120 €", "Samedi + Dimanche · Tarif moins de 30 ans × 140 €"]);
+  // Regroupée par formule, puis une ligne par tarif
+  await expect(page.locator(".bt-cmd-formule")).toHaveText(["Samedi + Dimanche"]);
+  await expect(page.locator("#bt-panier li")).toHaveText(["Tarif normal × 2120 €", "Tarif moins de 30 ans × 140 €"]);
   await expect(page.locator("#bt-panier-total")).toHaveText("160 €");
   // Précédent garde le choix
   await page.getByRole("button", { name: "← Précédent" }).click();
@@ -68,8 +70,7 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(formule(page, "Samedi + Dimanche")).not.toBeChecked();
   const lignes = page.locator("#bt-panier li");
   await expect(lignes).toHaveCount(3);
-  await expect(lignes).toHaveText(["Samedi + Dimanche · Tarif normal × 1+ Carré OrRetirer80 €", "Samedi + Dimanche · Tarif normal × 1Retirer60 €",
-    "Samedi + Dimanche · Tarif moins de 30 ans × 1Retirer40 €"]);
+  await expect(lignes).toHaveText(["Tarif normal × 1+ Carré OrRetirer80 €", "Tarif normal × 1Retirer60 €", "Tarif moins de 30 ans × 1Retirer40 €"]);
   await expect(page.locator("#bt-panier-total")).toHaveText("180 €");
 
   // Une autre formule dans le même panier, sans Carré Or ; on peut retirer une ligne
@@ -80,6 +81,7 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await page.getByRole("button", { name: "Suivant" }).click();
   await page.getByRole("button", { name: "Ajouter au panier" }).click();
   await expect(page.locator("#bt-panier-total")).toHaveText("195 €");
+  await expect(page.locator(".bt-cmd-formule")).toHaveText(["Samedi + Dimanche", "Vendredi seul"]);
   await page.getByRole("button", { name: "Retirer Samedi + Dimanche · Tarif moins de 30 ans × 1" }).click();
   await expect(lignes).toHaveCount(3);
   await expect(page.locator("#bt-panier-total")).toHaveText("155 €");
