@@ -93,6 +93,9 @@ a { color: var(--brand); }
 .field input:not([type=checkbox]):not([type=radio]):not([type=color]), .field textarea, .field select { width: 100%; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 6px;
   background: #fff; color: var(--text); font: 16px/1.4 "DM Sans", system-ui, sans-serif; }
 .field textarea { min-height: 96px; resize: vertical; }
+/* Listes déroulantes : flèche dessinée, centrée verticalement à 12 px du bord droit (la flèche native se plaçait mal) */
+.field select, select.bt-qte { -webkit-appearance: none; appearance: none; padding-right: 38px; cursor: pointer;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235b6b7c' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 14px 14px; }
 .field input:focus, .field textarea:focus, .field select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--tint); }
 .field .aide { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
 .field label.check { display: inline-flex; align-items: center; gap: 10px; margin: 0; font: 500 15px/1.3 "DM Sans", system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--text); }
