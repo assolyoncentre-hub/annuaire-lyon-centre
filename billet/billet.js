@@ -173,14 +173,15 @@
   }
 
   // Parcours en assistant, une page par étape : 1. formule, 2. tarifs de la formule, 3. options (s'il y en a),
-  // puis « Ajouter au panier » ramène à la page 1 ; « Votre commande », à droite, fait l'addition et mène au formulaire (« Continuer »)
+  // puis « Ajouter d'autres billets » ramène à la page 1 ; « Votre commande », à droite, fait l'addition et mène au formulaire
+  // (« Commander », dès la dernière étape du choix)
   function etapes() {
     return '<div id="bt-assistant"></div><p class="ba-erreur" id="bt-erreur" role="alert" hidden></p><p class="sr" id="bt-annonce" role="status"></p>';
   }
 
   function brancherEtapes() { dessinerEtape(); dessinerPanier(); }
 
-  // « Continuer » : la sélection en cours rejoint le panier, puis le formulaire
+  // « Commander » : la sélection en cours rejoint le panier, puis le formulaire
   function continuer() {
     if (selection().length && !ajouterAuPanier()) return;
     const n = nbPanier();
@@ -195,6 +196,14 @@
   const optionsLibres = t => optionsDe(t).filter(o => !o.obligatoire && !o.complet);
   // La page 3 n'existe que si un tarif choisi propose une option facultative
   const avecOptions = f => tarifsChoisis(f).some(t => optionsLibres(t).length);
+  // Dernière étape du choix : les options, ou les tarifs quand il n'y aura pas d'options (rien de choisi : selon la formule).
+  // « Votre commande » y propose « Commander », et le bouton sous la liste devient « Ajouter d'autres billets »
+  const derniereEtape = () => {
+    const f = formuleChoisie();
+    if (!f || etape.page === 1) return false;
+    return etape.page === 3 || !(tarifsChoisis(f).length ? avecOptions(f) : tarifsDe(f).some(t => optionsLibres(t).length));
+  };
+  const AUTRES = "Ajouter d'autres billets";
 
   function allerA(page) {
     etape.page = page;
@@ -228,7 +237,7 @@
           (f.restants != null && !plein ? '<span class="bt-reste">' + f.restants + (f.restants > 1 ? " places restantes" : " place restante") + "</span>" : "") +
           "</span></label>";
       }).join("") + "</div></fieldset>" +
-        // Avec un panier déjà rempli, « Continuer » (Votre commande) reste le bouton principal
+        // Avec un panier déjà rempli, « Commander » (Votre commande) reste le bouton principal
         (choix ? nav(false, "Suivant", !nbPanier()) : "");
       zone.querySelectorAll("input[name=bt-formule]").forEach(r => r.addEventListener("change", () => {
         if (etape.formule !== r.value) etape = { page: 1, formule: r.value, quantites: {}, options: {} };
@@ -243,7 +252,7 @@
     const ts = tarifsDe(f);
     if (etape.page === 2) {
       // Rien de choisi : « Suivant » si la formule propose des options
-      const libelle = () => ((tarifsChoisis(f).length ? avecOptions(f) : ts.some(t => optionsLibres(t).length)) ? "Suivant" : "Ajouter au panier");
+      const libelle = () => (derniereEtape() ? AUTRES : "Suivant");
       zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-tarif"><legend id="bt-etape-tarif-titre">2. Choisissez vos billets · ' + esc(f.nom) + "</legend>" + listeTarifs(ts, true, etape.quantites, f) + "</fieldset>" +
         nav(true, libelle());
       brancherCompteurs(zone, (id, n) => { etape.quantites[id] = n; erreurChoix(""); $("bt-suivant").textContent = libelle(); dessinerPanier(); });
@@ -263,7 +272,7 @@
         Array.from({ length: n + 1 }, (_, i) => '<option value="' + i + '"' + (v === i ? " selected" : "") + ">" + i + (i ? " sur " + n : "") + "</option>").join("") + "</select></span></li>";
     }));
     zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-options"><legend id="bt-etape-options-titre">3. Options · ' + esc(f.nom) + '</legend><ul class="bt-tarifs" aria-labelledby="bt-etape-options-titre">' + lignesOptions.join("") + "</ul></fieldset>" +
-      nav(true, "Ajouter au panier");
+      nav(true, AUTRES);
     zone.querySelectorAll(".bt-qte-option").forEach(s => s.addEventListener("change", () => { etape.options[s.dataset.cle] = +s.value; dessinerPanier(); }));
     $("bt-precedent").addEventListener("click", () => allerA(2));
     $("bt-suivant").addEventListener("click", ajouterAuPanier);
@@ -303,7 +312,7 @@
     return true;
   }
 
-  // « Votre commande » : le panier (lignes qu'on peut retirer) plus la sélection en cours, le total et « Continuer ».
+  // « Votre commande » : le panier (lignes qu'on peut retirer) plus la sélection en cours, le total et « Commander ».
   // Affichée dès qu'il y a un billet ; sur ordinateur, aussi vide à partir de l'étape 2 (la colonne ne saute pas)
   // Sur ordinateur, « Votre commande » s'aligne sur la première carte de la colonne de gauche (pas sur le titre de l'étape)
   function alignerCommande() {
@@ -335,8 +344,9 @@
     s.innerHTML = '<h2 id="bt-panier-titre" tabindex="-1">Votre commande</h2>' + (lignes.length ? '<div class="bt-cmd-lignes">' + groupes.map(g =>
       '<h3 class="bt-cmd-formule">' + esc(g.f.nom) + "</h3><ul>" + g.ls.map(ligne).join("") + "</ul>").join("") + "</div>" : '<p class="bt-cmd-vide">Choisissez vos billets : ils s\'ajouteront ici.</p>') +
       '<p class="bt-total"><span>Total</span><strong id="bt-panier-total">' + esc(euros(total)) + "</strong></p>" +
-      // « Continuer » et « Paiement sécurisé » seulement une fois le choix terminé (page 1, après « Ajouter au panier »)
-      (etape.page === 1 ? '<button type="button" class="btn btn-primary bt-continuer" id="bt-continuer">Continuer</button>' +
+      // « Commander » et « Paiement sécurisé » seulement une fois le choix terminé : dernière étape (options, ou tarifs sans
+      // options), ou page 1 avec un panier
+      (etape.page === 1 || derniereEtape() ? '<button type="button" class="btn btn-primary bt-continuer" id="bt-continuer">Commander</button>' +
         '<p class="bt-securise"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Paiement sécurisé</p>' : "");
     $("bt-continuer")?.addEventListener("click", continuer);
     alignerCommande();

@@ -56,8 +56,8 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
     const [a, b] = [await page.locator("#bt-panier").boundingBox(), await page.locator("#bt-etape-tarif .bt-tarifs").boundingBox()];
     expect(Math.abs(a.y - b.y)).toBeLessThan(1);
   }
-  // Choix pas terminé : ni « Continuer » ni « Paiement sécurisé »
-  await expect(page.locator("#bt-panier").getByRole("button", { name: "Continuer" })).toHaveCount(0);
+  // Choix pas terminé : ni « Commander » ni « Paiement sécurisé »
+  await expect(page.locator("#bt-panier").getByRole("button", { name: "Commander" })).toHaveCount(0);
   await expect(page.locator(".bt-securise")).toHaveCount(0);
   // Précédent garde le choix
   await page.getByRole("button", { name: "← Précédent" }).click();
@@ -72,7 +72,12 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(page.locator("#bt-etape-tarif")).toHaveCount(0);
   await page.getByLabel("Billets « Tarif normal » avec « Carré Or »").selectOption("1");
   expect(await audit(page)).toEqual([]);
-  await page.getByRole("button", { name: "Ajouter au panier" }).click();
+  // Dernière étape du choix : « Commander » sous le total, et « Ajouter d'autres billets » en bouton principal sous la liste
+  await expect(page.locator("#bt-panier").getByRole("button", { name: "Commander" })).toBeVisible();
+  await expect(page.locator("#bt-panier .bt-securise")).toBeVisible();
+  await expect(page.locator("#bt-suivant")).toHaveText("Ajouter d'autres billets");
+  await expect(page.locator("#bt-suivant")).toHaveClass(/btn-primary/);
+  await page.getByRole("button", { name: "Ajouter d'autres billets" }).click();
   // Retour à la page 1, avec le panier
   await expect(page.getByRole("heading", { name: "Votre commande" })).toBeFocused();
   await expect(formule(page, "Samedi + Dimanche")).not.toBeChecked();
@@ -87,7 +92,7 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(lignes).toHaveCount(3);
   await quantite(page, "PMR", 1);
   await page.getByRole("button", { name: "Suivant" }).click();
-  await page.getByRole("button", { name: "Ajouter au panier" }).click();
+  await page.getByRole("button", { name: "Ajouter d'autres billets" }).click();
   await expect(page.locator("#bt-panier-total")).toHaveText("195 €");
   await expect(page.locator(".bt-cmd-formule")).toHaveText(["Samedi + Dimanche", "Vendredi seul"]);
   await page.getByRole("button", { name: "Retirer Samedi + Dimanche · Tarif moins de 30 ans × 1" }).click();
@@ -96,7 +101,7 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   expect(await audit(page)).toEqual([]);
 
   // Formulaire : un bloc par billet, Carré Or déjà coché là où il a été choisi
-  await page.getByRole("button", { name: "Continuer" }).click();
+  await page.getByRole("button", { name: "Commander" }).click();
   await expect(page.locator(".bt-billet > legend")).toHaveText(["Billet 1 · Samedi + Dimanche · Tarif normal", "Billet 2 · Samedi + Dimanche · Tarif normal", "Billet 3 · Vendredi seul · PMR"]);
   await expect(page.locator('.bt-billet[data-i="0"]').getByLabel(/Carré Or/)).toBeChecked();
   await expect(page.locator('.bt-billet[data-i="1"]').getByLabel(/Carré Or/)).not.toBeChecked();
@@ -104,7 +109,7 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   // Retour au choix : le panier est gardé
   await page.getByRole("button", { name: "← Modifier le choix des billets" }).click();
   await expect(page.locator("#bt-panier-total")).toHaveText("155 €");
-  await page.getByRole("button", { name: "Continuer" }).click();
+  await page.getByRole("button", { name: "Commander" }).click();
 
   await page.getByLabel("Prénom", { exact: true }).fill("Jeanne");
   await page.getByLabel("Nom", { exact: true }).fill("Martin");
@@ -270,11 +275,30 @@ test("dernières places déjà dans la commande : « Complet » @mobile", async 
   await quantite(page, "PMR", 4);
   await expect(page.getByRole("button", { name: "Un billet « PMR » de plus" })).toBeDisabled();
   await page.getByRole("button", { name: "Suivant" }).click();
-  await page.getByRole("button", { name: "Ajouter au panier" }).click();
+  await page.getByRole("button", { name: "Ajouter d'autres billets" }).click();
   await expect(formule(page, "Vendredi seul")).toBeDisabled();
   await expect(page.locator(".bt-formule").nth(2).locator(".bt-prix")).toHaveText("Complet");
   await expect(page.locator(".bt-formule").nth(2)).not.toContainText("places restantes");
-  // Les autres formules restent proposées, et « Continuer » reste là
+  // Les autres formules restent proposées, et « Commander » reste là
   await expect(formule(page, "Samedi + Dimanche")).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Continuer" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Commander" })).toBeVisible();
+});
+
+test("« Commander » dès la dernière étape : la sélection en cours part au formulaire @mobile", async ({ ouvrir, page }) => {
+  // Carré Or proposé seulement avec le tarif normal
+  const d = JSON.parse(JSON.stringify(require("./data")));
+  d.options.find(o => o.id === "o3").tarif_ids = ["t11"];
+  await ouvrir("?e=rassemblement-de-printemps", { data: d });
+  await formule(page, "Samedi + Dimanche").check();
+  await page.getByRole("button", { name: "Suivant" }).click();
+  // Des options suivent : pas encore de « Commander »
+  await quantite(page, "Tarif normal", 2);
+  await expect(page.locator("#bt-suivant")).toHaveText("Suivant");
+  await expect(page.locator("#bt-panier").getByRole("button", { name: "Commander" })).toHaveCount(0);
+  // Seulement des billets sans option : l'étape 2 est la dernière
+  await quantite(page, "Tarif normal", 0);
+  await quantite(page, "Tarif moins de 30 ans", 1);
+  await expect(page.locator("#bt-suivant")).toHaveText("Ajouter d'autres billets");
+  await page.locator("#bt-panier").getByRole("button", { name: "Commander" }).click();
+  await expect(page.locator(".bt-billet > legend")).toHaveText(["Billet 1 · Samedi + Dimanche · Tarif moins de 30 ans"]);
 });
