@@ -15,7 +15,7 @@
   const MAX_COMMANDE = 20;
   const q = new URLSearchParams(location.search);
   const slug = q.get("e"), jeton = q.get("k");
-  let ev = null, quantites = {}, code = null, panier = [], etape = { formule: null, quantites: {}, options: {} };
+  let ev = null, quantites = {}, code = null, panier = [], etape = { page: 1, formule: null, quantites: {}, options: {} };
 
   // « samedi 19 décembre 2026 · 20:00 – 22:00 », « Du … au … », ou rien pour un événement sans date
   function quand(e) {
@@ -89,11 +89,11 @@
         (contact.length ? "<dt>Contact</dt><dd>" + contact.join("<br>") + "</dd>" : "") + "</dl>" : "") +
       '<h2 id="bt-billets-titre">Billets</h2>' + bandeau +
       (!e.tarifs.length ? '<p class="bt-etat">Aucun billet n\'est proposé pour le moment.</p>'
-        : parFormules() && !formulesSimples() ? etapes(choix)
+        : parFormules() && !formulesSimples() ? etapes()
         : (parFormules() ? listeFormules(choix) : listeTarifs(e.tarifs, choix, quantites)) +
           (choix ? '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p><div class="bt-suite"><span id="bt-nb" class="bt-nb"></span><button type="button" class="btn btn-primary" id="bt-reserver">Réserver</button></div>' : ""));
+    if (parFormules() && !formulesSimples()) return choix ? brancherEtapes() : dessinerEtape();
     if (!choix) return;
-    if (parFormules() && !formulesSimples()) return brancherEtapes();
     const majNb = () => {
       const n = Object.values(quantites).reduce((a, b) => a + b, 0);
       $("bt-nb").textContent = n ? (n > 1 ? n + " billets choisis" : "1 billet choisi") : "";
@@ -140,32 +140,19 @@
     }).join("") + "</ul>";
   }
 
-  // Parcours en étapes : 1. formule, 2. tarifs de la formule, 3. options, puis « Ajouter au panier » ; le panier mène au formulaire
-  function etapes(choix) {
-    const prixMin = f => { const p = tarifsDe(f).map(t => (t.type === "fixe" ? t.montant_centimes : t.type === "libre" ? t.minimum_centimes || 0 : 0)); return p.length ? Math.min(...p) : null; };
-    const prixFormule = f => { const ts = tarifsDe(f), m = prixMin(f); if (m == null) return ""; if (ts.length === 1) return prix(ts[0]); return m ? "À partir de " + euros(m) : "À partir de 0 €"; };
-    return '<fieldset class="bt-etape" id="bt-etape-formule"><legend>1. Choisissez votre formule</legend><div class="bt-formules">' + formules().map(f => {
-      const ferme = !choix || f.complet || !tarifsDe(f).some(t => maxTarif(t, f) > 0);
-      return '<label class="bt-formule' + (ferme ? " ferme" : "") + '"><input type="radio" name="bt-formule" value="' + esc(f.id) + '"' + (ferme ? " disabled" : "") + (etape.formule === f.id && !ferme ? " checked" : "") + ">" +
-        '<span class="bt-formule-corps"><span class="bt-formule-tete"><span class="bt-formule-nom">' + esc(f.nom) + "</span>" +
-        '<span class="bt-prix' + (f.complet ? " bt-complet" : "") + '">' + esc(f.complet ? "Complet" : prixFormule(f)) + "</span></span>" +
-        (f.description ? '<span class="bt-formule-desc">' + esc(f.description) + "</span>" : "") +
-        (f.restants != null && !f.complet ? '<span class="bt-reste">' + f.restants + (f.restants > 1 ? " places restantes" : " place restante") + "</span>" : "") +
-        "</span></label>";
-    }).join("") + "</div></fieldset>" +
-      '<div id="bt-etape-suite"></div>' +
+  // Parcours en assistant, une page par étape : 1. formule, 2. tarifs de la formule, 3. options (s'il y en a),
+  // puis « Ajouter au panier » ramène à la page 1 avec le panier ; « Réserver » mène au formulaire
+  function etapes() {
+    return '<div id="bt-assistant"></div>' +
       '<section class="bt-carte bt-panier" id="bt-panier" aria-labelledby="bt-panier-titre" hidden></section>' +
       '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p><p class="sr" id="bt-annonce" role="status"></p>' +
-      '<div class="bt-suite"><span id="bt-nb" class="bt-nb"></span><button type="button" class="btn btn-primary" id="bt-reserver">Réserver</button></div>';
+      '<div class="bt-suite" id="bt-reservation" hidden><span id="bt-nb" class="bt-nb"></span><button type="button" class="btn btn-primary" id="bt-reserver">Réserver</button></div>';
   }
 
   function brancherEtapes() {
-    document.querySelectorAll("input[name=bt-formule]").forEach(r => r.addEventListener("change", () => { etape = { formule: r.value, quantites: {}, options: {} }; erreurChoix(""); dessinerEtape(); }));
     $("bt-reserver").addEventListener("click", () => {
-      // Une sélection en cours qui n'a pas été ajoutée l'est d'office
-      if (Object.values(etape.quantites).some(n => n > 0) && !ajouterAuPanier()) return;
       const n = nbPanier();
-      if (!n) { erreurChoix("Choisissez une formule et au moins un billet."); (document.querySelector(".bt-qte") || document.querySelector("input[name=bt-formule]:not(:disabled)"))?.focus(); return; }
+      if (!n) return erreurChoix("Choisissez une formule et au moins un billet.");
       if (n > MAX_COMMANDE) return erreurChoix("Pas plus de " + MAX_COMMANDE + " billets par commande.");
       if (ev.places_restantes != null && n > ev.places_restantes) return erreurChoix("Il ne reste que " + ev.places_restantes + " place(s).");
       formulaire();
@@ -173,15 +160,69 @@
     dessinerEtape(); dessinerPanier();
   }
 
-  // Étapes 2 et 3 de la formule choisie
+  const formuleChoisie = () => formules().find(x => x.id === etape.formule) || null;
+  const tarifsChoisis = f => tarifsDe(f).filter(t => (etape.quantites[t.id] || 0) > 0);
+  const optionsLibres = t => optionsDe(t).filter(o => !o.obligatoire && !o.complet);
+  // La page 3 n'existe que si un tarif choisi propose une option facultative
+  const avecOptions = f => tarifsChoisis(f).some(t => optionsLibres(t).length);
+
+  function allerA(page) {
+    etape.page = page;
+    erreurChoix("");
+    dessinerEtape(); dessinerPanier();
+    const zone = $("bt-assistant");
+    (zone.querySelector("input[name=bt-formule]:checked") || zone.querySelector("input:not(:disabled), select"))?.focus();
+    annoncer(zone.querySelector("legend").textContent);
+  }
+
+  // La page en cours de l'assistant
   function dessinerEtape() {
-    const zone = $("bt-etape-suite");
-    const f = formules().find(x => x.id === etape.formule);
-    if (!f) { zone.innerHTML = ""; return; }
+    const zone = $("bt-assistant");
+    const f = formuleChoisie();
+    if (!f) etape.page = 1;
+    const nav = (precedent, suivant, principal = true) => '<div class="bt-suite bt-nav">' +
+      (precedent ? '<button type="button" class="btn btn-ghost" id="bt-precedent">← Précédent</button>' : "") +
+      '<button type="button" class="btn ' + (principal ? "btn-primary" : "btn-ghost") + '" id="bt-suivant">' + esc(suivant) + "</button></div>";
+    if (etape.page === 1) {
+      const choix = ouverte();
+      const prixMin = f => { const p = tarifsDe(f).map(t => (t.type === "fixe" ? t.montant_centimes : t.type === "libre" ? t.minimum_centimes || 0 : 0)); return p.length ? Math.min(...p) : null; };
+      const prixFormule = f => { const ts = tarifsDe(f), m = prixMin(f); if (m == null) return ""; if (ts.length === 1) return prix(ts[0]); return m ? "À partir de " + euros(m) : "À partir de 0 €"; };
+      zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-formule"><legend>1. Choisissez votre formule</legend><div class="bt-formules">' + formules().map(f => {
+        const ferme = !choix || f.complet || !tarifsDe(f).some(t => maxTarif(t, f) > 0);
+        return '<label class="bt-formule' + (ferme ? " ferme" : "") + '"><input type="radio" name="bt-formule" value="' + esc(f.id) + '"' + (ferme ? " disabled" : "") + (etape.formule === f.id && !ferme ? " checked" : "") + ">" +
+          '<span class="bt-formule-corps"><span class="bt-formule-tete"><span class="bt-formule-nom">' + esc(f.nom) + "</span>" +
+          '<span class="bt-prix' + (f.complet ? " bt-complet" : "") + '">' + esc(f.complet ? "Complet" : prixFormule(f)) + "</span></span>" +
+          (f.description ? '<span class="bt-formule-desc">' + esc(f.description) + "</span>" : "") +
+          (f.restants != null && !f.complet ? '<span class="bt-reste">' + f.restants + (f.restants > 1 ? " places restantes" : " place restante") + "</span>" : "") +
+          "</span></label>";
+      }).join("") + "</div></fieldset>" +
+        // Avec un panier déjà rempli, « Réserver » reste le bouton principal
+        (choix ? nav(false, "Suivant", !nbPanier()) : "");
+      zone.querySelectorAll("input[name=bt-formule]").forEach(r => r.addEventListener("change", () => {
+        if (etape.formule !== r.value) etape = { page: 1, formule: r.value, quantites: {}, options: {} };
+        erreurChoix("");
+      }));
+      $("bt-suivant")?.addEventListener("click", () => {
+        if (!formuleChoisie()) { erreurChoix("Choisissez une formule."); zone.querySelector("input[name=bt-formule]:not(:disabled)")?.focus(); return; }
+        allerA(2);
+      });
+      return;
+    }
     const ts = tarifsDe(f);
-    const choisis = ts.filter(t => (etape.quantites[t.id] || 0) > 0);
-    const opts = o => !o.obligatoire && !o.complet;
-    const lignesOptions = choisis.flatMap(t => optionsDe(t).filter(opts).map(o => {
+    if (etape.page === 2) {
+      // Rien de choisi : « Suivant » si la formule propose des options
+      const libelle = () => ((tarifsChoisis(f).length ? avecOptions(f) : ts.some(t => optionsLibres(t).length)) ? "Suivant" : "Ajouter au panier");
+      zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-tarif"><legend id="bt-etape-tarif-titre">2. Choisissez vos billets · ' + esc(f.nom) + "</legend>" + listeTarifs(ts, true, etape.quantites, f) + "</fieldset>" +
+        nav(true, libelle());
+      zone.querySelectorAll(".bt-qte").forEach(s => s.addEventListener("change", () => { etape.quantites[s.dataset.tarif] = +s.value; erreurChoix(""); $("bt-suivant").textContent = libelle(); }));
+      $("bt-precedent").addEventListener("click", () => allerA(1));
+      $("bt-suivant").addEventListener("click", () => {
+        if (!tarifsChoisis(f).length) { erreurChoix("Choisissez au moins un billet."); zone.querySelector(".bt-qte")?.focus(); return; }
+        if (avecOptions(f)) allerA(3); else ajouterAuPanier();
+      });
+      return;
+    }
+    const lignesOptions = tarifsChoisis(f).flatMap(t => optionsLibres(t).map(o => {
       const n = etape.quantites[t.id], v = Math.min(etape.options[t.id + ":" + o.id] || 0, n);
       return '<li><span><span class="bt-tarif-nom">' + esc(o.nom) + " · " + (o.type === "gratuit" ? "gratuite" : "+" + esc(euros(o.prix_centimes))) + "</span>" +
         (o.description ? '<span class="bt-tarif-desc">' + esc(o.description) + "</span>" : "") +
@@ -189,31 +230,23 @@
         '<span class="bt-droite"><select class="bt-qte bt-qte-option" data-cle="' + esc(t.id + ":" + o.id) + '" aria-label="Billets « ' + esc(t.nom) + " » avec « " + esc(o.nom) + ' »">' +
         Array.from({ length: n + 1 }, (_, i) => '<option value="' + i + '"' + (v === i ? " selected" : "") + ">" + i + (i ? " sur " + n : "") + "</option>").join("") + "</select></span></li>";
     }));
-    zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-tarif"><legend id="bt-etape-tarif-titre">2. Choisissez vos billets · ' + esc(f.nom) + "</legend>" + listeTarifs(ts, true, etape.quantites, f) + "</fieldset>" +
-      (lignesOptions.length ? '<fieldset class="bt-etape" id="bt-etape-options"><legend id="bt-etape-options-titre">3. Options</legend><ul class="bt-tarifs" aria-labelledby="bt-etape-options-titre">' + lignesOptions.join("") + "</ul></fieldset>" : "") +
-      (choisis.length ? '<div class="bt-suite bt-ajout"><button type="button" class="btn btn-ghost" id="bt-ajouter">Ajouter au panier</button></div>' : "");
-    zone.querySelectorAll(".bt-qte:not(.bt-qte-option)").forEach(s => s.addEventListener("change", () => {
-      const avant = choisis.length;
-      etape.quantites[s.dataset.tarif] = +s.value;
-      dessinerEtape();
-      // Le focus reste sur la liste qui vient de changer
-      zone.querySelector('.bt-qte[data-tarif="' + s.dataset.tarif + '"]')?.focus();
-      if (!avant && $("bt-ajouter")) annoncer("Vous pouvez maintenant ajouter ces billets au panier.");
-    }));
+    zone.innerHTML = '<fieldset class="bt-etape" id="bt-etape-options"><legend id="bt-etape-options-titre">3. Options · ' + esc(f.nom) + '</legend><ul class="bt-tarifs" aria-labelledby="bt-etape-options-titre">' + lignesOptions.join("") + "</ul></fieldset>" +
+      nav(true, "Ajouter au panier");
     zone.querySelectorAll(".bt-qte-option").forEach(s => s.addEventListener("change", () => { etape.options[s.dataset.cle] = +s.value; }));
-    $("bt-ajouter")?.addEventListener("click", () => { if (ajouterAuPanier()) $("bt-panier-titre")?.focus(); });
+    $("bt-precedent").addEventListener("click", () => allerA(2));
+    $("bt-suivant").addEventListener("click", ajouterAuPanier);
   }
   function annoncer(msg) { const a = $("bt-annonce"); if (a) { a.textContent = ""; setTimeout(() => { a.textContent = msg; }, 50); } }
 
-  // La sélection de l'étape passe au panier : une ligne par tarif et par combinaison d'options
+  // La sélection de l'assistant passe au panier : une ligne par tarif et par combinaison d'options ; retour à la page 1
   function ajouterAuPanier() {
-    const f = formules().find(x => x.id === etape.formule);
+    const f = formuleChoisie();
     if (!f) return false;
     const ajout = [];
     for (const t of tarifsDe(f)) {
       const n = etape.quantites[t.id] || 0;
       for (let i = 0; i < n; i++) {
-        const options = optionsDe(t).filter(o => !o.obligatoire && !o.complet && i < (etape.options[t.id + ":" + o.id] || 0)).map(o => o.id);
+        const options = optionsLibres(t).filter(o => i < (etape.options[t.id + ":" + o.id] || 0)).map(o => o.id);
         const l = ajout.find(x => x.tarif_id === t.id && x.options.join() === options.join());
         if (l) l.n++; else ajout.push({ tarif_id: t.id, options, n: 1 });
       }
@@ -225,10 +258,10 @@
       const l = panier.find(x => x.tarif_id === a.tarif_id && x.options.join() === a.options.join());
       if (l) l.n += a.n; else panier.push(a);
     }
-    etape = { formule: null, quantites: {}, options: {} };
+    etape = { page: 1, formule: null, quantites: {}, options: {} };
     erreurChoix("");
-    document.querySelectorAll("input[name=bt-formule]").forEach(r => { r.checked = false; });
     dessinerEtape(); dessinerPanier();
+    $("bt-panier-titre")?.focus();
     annoncer(n > 1 ? n + " billets ajoutés au panier." : "1 billet ajouté au panier.");
     return true;
   }
@@ -237,7 +270,9 @@
     const s = $("bt-panier");
     const n = nbPanier();
     $("bt-nb").textContent = n ? (n > 1 ? n + " billets dans le panier" : "1 billet dans le panier") : "";
-    s.hidden = !n;
+    // Pendant les pages 2 et 3 de l'assistant, le panier et « Réserver » s'effacent
+    s.hidden = !n || etape.page !== 1;
+    $("bt-reservation").hidden = s.hidden;
     if (!n) { s.innerHTML = ""; return; }
     let total = 0;
     s.innerHTML = '<h2 id="bt-panier-titre" tabindex="-1">Votre panier</h2><ul>' + panier.map((l, i) => {
@@ -253,7 +288,7 @@
       panier.splice(+b.dataset.i, 1);
       dessinerPanier(); dessinerEtape();
       annoncer("Retiré du panier.");
-      ($("bt-panier-titre") || $("bt-reserver")).focus();
+      ($("bt-panier-titre") || document.querySelector("input[name=bt-formule]:not(:disabled)"))?.focus();
     }));
   }
 
