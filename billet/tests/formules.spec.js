@@ -261,3 +261,20 @@ test("un seul tarif par formule : le nombre de billets se choisit sur la formule
   await page.locator("#bt-retour").click();
   await expect(page.getByLabel("Nombre de billets « Vendredi + Samedi + Dimanche »")).toHaveText("2");
 });
+
+test("dernières places déjà dans la commande : « Complet » @mobile", async ({ ouvrir, page }) => {
+  await ouvrir("?e=rassemblement-de-printemps");
+  // Vendredi seul : 4 places, toutes mises dans la commande
+  await formule(page, "Vendredi seul").check();
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await quantite(page, "PMR", 4);
+  await expect(page.getByRole("button", { name: "Un billet « PMR » de plus" })).toBeDisabled();
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await page.getByRole("button", { name: "Ajouter au panier" }).click();
+  await expect(formule(page, "Vendredi seul")).toBeDisabled();
+  await expect(page.locator(".bt-formule").nth(2).locator(".bt-prix")).toHaveText("Complet");
+  await expect(page.locator(".bt-formule").nth(2)).not.toContainText("places restantes");
+  // Les autres formules restent proposées, et « Continuer » reste là
+  await expect(formule(page, "Samedi + Dimanche")).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Continuer" })).toBeVisible();
+});
