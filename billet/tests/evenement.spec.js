@@ -26,6 +26,9 @@ test("événement public : présentation, infos pratiques et tarifs actifs @mobi
   await expect(tarifs.nth(0)).toContainText("Adulte");
   await expect(tarifs.nth(0).locator(".bt-prix")).toHaveText("12 €");
   await expect(tarifs.nth(1)).toContainText("9 restants");
+  // A small flame before each number of remaining places (decorative, hidden from screen readers)
+  await expect(page.locator("#bt-places svg.ic-urgence[aria-hidden=true]")).toHaveCount(1);
+  await expect(tarifs.nth(1).locator(".bt-reste svg.ic-urgence")).toHaveCount(1);
   await expect(tarifs.nth(2).locator(".bt-prix")).toHaveText("Prix libre, dès 15 €");
   expect(await audit(page)).toEqual([]);
 });

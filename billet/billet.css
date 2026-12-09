@@ -278,6 +278,7 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 /* Icônes Lucide des options (icones.js) : à la taille du texte, en or */
 .ic { display: inline-block; flex: none; width: 1.15em; height: 1.15em; margin-right: .35em; vertical-align: -.2em; }
 .ic-or { color: var(--or); }
+.ic-urgence { color: #c2410c; }
 /* Choix de l'icône d'une option (back-office) : grille de pastilles, la choisie entourée */
 .ba-form fieldset.ba-icones { margin: 0 0 16px; padding: 0; border: 0; background: none; border-radius: 0; }
 .ba-icones-grille { display: flex; flex-wrap: wrap; gap: 6px; }

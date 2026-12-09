@@ -35,6 +35,8 @@
   }
 
   // Places restantes de l'événement (jauge totale) : seulement sans dates ; avec des dates, ce sont elles qui limitent
+  // Small flame before a number of remaining places, to suggest urgency
+  const urgence = () => (window.billetIcones ? billetIcones.svg("flame", "ic-urgence") : "");
   const placesEvt = () => (ev.formules.some(f => f.dates?.length) ? null : ev.places_restantes);
   // Combien de billets de ce tarif peut-on encore prendre (0 si complet), panier déduit ; f : sa formule
   function maxTarif(t, f = null) {
@@ -70,7 +72,7 @@
     const lieu = e.lieu ? [e.lieu.nom, e.lieu.adresse, [e.lieu.code_postal, e.lieu.ville].filter(Boolean).join(" ")].filter(Boolean) : [];
     const contact = [e.contact_email && '<a href="mailto:' + esc(e.contact_email) + '">' + esc(e.contact_email) + "</a>", e.contact_telephone && esc(e.contact_telephone)].filter(Boolean);
     const bandeau = VENTE[e.vente] ? '<p class="bt-bandeau ferme" id="bt-vente">' + esc(VENTE[e.vente](e)) + "</p>"
-      : placesEvt() != null ? '<p class="bt-bandeau" id="bt-places">' + (placesEvt() > 1 ? placesEvt() + " places restantes" : placesEvt() + " place restante") + "</p>" : "";
+      : placesEvt() != null ? '<p class="bt-bandeau" id="bt-places">' + urgence() + (placesEvt() > 1 ? placesEvt() + " places restantes" : placesEvt() + " place restante") + "</p>" : "";
     const choix = ouverte();
     // Assistant : la commande en cours dans une colonne à droite (en dessous sur téléphone)
     const assistant = e.tarifs.length && parFormules() && !formulesSimples();
@@ -135,7 +137,7 @@
       const max = choix ? maxTarif(t, f) : 0, plein = t.complet || (choix && !max);
       return "<li><span><span class=\"bt-tarif-nom\" id=\"bt-t-" + esc(t.id) + '">' + esc(t.nom) + "</span>" +
         (t.description ? '<span class="bt-tarif-desc">' + esc(t.description) + "</span>" : "") +
-        (t.restants != null && !plein ? '<span class="bt-reste">' + t.restants + (t.restants > 1 ? " restants" : " restant") + "</span>" : "") +
+        (t.restants != null && !plein ? '<span class="bt-reste">' + urgence() + t.restants + (t.restants > 1 ? " restants" : " restant") + "</span>" : "") +
         '</span><span class="bt-droite"><span class="bt-prix' + (plein ? " bt-complet" : "") + '">' + (plein ? "Complet" : esc(prix(t))) + "</span>" +
         (max ? compteur(t, t.nom, max, valeurs[t.id]) : "") +
         "</span></li>";
@@ -171,7 +173,7 @@
       return '<li class="bt-formule bt-formule-simple"><span class="bt-formule-corps"><span class="bt-formule-tete"><span class="bt-formule-nom">' + esc(f.nom) + "</span>" +
         '<span class="bt-prix' + (complet ? " bt-complet" : "") + '">' + esc(complet ? "Complet" : prix(t)) + "</span></span>" +
         (f.description ? '<span class="bt-formule-desc">' + esc(f.description) + "</span>" : "") +
-        (f.restants != null && !complet ? '<span class="bt-reste">' + f.restants + (f.restants > 1 ? " places restantes" : " place restante") + "</span>" : "") +
+        (f.restants != null && !complet ? '<span class="bt-reste">' + urgence() + f.restants + (f.restants > 1 ? " places restantes" : " place restante") + "</span>" : "") +
         "</span>" +
         (max ? compteur(t, f.nom, max, quantites[t.id]) : "") +
         "</li>";
@@ -241,7 +243,7 @@
           '<span class="bt-formule-corps"><span class="bt-formule-tete"><span class="bt-formule-nom">' + esc(f.nom) + "</span>" +
           '<span class="bt-prix' + (plein ? " bt-complet" : "") + '">' + esc(plein ? "Complet" : prixFormule(f)) + "</span></span>" +
           (f.description ? '<span class="bt-formule-desc">' + esc(f.description) + "</span>" : "") +
-          (f.restants != null && !plein ? '<span class="bt-reste">' + f.restants + (f.restants > 1 ? " places restantes" : " place restante") + "</span>" : "") +
+          (f.restants != null && !plein ? '<span class="bt-reste">' + urgence() + f.restants + (f.restants > 1 ? " places restantes" : " place restante") + "</span>" : "") +
           "</span></label>";
       }).join("") + "</div></fieldset>" +
         // Avec un panier déjà rempli, « Commander » (Votre commande) reste le bouton principal
