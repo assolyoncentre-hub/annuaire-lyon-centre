@@ -31,12 +31,12 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   await expect(page.locator(".bi-conf")).toHaveCount(3);
   await expect(page.locator(".bi-conf-t b")).toHaveText(["2027", "2027", "2026"]); // juste l'année
   await expect(chaine("Dîner").locator(".en-carte.conf")).toHaveCSS("border-top-color", "rgb(244, 114, 48)"); // contour à la couleur de la conférence
-  await expect(maillon("Dîner", "Billets HelloAsso")).toHaveText("5");
+  await expect(maillon("Dîner", "Billets")).toHaveText("5");
   // Payants (plein tarif) + avec réduction (tarif Enfant, moins cher) + invitations = total
   await expect(maillon("Dîner", "Payants")).toHaveText("3");
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Avec réduction" })).toContainText("1Avec réduction");
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Invitations" })).toContainText("1Invitations · 20 %");
-  await expect(maillon("Inspire", "Billets HelloAsso")).toHaveText("2");
+  await expect(maillon("Inspire", "Billets")).toHaveText("2");
   await expect(chaine("Pass week-end").locator(".en-carte", { hasText: "Invitations" }).locator(".l")).toHaveText("Invitations"); // 0 % : pas affiché
   // Interrupteur Billets / Recettes : les mêmes parts en euros (options comprises), l'égalité tient toujours
   const vue = page.getByRole("switch", { name: "Afficher le revenu plutôt que le nombre de billets" });
@@ -44,7 +44,7 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   await expect(vue).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#bi-chaine h2")).toHaveText("Billetterie");
   // En revenu, les dons s'ajoutent : le total est le « collecté » de HelloAsso (45 + 5 + 20 = 70 €) ; pas de carte Invitations (toujours 0 €)
-  await expect(maillon("Dîner", "Recettes HelloAsso")).toHaveText(/^70\s€$/);
+  await expect(maillon("Dîner", "Recettes")).toHaveText(/^70\s€$/);
   await expect(maillon("Dîner", "Dons")).toHaveText(/^20\s€$/);
   await chaine("Dîner").locator(".en-carte", { hasText: "Dons" }).click();
   const popDons = page.getByRole("dialog", { name: "Dons" });
@@ -59,7 +59,7 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   await expect(maillon("Dîner", "Avec réduction")).toHaveText(/^5\s€$/);
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Invitations" })).toHaveCount(0);
   await vue.click();
-  await expect(maillon("Dîner", "Billets HelloAsso")).toHaveText("5");
+  await expect(maillon("Dîner", "Billets")).toHaveText("5");
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Dons" })).toHaveCount(0); // les dons : en revenu seulement
   await expect(page.locator(".bi-chaine .bi-ecart")).toHaveCount(0); // pas de variation avec l'édition précédente
   // Un clic sur une carte ouvre le tableau des billets qu'elle compte : participant, payeur, tarif, prix payé, commande
@@ -168,7 +168,7 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   await puce("Dîner des intervenants").click();
   await expect(puce("Dîner des intervenants")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".bi-conf")).toHaveCount(1);
-  await expect(maillon("Dîner", "Billets HelloAsso")).toHaveText("5");
+  await expect(maillon("Dîner", "Billets")).toHaveText("5");
   await expect(page.locator("#bi-rythme path")).toHaveCount(1);
   await expect(page.locator("#bi-fidelite")).toHaveCount(0); // fidélité : seulement à partir de deux conférences cochées
 
@@ -200,7 +200,7 @@ test("billetteries : le droit reste quand un administrateur modifie la fiche", a
   expect(await page.evaluate(() => window.__S.acces.find(a => a.email === "damien@example.org")?.billetteries)).toBe(true);
 });
 
-test("billetteries : sections fantômes pendant la lecture de HelloAsso, message sur la ligne des puces", async ({ open, page }) => {
+test("billetteries : sections fantômes pendant le chargement, message sur la ligne des puces", async ({ open, page }) => {
   // Lecture du détail des conférences retenue jusqu'à la fin du test
   await page.addInitScript(() => { const t = setInterval(() => { const a = window.__api; if (!a) return; const f = a.billetteries; a.billetteries = s => s ? new Promise(() => {}) : f(s); clearInterval(t); }, 1); });
   await open({ user: BIL, hash: "#billetteries" });
