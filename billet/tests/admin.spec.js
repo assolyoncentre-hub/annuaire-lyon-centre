@@ -115,8 +115,8 @@ test("sans date : les champs de date disparaissent et partent vides", async ({ o
 test("supprimer : seulement sans commande", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin("#b/b1");
   await expect(page.locator("#ba-supprimer")).toBeDisabled();
-  // Bouton principal le plus à droite : Supprimer, puis Enregistrer
-  expect(await page.locator(".ba-barre-haut .btn").evaluateAll(l => l.map(b => b.textContent).slice(-2))).toEqual(["Supprimer", "Enregistrer"]);
+  // Bouton principal le plus à droite : Supprimer, Annuler, puis Enregistrer
+  expect(await page.locator(".ba-barre-haut .btn").evaluateAll(l => l.map(b => b.textContent).slice(-3))).toEqual(["Supprimer", "Annuler", "Enregistrer"]);
   await ouvrirAdmin("#b/b3");
   page.once("dialog", d => d.accept());
   await page.locator("#ba-supprimer").click();
@@ -202,4 +202,38 @@ test("photos : à la création, la bannière est déposée une fois la billetter
   expect(arg.id).toBe("b6");
   const b6 = await page.evaluate(() => window.__billetS.billetteries.find(b => b.id === "b6"));
   expect(b6.banniere_url).toMatch(/^data:image\/jpeg/);
+});
+
+test("barre du haut : Enregistrer et Annuler actifs seulement avec des modifications, dans chaque onglet", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#b/b1");
+  const enr = page.locator("#ba-enregistrer"), ann = page.locator("#ba-annuler");
+  await expect(enr).toBeDisabled();
+  await expect(ann).toBeDisabled();
+  // Une saisie les active ; revenir à la main à la valeur d'origine les désactive
+  await page.getByLabel("Nom de l'événement").fill("Concert");
+  await expect(enr).toBeEnabled();
+  await page.getByLabel("Nom de l'événement").fill("Concert de Noël");
+  await expect(enr).toBeDisabled();
+  // Annuler : retour à ce qui est enregistré
+  await page.getByLabel("Nom de l'événement").fill("Concert");
+  await ann.click();
+  await expect(page.locator("#ba-toast")).toHaveText("Modifications annulées");
+  await expect(page.getByLabel("Nom de l'événement")).toHaveValue("Concert de Noël");
+  await expect(enr).toBeDisabled();
+  // Quitter l'onglet avec des modifications : confirmation ; refusée, on reste
+  await page.getByLabel("Nom de l'événement").fill("Concert");
+  page.once("dialog", d => d.dismiss());
+  await page.getByRole("link", { name: "3. Jauges et limites" }).click();
+  await expect(page.getByLabel("Nom de l'événement")).toHaveValue("Concert");
+  await expect(page).toHaveURL(/#b\/b1$/);
+  page.once("dialog", d => d.accept());
+  await page.getByRole("link", { name: "3. Jauges et limites" }).click();
+  // Même barre dans l'onglet des limites
+  await expect(page.locator(".ba-limites")).toBeVisible();
+  await expect(enr).toBeDisabled();
+  await page.locator(".ba-l-champ").first().fill("150");
+  await expect(enr).toBeEnabled();
+  await enr.click();
+  await expect(page.locator("#ba-toast")).toHaveText("Limites enregistrées");
+  await expect(enr).toBeDisabled();
 });

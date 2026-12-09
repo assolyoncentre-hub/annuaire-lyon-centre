@@ -73,6 +73,7 @@ a { color: var(--brand); }
 .ba-barre-haut { position: sticky; top: 0; z-index: 5; margin: -24px -16px 16px; padding: 12px 16px; background: rgba(244, 247, 251, .96);
   border-bottom: 1px solid var(--border); box-shadow: 0 6px 16px rgba(11, 27, 43, .06); justify-content: flex-start; gap: 8px; }
 .ba-barre-haut .esp { flex: 1; }
+.ba-barre-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 10px 16px; border: 0; border-radius: 6px;
   background: #000; color: #fff; font: 600 14px/1.2 Montserrat, sans-serif; text-decoration: none; cursor: pointer; }
 .btn-primary { background: var(--brand); }

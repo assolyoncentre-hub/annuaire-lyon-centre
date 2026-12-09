@@ -40,7 +40,7 @@ test("jauges et limites : un seul tableau, restantes, erreurs et avertissements,
   await expect(ligne(page, "t:t11").locator(".ba-l-msg .erreur")).toHaveText("Déjà 2 vendu(e)s : la limite ne peut pas être plus basse.");
   await expect(page.getByLabel("Limite : Tarif normal")).toHaveAttribute("aria-invalid", "true");
   await expect(page.locator("#ba-l-bilan .erreur")).toHaveText("1 erreur à corriger avant d'enregistrer.");
-  await page.getByRole("button", { name: "Enregistrer les limites" }).click();
+  await page.locator("#ba-enregistrer").click();
   await expect(page.locator("#ba-l-erreur")).toHaveText("Corrigez les limites en rouge avant d'enregistrer.");
   expect(await appels(page, "adminElementEnregistrer")).toEqual([]);
   expect(await appels(page, "adminEnregistrer")).toEqual([]);
@@ -49,7 +49,7 @@ test("jauges et limites : un seul tableau, restantes, erreurs et avertissements,
   await page.getByLabel("Limite : Tarif normal").fill("10");
   await page.getByLabel("Afficher le reste : Tarif normal").check();
   await expect(page.locator("#ba-l-bilan .erreur")).toHaveCount(0);
-  await page.getByRole("button", { name: "Enregistrer les limites" }).click();
+  await page.locator("#ba-enregistrer").click();
   await expect(page.locator("#ba-toast")).toHaveText("Limites enregistrées");
   const S = await page.evaluate(() => window.__billetS);
   expect(S.billetteries.find(b => b.id === "b5").jauge).toBe(null);
@@ -73,7 +73,7 @@ test("jauge totale : seulement pour une billetterie sans dates @mobile", async (
   await expect(ligne(page, "t:t1").locator(".ba-l-par")).toHaveText("limité par la jauge");
   expect(await audit(page)).toEqual([]);
   await page.getByLabel("Limite : Jauge totale").fill("150");
-  await page.getByRole("button", { name: "Enregistrer les limites" }).click();
+  await page.locator("#ba-enregistrer").click();
   await expect(page.locator("#ba-toast")).toHaveText("Limites enregistrées");
   expect(await page.evaluate(() => window.__billetS.billetteries.find(b => b.id === "b1").jauge)).toBe(150);
 });
@@ -93,6 +93,6 @@ test("jauges et limites : places jamais vendables, formules complètes à cause 
   await expect(ligne(page, "d:d2").locator(".ba-l-msg")).toHaveText("270 place(s) jamais vendable(s) : les quotas de ses tarifs ne font que 30.");
   await expect(page.locator("#ba-l-bilan .attention")).toContainText("avertissements");
   // Avertissements : enregistrable
-  await page.getByRole("button", { name: "Enregistrer les limites" }).click();
+  await page.locator("#ba-enregistrer").click();
   await expect(page.locator("#ba-toast")).toHaveText("Limites enregistrées");
 });

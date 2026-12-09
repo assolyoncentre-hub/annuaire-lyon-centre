@@ -11,6 +11,22 @@
   const ETATS = { brouillon: "Brouillon", public: "Publique", prive: "Privée", archive: "Archivée" };
   const TYPES = ["Concert", "Conférence", "Culte, messe", "Formation", "Pèlerinage", "Repas", "Retraite", "Sortie", "Spectacle", "Soirée", "Autre"];
   let droit = null, liste = [];
+  // Barre du haut d'une billetterie : un seul « Enregistrer » (et « Annuler ») pour l'onglet affiché. sauver : ce que fait
+  // Enregistrer dans cet onglet ; modifie : des changements attendent (boutons actifs, avertissement si on quitte l'onglet).
+  // zoneSuivie : ce que l'onglet permet de modifier (formulaire, grille des prix, tableau des limites) ; initial : son état
+  // d'origine. Modifié = différent de l'origine : revenir à la main aux valeurs d'origine redésactive les boutons.
+  let sauver = null, modifie = false, hashCourant = location.hash, zoneSuivie = null, initial = "";
+  const etatDe = el => JSON.stringify([...el.querySelectorAll("input, select, textarea")].filter(x => x.type !== "file" && x.id !== "ba-lien")
+    .map(x => (x.type === "checkbox" || x.type === "radio" ? x.checked : x.value)));
+  function suivre(el) { zoneSuivie = el; initial = el ? etatDe(el) : ""; marquer(false); }
+  function marquer(oui = zoneSuivie ? etatDe(zoneSuivie) !== initial : false) {
+    modifie = oui;
+    const e = $("ba-enregistrer"), a = $("ba-annuler");
+    if (e && !e.dataset.toujours) e.disabled = !oui;
+    if (a && !a.dataset.toujours) a.disabled = !oui;
+  }
+  const QUITTER = "Des modifications ne sont pas enregistrées. Les abandonner ?";
+  window.addEventListener("beforeunload", ev => { if (modifie) { ev.preventDefault(); ev.returnValue = ""; } });
 
   function toast(msg) {
     const t = $("ba-toast");
@@ -135,10 +151,8 @@
     const nouvelle = !id;
     $("ba-sous-titre").textContent = nouvelle ? "Nouvelle billetterie" : b.nom;
     document.title = (nouvelle ? "Nouvelle billetterie" : b.nom) + " – Billetterie";
-    // Boutons dans la barre du haut, qui reste visible au défilement (Enregistrer est lié au formulaire par form=)
-    // Bouton principal toujours le plus à droite : Supprimer, puis Enregistrer
-    const actions = (!nouvelle ? '<button type="button" class="btn btn-danger" id="ba-supprimer"' + (b.commandes ? ' disabled title="Cette billetterie a des commandes : archivez-la plutôt."' : "") + ">Supprimer</button>" : "") +
-      '<button type="submit" form="ba-form" class="btn btn-primary" id="ba-enregistrer">' + (nouvelle ? "Créer la billetterie" : "Enregistrer") + "</button>";
+    // Barre du haut : Supprimer, puis Annuler et Enregistrer (entete)
+    const actions = !nouvelle ? '<button type="button" class="btn btn-danger" id="ba-supprimer"' + (b.commandes ? ' disabled title="Cette billetterie a des commandes : archivez-la plutôt."' : "") + ">Supprimer</button>" : "";
     $("ba-main").innerHTML = entete(b, nouvelle ? null : "fiche", actions) +
       '<form class="ba-form" id="ba-form" novalidate>' +
       '<fieldset><legend>Informations</legend>' +
@@ -201,12 +215,12 @@
           if (nouvelle) { enAttente[id] = blob; montrer(URL.createObjectURL(blob)); return; }
           choisir.classList.add("occupe");
           cache.value = await bapi.adminImage(b.id, IMAGES[id].nom, blob);
-          montrer(cache.value);
+          montrer(cache.value); marquer();
           toast("Photo prête : enregistrez pour la publier");
         } catch (e) { montrerErreur("La photo n'a pas pu être envoyée : " + erreur(e)); }
         finally { choisir.classList.remove("occupe"); }
       });
-      zoneImg.querySelector(".ba-image-retirer").addEventListener("click", () => { cache.value = ""; delete enAttente[id]; montrer(null); choisir.querySelector("input").focus(); });
+      zoneImg.querySelector(".ba-image-retirer").addEventListener("click", () => { cache.value = ""; delete enAttente[id]; montrer(null); marquer(); choisir.querySelector("input").focus(); });
     });
     // Adresse web proposée d'après le nom, tant qu'on ne l'a pas modifiée à la main
     let slugMain = !nouvelle;
@@ -221,8 +235,11 @@
     });
     $("ba-supprimer")?.addEventListener("click", async () => {
       if (!window.confirm("Supprimer définitivement « " + b.nom + " » ?")) return;
-      try { await bapi.adminSupprimer(b.id); toast("Billetterie supprimée"); location.hash = ""; } catch (e) { montrerErreur(erreur(e)); }
+      try { await bapi.adminSupprimer(b.id); toast("Billetterie supprimée"); marquer(false); location.hash = ""; } catch (e) { montrerErreur(erreur(e)); }
     });
+    suivre(f);
+    ["input", "change"].forEach(t => f.addEventListener(t, () => marquer()));
+    sauver = () => f.requestSubmit();
     f.addEventListener("submit", async ev => {
       ev.preventDefault();
       $("ba-erreur").hidden = true;
@@ -252,16 +269,22 @@
           r = await bapi.adminEnregistrer(r.id, photos);
         }
         toast(nouvelle ? "Billetterie créée : ajoutez maintenant ses tarifs" : "Modifications enregistrées");
+        marquer(false);
         if (nouvelle) location.hash = "b/" + r.id + "/catalogue"; else afficherFiche(r.id);
       } catch (e) { montrerErreur(erreur(e)); }
-      finally { if ($("ba-enregistrer")) $("ba-enregistrer").disabled = false; }
+      finally { if ($("ba-enregistrer") && (modifie || nouvelle)) $("ba-enregistrer").disabled = false; }
     });
   }
-  // Barre du haut et onglets d'une billetterie (étapes 1, 2 et 3)
-  // actions : boutons ajoutés à droite de la barre (fiche : Supprimer, Enregistrer)
+  // Barre du haut et onglets d'une billetterie (étapes 1, 2 et 3), fixe au défilement. À droite, dans tous les onglets :
+  // Annuler puis Enregistrer (bouton principal, le plus à droite), actifs dès qu'une modification attend ; avant eux, actions
+  // (fiche : Supprimer). Création : « Créer la billetterie », toujours actif, et Annuler revient à la liste.
   function entete(b, onglet, actions = "") {
+    sauver = null; zoneSuivie = null; marquer(false);
+    const nouvelle = !b.id;
+    actions += '<button type="button" class="btn btn-ghost" id="ba-annuler"' + (nouvelle ? ' data-toujours="1"' : " disabled") + ">Annuler</button>" +
+      '<button type="button" class="btn btn-primary" id="ba-enregistrer"' + (nouvelle ? ' data-toujours="1"' : " disabled") + ">" + (nouvelle ? "Créer la billetterie" : "Enregistrer") + "</button>";
     return '<div class="ba-barre ba-barre-haut"><a class="btn btn-ghost" href="#">← Toutes les billetteries</a>' + (b.id && b.etat !== "brouillon" ? '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lienPublic(b)) + '">' + billetIcones.svg("globe") + "Voir la page</a>" : "") +
-      (actions ? '<span class="esp"></span>' + actions : "") + "</div>" +
+      '<span class="ba-barre-actions">' + actions + "</span>" + "</div>" +
       (onglet ? '<nav class="ba-onglets" aria-label="Étapes de la billetterie"><a href="#b/' + esc(b.id) + '"' + (onglet === "fiche" ? ' aria-current="page"' : "") + ">1. La billetterie</a>" +
         '<a href="#b/' + esc(b.id) + '/catalogue"' + (onglet === "catalogue" ? ' aria-current="page"' : "") + ">2. Dates, tarifs et options</a>" +
         '<a href="#b/' + esc(b.id) + '/limites"' + (onglet === "limites" ? ' aria-current="page"' : "") + ">3. Jauges et limites</a></nav>" : "");
@@ -325,6 +348,8 @@
   }
   function dessinerCatalogue() {
     cat.formules ||= []; cat.dates ||= []; // base sans les migrations 07 et 08
+    // Prix saisis mais pas encore enregistrés : gardés quand une boîte de dialogue enregistre un élément et redessine
+    const saisis = modifie ? [...document.querySelectorAll("#ba-tarifs .ba-grille input")].map(el => [el.id || el.dataset.nom + "|" + el.dataset.formule + "|" + el.classList.contains("ba-g-prix-nouveau"), el.value]) : null;
     $("ba-main").innerHTML = entete(billetterie, "catalogue") + SECTIONS.map(sec => {
       if (sec.type === "tarif" && cat.formules.length) return grille();
       const liste = cat[sec.cle];
@@ -340,6 +365,11 @@
     }).join("") + '<dialog class="ba-dialog" id="ba-dialog" aria-labelledby="ba-d-titre"></dialog>';
     const main = $("ba-main");
     brancherGrille();
+    if (saisis) {
+      const par = Object.fromEntries(saisis);
+      document.querySelectorAll("#ba-tarifs .ba-grille input").forEach(el => { const k = el.id || el.dataset.nom + "|" + el.dataset.formule + "|" + el.classList.contains("ba-g-prix-nouveau"); if (k in par) el.value = par[k]; });
+      marquer();
+    }
     main.querySelectorAll("[data-ajout]").forEach(b => b.addEventListener("click", () => ouvrirElement(b.dataset.ajout, null)));
     main.querySelectorAll("[data-modifier]").forEach(b => b.addEventListener("click", () => ouvrirElement(b.dataset.modifier, b.dataset.id)));
     const deplacer = async (type, i, d) => {
@@ -374,14 +404,17 @@
       '<tr class="ba-g-nouveau"><th scope="row"><input id="ba-g-nom" maxlength="80" autocomplete="off" placeholder="Nouveau tarif" aria-label="Nom d\'un nouveau tarif"></th>' +
       cat.formules.map(f => '<td><input class="ba-g-prix ba-g-prix-nouveau" type="number" min="0" step="0.01" inputmode="decimal" data-formule="' + esc(f.id) + '" aria-label="Prix du nouveau tarif, « ' + esc(f.nom) + ' » (€)"></td>').join("") + "</tr>" +
       "</tbody></table></div>" +
-      '<p class="ba-erreur" id="ba-g-erreur" role="alert" hidden></p><div class="ba-actions"><button type="button" class="btn btn-primary" id="ba-g-enregistrer">Enregistrer les prix</button></div>' +
+      '<p class="ba-erreur" id="ba-g-erreur" role="alert" hidden></p>' +
       (sans.length ? '<h3 class="ba-g-sans">Tarifs sans formule</h3><ul class="ba-liste">' + sans.map(t => '<li class="ba-element' + (t.actif ? "" : " inactif") + '"><span class="ba-titre"><button type="button" class="ba-lien" data-modifier="tarif" data-id="' + esc(t.id) + '">' + esc(t.nom) + "</button>" +
         '<span class="ba-meta">' + resume("tarif", t).filter(Boolean).map(esc).join(" · ") + "</span></span></li>").join("") + "</ul>" : "") + "</section>";
   }
   function brancherGrille() {
-    const b = $("ba-g-enregistrer");
-    if (!b) return;
-    b.addEventListener("click", async () => {
+    const g = $("ba-tarifs")?.querySelector(".ba-grille");
+    if (!g) return;
+    suivre(g);
+    g.addEventListener("input", () => marquer());
+    sauver = async () => {
+      const b = $("ba-enregistrer");
       const err = $("ba-g-erreur"); err.hidden = true;
       const echec = (msg, el) => { err.textContent = msg; err.hidden = false; el?.focus(); };
       // Ce qu'il faut écrire : [champs du tarif, id ou null] ; une case vidée désactive (ou supprime, s'il n'a rien vendu)
@@ -404,18 +437,17 @@
         if (!(c >= 0)) return echec("Le prix doit être un nombre positif.", el);
         ecrire.push([{ nom, formule_id: el.dataset.formule, type: c ? "fixe" : "gratuit", montant_centimes: c }, null]);
       }
-      if (!ecrire.length && !supprimer.length) return toast("Aucun changement");
+      if (!ecrire.length && !supprimer.length) { marquer(false); return toast("Aucun changement"); }
       b.disabled = true;
       try {
         for (const [champs, id] of ecrire) cat = await bapi.adminElementEnregistrer("tarif", billetterie.id, id, champs);
         for (const id of supprimer) cat = await bapi.adminElementSupprimer("tarif", billetterie.id, id);
-        dessinerCatalogue(); toast("Prix enregistrés");
-        $("ba-g-enregistrer")?.focus();
+        marquer(false); dessinerCatalogue(); toast("Prix enregistrés");
       } catch (e) {
         cat = await bapi.adminCatalogue(billetterie.id).catch(() => cat);
-        dessinerCatalogue(); const p = $("ba-g-erreur"); p.textContent = erreur(e); p.hidden = false;
-      } finally { if ($("ba-g-enregistrer")) $("ba-g-enregistrer").disabled = false; }
-    });
+        marquer(false); dessinerCatalogue(); const p = $("ba-g-erreur"); p.textContent = erreur(e); p.hidden = false;
+      }
+    };
   }
 
   // Étape 3 : jauges et limites. Toutes les quantités dans un seul tableau : la jauge totale (seulement pour une billetterie
@@ -462,10 +494,11 @@
       (cat.options.length ? groupe("Options", cat.options.map(o => ligne("o:" + o.id, o.nom, o.choisies || 0, o.quantite_max, { icone: o.icone ? billetIcones.svg(o.icone, "ic-or") : "" })).join("")) : "") +
       "</table></div>" +
       '<ul class="ba-l-bilan" id="ba-l-bilan" aria-live="polite"></ul>' +
-      '<p class="ba-erreur" id="ba-l-erreur" role="alert" hidden></p><div class="ba-actions"><span class="esp"></span><button type="button" class="btn btn-primary" id="ba-l-enregistrer">Enregistrer les limites</button></div>';
+      '<p class="ba-erreur" id="ba-l-erreur" role="alert" hidden></p>';
     const main = $("ba-main");
-    main.querySelectorAll(".ba-l-champ, [data-affiche]").forEach(el => el.addEventListener("input", controlerLimites));
-    $("ba-l-enregistrer").addEventListener("click", enregistrerLimites);
+    suivre(main.querySelector(".ba-limites"));
+    main.querySelectorAll(".ba-l-champ, [data-affiche]").forEach(el => el.addEventListener("input", () => { marquer(); controlerLimites(); }));
+    sauver = enregistrerLimites;
     controlerLimites();
   }
   // Valeurs saisies : { cle: nombre | null | NaN }
@@ -560,18 +593,17 @@
       if (Object.keys(p).length) ecrire.push(["tarif", t.id, p]);
     }
     for (const o of cat.options) if (valeurLimite("o:" + o.id) !== (o.quantite_max ?? null)) ecrire.push(["option", o.id, { quantite_max: valeurLimite("o:" + o.id) }]);
-    if (!ecrire.length && !Object.keys(pb).length) return toast("Aucun changement");
-    const bouton = $("ba-l-enregistrer"); bouton.disabled = true;
+    if (!ecrire.length && !Object.keys(pb).length) { marquer(false); return toast("Aucun changement"); }
+    const bouton = $("ba-enregistrer"); bouton.disabled = true;
     try {
       if (Object.keys(pb).length) billetterie = { ...billetterie, ...await bapi.adminEnregistrer(b.id, pb) };
       for (const [type, id, p] of ecrire) cat = await bapi.adminElementEnregistrer(type, b.id, id, p);
       billetterie = await bapi.adminLire(b.id);
       dessinerLimites(); toast("Limites enregistrées");
-      $("ba-l-enregistrer")?.focus();
     } catch (e) {
       cat = await bapi.adminCatalogue(b.id).catch(() => cat);
       dessinerLimites(); const p = $("ba-l-erreur"); p.textContent = erreur(e); p.hidden = false;
-    } finally { if ($("ba-l-enregistrer")) $("ba-l-enregistrer").disabled = false; }
+    }
   }
 
   // Cases à cocher des tarifs ou des options d'un élément
@@ -715,6 +747,12 @@
 
   async function route() {
     const h = location.hash;
+    // Quitter un onglet avec des modifications : confirmation, sinon retour à l'onglet (sans le redessiner)
+    if (modifie && h !== hashCourant) {
+      if (!window.confirm(QUITTER)) { history.replaceState(null, "", hashCourant || location.pathname + location.search); return; }
+      marquer(false);
+    }
+    hashCourant = h;
     try {
       if (h === "#nouvelle") await afficherFiche(null);
       else if (/^#b\/[^/]+\/catalogue$/.test(h)) await afficherCatalogue(decodeURIComponent(h.slice(3, -10)));
@@ -734,6 +772,14 @@
     try { droit = await bapi.monDroit(); } catch { droit = null; }
     if (!droit) return message("<h2>Accès réservé</h2><p>Le compte " + esc(moi) + " ne gère pas la billetterie : ce droit est réservé à ses responsables.</p>");
     window.addEventListener("hashchange", route);
+    // Boutons de la barre du haut, redessinée à chaque onglet : écoute déléguée
+    $("ba-main").addEventListener("click", ev => {
+      if (ev.target.closest("#ba-enregistrer")) { if (sauver) sauver(); }
+      else if (ev.target.closest("#ba-annuler")) {
+        if (location.hash === "#nouvelle") { location.hash = ""; return; }
+        marquer(false); route().then(() => toast("Modifications annulées"));
+      }
+    });
     route();
   }
   demarrer();
