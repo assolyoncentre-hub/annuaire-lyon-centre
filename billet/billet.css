@@ -79,7 +79,7 @@ a { color: var(--brand); }
 .ba-liste li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 14px 20px; }
 .ba-liste li + li { border-top: 1px solid var(--border); }
 .ba-titre { flex: 1 1 260px; min-width: 0; }
-.ba-lien { font-weight: 700; color: var(--text); text-decoration: none; }
+.ba-lien { font-weight: 700; color: var(--brand); text-decoration: none; }
 .ba-lien:hover { text-decoration: underline; }
 .ba-meta { display: block; font-size: 14px; color: var(--muted); }
 .ba-etat { flex: none; padding: 4px 10px; border-radius: 999px; font: 700 11px/1.2 Montserrat, sans-serif; letter-spacing: .08em; text-transform: uppercase; background: #eef1f5; color: #3d4b5a; }
