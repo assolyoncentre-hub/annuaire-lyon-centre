@@ -129,6 +129,9 @@ test("ce que la fiche enregistre est lu par la page publique", async ({ ouvrirAd
   await page.getByLabel("État").selectOption("public");
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("#ba-voir")).toHaveAttribute("href", /\?e=brouillon-kermesse$/);
+  // Icône globe, et la page publique dans un nouvel onglet
+  await expect(page.locator("#ba-voir svg.ic")).toHaveCount(1);
+  await expect(page.locator("#ba-voir")).toHaveAttribute("target", "_blank");
   const e = await page.evaluate(() => window.__billetApi.evenement("brouillon-kermesse"));
   expect(e.nom).toBe("Kermesse (brouillon)");
 });

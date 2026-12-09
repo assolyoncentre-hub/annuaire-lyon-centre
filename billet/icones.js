@@ -108,7 +108,11 @@ SOFTWARE.
     ["clock", "Horloge", "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/>"],
     ["map-pin", "Lieu", "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>"],
   ];
-  const parNom = Object.fromEntries(ICONES.map(([n, l, s]) => [n, { libelle: l, svg: s }]));
+  // Icônes de l'interface (boutons), hors de la liste proposée pour les options
+  const INTERFACE = [
+    ["globe", "Page publique", '<circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" />'],
+  ];
+  const parNom = Object.fromEntries([...ICONES, ...INTERFACE].map(([n, l, s]) => [n, { libelle: l, svg: s }]));
   window.billetIcones = {
     liste: ICONES.map(([nom, libelle]) => ({ nom, libelle })),
     existe: nom => !!parNom[nom],
