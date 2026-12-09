@@ -152,7 +152,9 @@
     $("ba-sous-titre").textContent = nouvelle ? "Nouvelle billetterie" : b.nom;
     document.title = (nouvelle ? "Nouvelle billetterie" : b.nom) + " – Billetterie";
     // Barre du haut : Supprimer, puis Annuler et Enregistrer (entete)
-    const actions = !nouvelle ? '<button type="button" class="btn btn-danger" id="ba-supprimer"' + (b.commandes ? ' disabled title="Cette billetterie a des commandes : archivez-la plutôt."' : "") + ">Supprimer</button>" : "";
+    // Supprimer : icône poubelle seule (nom accessible et bulle par aria-label et title)
+    const actions = !nouvelle ? '<button type="button" class="btn btn-danger ba-btn-icone" id="ba-supprimer" aria-label="Supprimer la billetterie"' +
+      (b.commandes ? ' disabled title="Cette billetterie a des commandes : archivez-la plutôt."' : ' title="Supprimer la billetterie"') + ">" + billetIcones.svg("trash-2") + "</button>" : "";
     $("ba-main").innerHTML = entete(b, nouvelle ? null : "fiche", actions) +
       '<form class="ba-form" id="ba-form" novalidate>' +
       '<fieldset><legend>Informations</legend>' +

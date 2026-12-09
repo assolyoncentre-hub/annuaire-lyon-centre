@@ -115,8 +115,10 @@ test("sans date : les champs de date disparaissent et partent vides", async ({ o
 test("supprimer : seulement sans commande", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin("#b/b1");
   await expect(page.locator("#ba-supprimer")).toBeDisabled();
-  // Bouton principal le plus à droite : Supprimer, Annuler, puis Enregistrer
-  expect(await page.locator(".ba-barre-haut .btn").evaluateAll(l => l.map(b => b.textContent).slice(-3))).toEqual(["Supprimer", "Annuler", "Enregistrer"]);
+  // Bouton principal le plus à droite : Supprimer (icône poubelle seule), Annuler, puis Enregistrer
+  expect(await page.locator(".ba-barre-haut .btn").evaluateAll(l => l.map(b => b.getAttribute("aria-label") || b.textContent).slice(-3))).toEqual(["Supprimer la billetterie", "Annuler", "Enregistrer"]);
+  await expect(page.locator("#ba-supprimer svg.ic")).toHaveCount(1);
+  await expect(page.locator("#ba-supprimer")).toHaveText("");
   await ouvrirAdmin("#b/b3");
   page.once("dialog", d => d.accept());
   await page.locator("#ba-supprimer").click();
