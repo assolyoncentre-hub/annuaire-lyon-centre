@@ -446,8 +446,9 @@
       '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre" tabindex="-1">Récapitulatif</h2><ul id="bt-recap-lignes"></ul><p class="bt-total"><span>Total</span><strong id="bt-total"></strong></p></section>' +
       // Donation: one choice among cards (none by default), free amount in its own field
       (ev.don_propose ? '<fieldset class="bt-dons"><legend>Soutenir la paroisse</legend><div class="bt-dons-choix">' +
-        [["0", "Je ne souhaite pas soutenir la paroisse"], ["500", "5 €"], ["2000", "20 €"], ["5000", "50 €"], ["10000", "100 €"], ["libre", "Montant libre"]].map(([v, l], k) =>
-          '<label class="bt-don-choix' + (k ? "" : " bt-don-aucun") + '"><input type="radio" name="bt-don-choix" value="' + v + '"' + (k ? "" : " checked") + "><span>" + l + "</span></label>").join("") + "</div>" +
+        donsProposes().map(([v, l], k) =>
+          '<label class="bt-don-choix' + (k ? "" : " bt-don-aucun") + (Number(v) === ev.don_suggere_centimes ? " bt-don-suggere" : "") + '"><input type="radio" name="bt-don-choix" value="' + v + '"' + (k ? "" : " checked") + ">" +
+          "<span>" + l + "</span>" + (Number(v) === ev.don_suggere_centimes ? '<span class="bt-don-badge">Suggéré</span>' : "") + "</label>").join("") + "</div>" +
         champ("bt-don", "Montant du don (€)", 'type="number" min="1" max="10000" step="1" inputmode="decimal"', "", "l-nombre") + "</fieldset>" : "") +
       "</div>" +
       '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p>' +
@@ -535,6 +536,12 @@
     $("bt-valider").textContent = !etapeRecap ? "Suivant" : total ? "Valider et payer" : "Valider l'inscription";
   }
 
+  // Donation cards: none, 5, 20, 50, 100 €, the suggested amount if it is not one of them (highlighted, not preselected), free amount
+  function donsProposes() {
+    const montants = [500, 2000, 5000, 10000], sugg = ev.don_suggere_centimes;
+    if (sugg > 0 && !montants.includes(sugg)) montants.push(sugg);
+    return [["0", "Je ne souhaite pas soutenir la paroisse"], ...montants.sort((x, y) => x - y).map(c => [String(c), euros(c)]), ["libre", "Montant libre"]];
+  }
   const donChoisi = () => document.querySelector("input[name=bt-don-choix]:checked")?.value || "0";
 
   // Shows the details step or the summary step

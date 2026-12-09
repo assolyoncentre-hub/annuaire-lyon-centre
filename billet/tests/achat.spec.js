@@ -81,6 +81,11 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await expect(dons).toHaveCount(6);
   await expect(page.getByRole("radio", { name: "Je ne souhaite pas soutenir la paroisse" })).toBeChecked();
   await expect(page.getByLabel("Montant du don (€)")).toBeHidden();
+  // The amount suggested in the back-office (5 €) carries a badge, without being preselected
+  await expect(page.locator(".bt-don-suggere")).toHaveCount(1);
+  await expect(page.locator(".bt-don-suggere")).toContainText("5 €");
+  await expect(page.locator(".bt-don-suggere .bt-don-badge")).toHaveText("Suggéré");
+  await expect(page.getByRole("radio", { name: /^5 €/ })).not.toBeChecked();
   await page.getByRole("radio", { name: "20 €" }).check();
   await expect(page.locator("#bt-total")).toHaveText("55 €");
   await page.getByRole("radio", { name: "Montant libre" }).check();
