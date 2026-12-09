@@ -97,7 +97,7 @@ test("organisateur : liste des bénévoles, retrait d'un bénévole", async ({ o
   const d = donnees({ controle: true });
   d.benevoles = [{ id: "v1", billetterie_id: "b1", prenom: "Marie", jeton: "a".repeat(48), rejoint_le: maintenant(-1), vu_le: maintenant(0), retire_le: null },
     { id: "v2", billetterie_id: "b1", prenom: "Marc", jeton: "b".repeat(48), rejoint_le: maintenant(-1), vu_le: maintenant(-0.5), retire_le: null }];
-  await ouvrirEntrees("#e/b1", { data: d, user: "orga@example.org" });
+  await ouvrirEntrees("#e/b1/equipe", { data: d, user: "orga@example.org" });
   await expect(page.locator("#en-code-equipe")).toHaveText("482 913");
   await expect(page.getByRole("heading", { name: "Bénévoles (2)" })).toBeVisible();
   await expect(page.locator(".en-ligne").first()).toContainText("Marie");

@@ -104,5 +104,12 @@ window.makeBilletApi = function () {
     // Mode déconnecté : liste des billets (empreintes des QR et des codes), puis envoi des passages décidés sans réseau
     entreesListe: jeton => rpc("billet_entrees_liste", { p_jeton: jeton }),
     entreesEnvoyer: (jeton, p) => rpc("billet_entrees_envoyer", { p_jeton: jeton, p }),
+    // Organiser live view (lot 5)
+    entreesDirect: billetterie => sbRpc("billet_entrees_direct", { p_billetterie: billetterie }),
+    entreesFil: billetterie => sbRpc("billet_entrees_fil", { p_billetterie: billetterie }),
+    entreesOrgaChercher: (billetterie, texte) => sbRpc("billet_entrees_orga_chercher", { p_billetterie: billetterie, p_texte: texte }),
+    entreesOrgaBillet: (billetterie, participant) => sbRpc("billet_entrees_orga_billet", { p_billetterie: billetterie, p_participant: participant }),
+    entreesOrgaAnnuler: (billetterie, participant) => sbRpc("billet_entrees_orga_annuler", { p_billetterie: billetterie, p_participant: participant }),
+    entreesOrgaScanner: billetterie => sbRpc("billet_entrees_orga_scanner", { p_billetterie: billetterie }),
   };
 };

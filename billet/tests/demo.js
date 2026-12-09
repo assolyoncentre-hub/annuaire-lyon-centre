@@ -13,7 +13,8 @@ fake.exports({ data: saved || data.exports, user: moi || organisateur, gestion: 
 window.__billetApi.onAuth(e => { try { if (e) localStorage.setItem(CLE_ENTREES, e); else localStorage.removeItem(CLE_ENTREES); } catch { /* stockage indisponible */ } });
 const garder = () => { try { localStorage.setItem(KEY, JSON.stringify(window.__billetS)); } catch { /* stockage indisponible */ } };
 for (const nom of ["adminEnregistrer", "adminSupprimer", "adminElementEnregistrer", "adminElementSupprimer", "adminOrdonner", "commander", "verifierPaiement",
-  "adminAdministrateurs", "entreesOuvrir", "entreesNouveauCode", "entreesRetirer", "entreesRejoindre", "entreesBenevole"]) {
+  "adminAdministrateurs", "entreesOuvrir", "entreesNouveauCode", "entreesRetirer", "entreesRejoindre", "entreesBenevole",
+  "entreesPasser", "entreesAnnuler", "entreesEnvoyer", "entreesOrgaAnnuler", "entreesOrgaScanner"]) {
   const fn = window.__billetApi[nom];
   window.__billetApi[nom] = async (...args) => { const r = await fn(...args); garder(); return r; };
 }

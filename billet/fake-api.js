@@ -650,7 +650,92 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
           || String(c.numero) === q.replace(/\D/g, "") || p.code_court === q.replace(/[^0-9a-z]/g, "").toUpperCase();
       }).sort((a, b) => (a.nom + " " + a.prenom).localeCompare(b.nom + " " + b.prenom)).slice(0, 30).map(p => billetVu(p.id));
     },
+
+    // ——— Organisateur en direct, comme billet/sql/21_billet_entrees_direct.sql ———
+    // Comme billet_entrees_direct
+    async entreesDirect(billetterie) {
+      log("entreesDirect", billetterie); adminEvenement(billetterie);
+      const b = S.participants.filter(p => ["valide", "hors_ligne"].includes(p.etat) && S.commandes.find(c => c.id === p.commande_id)?.billetterie_id === billetterie);
+      const x = S.passages.filter(y => y.billetterie_id === billetterie), entres = b.filter(p => p.controle_le);
+      const grouper = (liste, cle) => { const m = new Map(); for (const e of liste) { const k = cle(e); if (k != null) m.set(k, (m.get(k) || 0) + 1); } return m; };
+      const parNom = (cle, ordre) => { const m = new Map(); for (const p of b) for (const [nom, o, ic] of cle(p)) { const e = m.get(nom) || { nom, o, icone: ic, vendus: 0, entres: 0 }; e.vendus++; if (p.controle_le) e.entres++; m.set(nom, e); }
+        return [...m.values()].sort((a, d) => (a.o || 0) - (d.o || 0) || a.nom.localeCompare(d.nom)).map(({ o, icone, ...r }) => (ordre ? { ...r, icone: icone || null } : r)); };
+      const tarif = p => S.tarifs.find(e => e.id === p.tarif_id);
+      const k = S.controles.find(y => y.billetterie_id === billetterie);
+      return JSON.parse(JSON.stringify({
+        maj: new Date().toISOString(), vendus: b.length, entres: entres.length,
+        attendus: b.filter(p => !p.controle_le && valableAujourdhui(p.tarif_id)).length,
+        jours: [...grouper(entres, p => jourParis(p.controle_le))].sort().map(([jour, n]) => ({ jour, n })),
+        quarts: [...grouper(entres, p => quartParis(p.controle_le))].sort().map(([q, n]) => ({ q, n })),
+        formules: parNom(p => { const f = S.formules.find(e => e.id === tarif(p)?.formule_id); return f ? [[f.nom, f.ordre]] : []; }),
+        tarifs: parNom(p => [[tarif(p)?.nom, tarif(p)?.ordre]]),
+        options: parNom(p => S.options_choisies.filter(oc => oc.participant_id === p.id).map(oc => S.options.find(o => o.id === oc.option_id)).filter(Boolean).map(o => [o.nom, o.ordre, o.icone]), true),
+        refus: x.filter(y => y.resultat === "rouge").length, laisses: x.filter(y => y.resultat === "laisse" && !y.annule_le).length, alertes: x.filter(estAlerte).length,
+        benevoles: S.benevoles.filter(v => v.billetterie_id === billetterie && !v.retire_le).sort((a, d) => t(d.vu_le) - t(a.vu_le)).map(v => ({ id: v.id, prenom: v.prenom, vu_le: v.vu_le,
+          entrees: x.filter(y => y.benevole_id === v.id && y.resultat === "vert" && !y.annule_le).length, refus: x.filter(y => y.benevole_id === v.id && y.resultat === "rouge").length })),
+        controle: k ? { ouvert: !k.ferme_le, ferme_le: k.ferme_le || null } : null,
+      }));
+    },
+    // Comme billet_entrees_fil
+    async entreesFil(billetterie) {
+      log("entreesFil", billetterie); adminEvenement(billetterie);
+      const x = S.passages.filter(y => y.billetterie_id === billetterie).sort((a, d) => t(d.le) - t(a.le));
+      return { maj: new Date().toISOString(), alertes: x.filter(estAlerte).slice(0, 50).map(passageFil), passages: x.slice(0, 100).map(passageFil) };
+    },
+    // Comme billet_entrees_orga_chercher
+    async entreesOrgaChercher(billetterie, texte) {
+      log("entreesOrgaChercher", texte); adminEvenement(billetterie);
+      const q = plat(String(texte || "").trim());
+      if (q.length < 2) return [];
+      return S.participants.filter(p => {
+        const c = S.commandes.find(x => x.id === p.commande_id);
+        if (!c || c.billetterie_id !== billetterie || !["valide", "hors_ligne", "annule", "rembourse"].includes(p.etat)) return false;
+        return [p.prenom + " " + p.nom, p.nom + " " + p.prenom, c.payeur_prenom + " " + c.payeur_nom, c.payeur_nom + " " + c.payeur_prenom].some(n => plat(n).includes(q))
+          || String(c.numero) === q.replace(/\D/g, "") || p.code_court === q.replace(/[^0-9a-z]/g, "").toUpperCase();
+      }).sort((a, b) => (a.nom + " " + a.prenom).localeCompare(b.nom + " " + b.prenom)).slice(0, 30).map(p => billetVu(p.id));
+    },
+    // Comme billet_entrees_orga_billet
+    async entreesOrgaBillet(billetterie, participant) {
+      log("entreesOrgaBillet", participant); adminEvenement(billetterie);
+      const p = S.participants.find(x => x.id === participant && S.commandes.find(c => c.id === x.commande_id)?.billetterie_id === billetterie);
+      if (!p) throw new Error("Billet introuvable.");
+      return { ...billetVu(p.id), passages: S.passages.filter(y => y.participant_id === p.id).sort((a, d) => t(d.le) - t(a.le)).map(passageFil) };
+    },
+    // Comme billet_entrees_orga_annuler
+    async entreesOrgaAnnuler(billetterie, participant) {
+      log("entreesOrgaAnnuler", participant); adminEvenement(billetterie);
+      const p = S.participants.find(x => x.id === participant && S.commandes.find(c => c.id === x.commande_id)?.billetterie_id === billetterie);
+      if (!p) throw new Error("Billet introuvable.");
+      for (const y of S.passages) if (y.participant_id === p.id && ["vert", "laisse"].includes(y.resultat) && !y.annule_le) Object.assign(y, { annule_le: new Date().toISOString(), annule_par: moi() });
+      Object.assign(p, { controle_le: null, controle_par: null });
+      return this.entreesOrgaBillet(billetterie, participant);
+    },
+    // Comme billet_entrees_orga_scanner : { jeton, benevole, billetterie } ou { erreur }
+    async entreesOrgaScanner(billetterie) {
+      log("entreesOrgaScanner", billetterie); adminEvenement(billetterie);
+      const b = S.billetteries.find(x => x.id === billetterie);
+      if (!S.controles.some(k => k.billetterie_id === b.id && !k.ferme_le)) return { erreur: "Ouvrez d'abord le contrôle des entrées." };
+      if (!dansLesDates(b)) return { erreur: "On ne peut scanner que de la veille de l'événement au lendemain de sa fin." };
+      const l = moi().split("@")[0].split(".")[0], prenom = (l.charAt(0).toUpperCase() + l.slice(1).toLowerCase()).slice(0, 40) || "Organisateur";
+      const v = { id: "v" + (S.benevoles.length + 1), billetterie_id: b.id, prenom, jeton: hex(48), rejoint_le: new Date().toISOString(), vu_le: new Date().toISOString(), retire_le: null };
+      S.benevoles.push(v);
+      return { jeton: v.jeton, benevole: { id: v.id, prenom: v.prenom }, billetterie: evtBenevole(b) };
+    },
   };
+  // Comme billet.est_alerte et billet.passage_fil
+  function estAlerte(x) { return !x.annule_le && (!!x.doublon || x.resultat === "laisse" || ["autre_jour", "inconnu", "autre_evenement"].includes(x.raison)); }
+  function passageFil(x) {
+    const p = S.participants.find(y => y.id === x.participant_id);
+    return JSON.parse(JSON.stringify({ id: x.id, le: x.le, resultat: x.resultat, raison: x.raison || null, mode: x.mode, hors_ligne: !!x.hors_ligne, doublon: !!x.doublon,
+      annule: !!x.annule_le, par: x.par, participant: x.participant_id || null, prenom: p?.prenom || null, nom: p?.nom || null, tarif: p ? S.tarifs.find(e => e.id === p.tarif_id)?.nom : null,
+      options: p ? S.options_choisies.filter(oc => oc.participant_id === p.id).map(oc => S.options.find(o => o.id === oc.option_id)?.nom).filter(Boolean) : [] }));
+  }
+  // Paris quarter hour of a date, as YYYY-MM-DDTHH:MM
+  function quartParis(d) {
+    const f = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(new Date(d)).map(x => [x.type, x.value]));
+    return f.year + "-" + f.month + "-" + f.day + "T" + f.hour + ":" + String(Math.floor(f.minute / 15) * 15).padStart(2, "0");
+  }
   // Network cut (tests of the offline mode: S.horsReseau = true): like fetch without network
   function reseau() { if (S.horsReseau) throw new TypeError("Failed to fetch"); }
   async function sha256(texte) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texte)))].map(b => b.toString(16).padStart(2, "0")).join(""); }
