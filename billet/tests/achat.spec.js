@@ -68,6 +68,9 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   // Next step: summary, then the donation just below, before paying
   await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page.locator("#bt-recap-titre")).toBeFocused();
+  // Donation cards first, summary below
+  const [yDons, yRecap] = await Promise.all([".bt-dons", ".bt-recap"].map(sel => page.locator(sel).evaluate(e => e.getBoundingClientRect().top)));
+  expect(yDons).toBeLessThan(yRecap);
   await expect(page.locator("#bt-p0-prenom")).toBeHidden();
   await expect(page.locator("#bt-recap-lignes li")).toHaveCount(3);
   // Each line: participant first (in bold), then the tarif

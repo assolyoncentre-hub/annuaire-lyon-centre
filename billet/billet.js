@@ -475,13 +475,13 @@
         '<div class="ba-diffusion"><input id="bt-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" value="' + esc(code?.code || "") + '"><button type="button" class="btn btn-ghost" id="bt-code-appliquer">Appliquer</button></div>' +
         '<span class="aide" id="bt-code-etat" role="status"></span></div></fieldset>' : "") +
       '</div><div class="bt-pas" id="bt-etape-recap" hidden>' +
-      '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre" tabindex="-1">Récapitulatif</h2><ul id="bt-recap-lignes"></ul><p class="bt-total"><span>Total</span><strong id="bt-total"></strong></p></section>' +
-      // Donation: one choice among cards (none by default), free amount in its own field
+      // Donation first (one choice among cards, none by default, free amount in its own field), then the summary
       (ev.don_propose ? '<fieldset class="bt-dons"><legend>Soutenir la paroisse</legend><div class="bt-dons-choix">' +
         donsProposes().map(([v, l], k) =>
           '<label class="bt-don-choix' + (k ? "" : " bt-don-aucun") + (Number(v) === ev.don_suggere_centimes ? " bt-don-suggere" : "") + '"><input type="radio" name="bt-don-choix" value="' + v + '"' + (k ? "" : " checked") + ">" +
           "<span>" + l + "</span>" + (Number(v) === ev.don_suggere_centimes ? '<span class="bt-don-badge">Suggéré</span>' : "") + "</label>").join("") + "</div>" +
         champ("bt-don", "Montant du don (€)", 'type="number" min="1" max="10000" step="1" inputmode="decimal"', "", "l-nombre") + "</fieldset>" : "") +
+      '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre" tabindex="-1">Récapitulatif</h2><ul id="bt-recap-lignes"></ul><p class="bt-total"><span>Total</span><strong id="bt-total"></strong></p></section>' +
       "</div>" +
       '<div class="ba-actions bt-barre"><button type="button" class="btn btn-ghost" id="bt-precedent" hidden>← Précédent</button><span class="esp"></span>' +
       '<button type="submit" class="btn btn-primary" id="bt-valider">Suivant</button></div>' +
@@ -589,7 +589,8 @@
     erreur("");
     recap();
     window.scrollTo(0, 0);
-    (recapitulatif ? $("bt-recap-titre") : $("bt-payeur-prenom")).focus();
+    // Donation cards first, summary below: the focus goes to the summary title without scrolling past the cards
+    (recapitulatif ? $("bt-recap-titre") : $("bt-payeur-prenom")).focus({ preventScroll: true });
   }
 
   // First missing or invalid detail, in page order: [message, field], or null when the details are complete
