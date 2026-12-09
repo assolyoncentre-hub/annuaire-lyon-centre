@@ -307,7 +307,7 @@
     { type: "formule", cle: "formules", titre: "Formules", ajout: "Ajouter une formule", vide: "Aucune formule : les tarifs sont proposés en une seule liste. Une formule (« Samedi + Dimanche »…) regroupe des tarifs : l'acheteur la choisit d'abord, puis son tarif.", ordre: true },
     { type: "tarif", cle: "tarifs", titre: "Tarifs", ajout: "Ajouter un tarif", vide: "Aucun tarif : ajoutez-en au moins un pour ouvrir la vente.", ordre: true },
     { type: "option", cle: "options", titre: "Options", ajout: "Ajouter une option", vide: "Aucune option (repas, hébergement, t-shirt…).", ordre: true },
-    { type: "question", cle: "questions", titre: "Questions aux participants", ajout: "Ajouter une question", vide: "Seuls le prénom et le nom sont demandés.", ordre: true },
+    { type: "question", cle: "questions", titre: "Questions complémentaires", ajout: "Ajouter une question", vide: "Seuls le prénom et le nom sont demandés.", ordre: true },
     { type: "code", cle: "codes", titre: "Codes promo", ajout: "Ajouter un code", vide: "Aucun code promo." },
   ];
   let cat = null, billetterie = null;
@@ -332,8 +332,10 @@
       x.tarif_ids.length ? "Tarifs : " + nomsTarifs(x.tarif_ids).join(", ") : "Proposée à aucun tarif"];
     if (type === "question") {
       const sur = [...nomsTarifs(x.tarif_ids), ...x.option_ids.map(i => cat.options.find(o => o.id === i)?.nom).filter(Boolean)];
+      const cible = x.cible || "participants", aux = sur.length ? "aux participants : " + sur.join(", ") : "";
       return [QUESTIONS[x.type] + (x.type === "liste" && x.valeurs ? " (" + x.valeurs.join(", ") + ")" : ""), x.obligatoire ? "Obligatoire" : "Facultative",
-        sur.length ? "Pour : " + sur.join(", ") : "Posée à personne"];
+        cible === "payeur" ? "Posée au payeur" : cible === "tous" ? "Posée au payeur" + (aux ? " et " + aux : " (aucun participant)")
+        : aux ? "Posée " + aux : "Posée à personne"];
     }
     const fin = x.fin && Date.parse(x.fin) < Date.now();
     return [x.reduction_type === "pourcent" ? "−" + x.valeur + " %" : "−" + euros(x.valeur), x.tarif_ids.length ? "Tarifs : " + nomsTarifs(x.tarif_ids).join(", ") : "Tous les tarifs",
@@ -662,11 +664,13 @@
         choixIcone(o.icone) +
         cases("tarif", "Proposée avec les tarifs", tarifsNommes(), o.tarif_ids);
     } else if (type === "question") {
-      const q = x || { type: "texte_court", obligatoire: false, tarif_ids: cat.tarifs.filter(t => t.actif).map(t => t.id), option_ids: [] };
+      const q = x || { type: "texte_court", obligatoire: false, cible: "participants", tarif_ids: cat.tarifs.filter(t => t.actif).map(t => t.id), option_ids: [] };
       corps = champ("intitule", "Question", q.intitule, 'required maxlength="250" autocomplete="off"') +
         '<div class="field"><label for="f-qtype">Type de réponse</label><select id="f-qtype" name="qtype">' + Object.entries(QUESTIONS).map(([v, l]) => '<option value="' + v + '"' + (q.type === v ? " selected" : "") + ">" + l + "</option>").join("") + "</select></div>" +
         zone("valeurs", 'Choix proposés <span class="opt">(un par ligne)</span>', (q.valeurs || []).join("\n"), 'rows="4"') +
         case_("obligatoire", "Réponse obligatoire", q.obligatoire) +
+        // À qui : le payeur (une fois, avec ses coordonnées), les participants (chaque billet, selon tarif et options), ou les deux
+        radios("cible", "Posée à", [["payeur", "Au payeur"], ["participants", "Aux participants"], ["tous", "Au payeur et aux participants"]], q.cible || "participants") +
         cases("tarif", "Posée aux participants des tarifs", tarifsNommes(), q.tarif_ids) +
         cases("option", "… et à ceux qui choisissent les options", cat.options, q.option_ids);
     } else {
@@ -690,7 +694,12 @@
     const ajuster = () => {
       if (type === "tarif") { const t = f.querySelector("input[name=type]:checked").value; f.montant.closest(".field").hidden = t !== "fixe"; f.minimum.closest(".field").hidden = t !== "libre"; }
       if (type === "option") f.prix.closest(".field").hidden = f.querySelector("input[name=type]:checked").value !== "fixe";
-      if (type === "question") f.valeurs.closest(".field").hidden = f.qtype.value !== "liste";
+      if (type === "question") {
+        f.valeurs.closest(".field").hidden = f.qtype.value !== "liste";
+        // Au payeur seulement : ni tarifs ni options
+        const payeurSeul = f.querySelector("input[name=cible]:checked").value === "payeur";
+        f.querySelectorAll("input[name=tarif], input[name=option]").forEach(c => { c.closest("fieldset").hidden = payeurSeul; });
+      }
       if (type === "code") f.querySelector("label[for=f-valeur]").textContent = f.querySelector("input[name=reduction_type]:checked").value === "euros" ? "Montant (€)" : "Pourcentage";
     };
     f.addEventListener("change", ajuster); ajuster();
@@ -730,8 +739,9 @@
         if (!f.intitule.value.trim()) return echec("Écrivez la question.", f.intitule);
         const valeurs = f.valeurs.value.split("\n").map(v => v.trim()).filter(Boolean);
         if (f.qtype.value === "liste" && !valeurs.length) return echec("Indiquez au moins un choix.", f.valeurs);
-        p = { intitule: f.intitule.value, type: f.qtype.value, valeurs: f.qtype.value === "liste" ? valeurs : null, obligatoire: f.obligatoire.checked,
-          tarif_ids: coches(f, "tarif"), option_ids: coches(f, "option") };
+        const cible = f.querySelector("input[name=cible]:checked").value;
+        p = { intitule: f.intitule.value, type: f.qtype.value, valeurs: f.qtype.value === "liste" ? valeurs : null, obligatoire: f.obligatoire.checked, cible,
+          tarif_ids: cible === "payeur" ? [] : coches(f, "tarif"), option_ids: cible === "payeur" ? [] : coches(f, "option") };
       } else {
         const rt = f.querySelector("input[name=reduction_type]:checked").value;
         const code = f.code.value.trim().toUpperCase();

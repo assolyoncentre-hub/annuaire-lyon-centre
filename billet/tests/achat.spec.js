@@ -176,3 +176,43 @@ test("option avec une icône : en or devant son nom dans le formulaire @mobile",
   await expect(option.locator("svg.ic-or")).toHaveCount(1);
   await expect(option.getByRole("checkbox", { name: /Vin chaud/ })).toBeVisible();
 });
+
+test("questions posées au payeur, aux participants, ou aux deux : chacune dans son bloc @mobile", async ({ ouvrir, page }) => {
+  const { data } = require("./helpers");
+  const d = JSON.parse(JSON.stringify(data));
+  d.questions.push(
+    { id: "qp", billetterie_id: "b1", intitule: "Comment nous avez-vous connus ?", type: "liste", valeurs: ["Paroisse", "Amis"], obligatoire: true, cible: "payeur", ordre: 2, tarif_ids: [], option_ids: [] },
+    { id: "qt", billetterie_id: "b1", intitule: "Ville", type: "texte_court", cible: "tous", ordre: 3, tarif_ids: ["t1"], option_ids: [] });
+  await ouvrir("?e=concert-de-noel", { data: d });
+  await quantite(page, "Adulte", 2);
+  await page.getByRole("button", { name: "Réserver" }).click();
+  await payeur(page);
+  const coord = page.locator(".bt-payeur");
+  // Payer: their own question and the shared one, once
+  await expect(coord.getByLabel("Comment nous avez-vous connus ?")).toBeVisible();
+  await expect(coord.getByLabel(/^Ville/)).toBeVisible();
+  // Each participant: only the shared one
+  for (const i of [0, 1]) {
+    const b = page.locator('.bt-billet[data-i="' + i + '"]');
+    await expect(b.getByLabel(/^Ville/)).toBeVisible();
+    await expect(b.getByLabel("Comment nous avez-vous connus ?")).toHaveCount(0);
+  }
+  await page.locator("#bt-p1-prenom").fill("Paul");
+  await page.locator("#bt-p1-nom").fill("Martin");
+  await page.getByRole("button", { name: "Valider et payer" }).click();
+  await expect(page.locator("#bt-erreur")).toHaveText("Ce champ est obligatoire : « Comment nous avez-vous connus ? ».");
+  await coord.getByLabel("Comment nous avez-vous connus ?").selectOption("Amis");
+  await coord.getByLabel(/^Ville/).fill("Lyon");
+  await page.locator('.bt-billet[data-i="1"]').getByLabel(/^Ville/).fill("Bron");
+  expect(await audit(page)).toEqual([]);
+  const envoyees = [];
+  await page.exposeFunction("__noter", a => envoyees.push(JSON.parse(a)));
+  await page.evaluate(() => { const f = window.__billetApi.commander; window.__billetApi.commander = async (...a) => { await window.__noter(JSON.stringify(a)); return f(...a); }; });
+  await page.route("https://checkout.stripe.com/**", r => r.fulfill({ contentType: "text/html", body: "<title>Stripe</title>" }));
+  await page.getByRole("button", { name: "Valider et payer" }).click();
+  await expect(page).toHaveURL(/checkout\.stripe\.com/);
+  const [[, , p]] = envoyees;
+  expect(p.payeur.reponses).toEqual({ qp: "Amis", qt: "Lyon" });
+  expect(p.participants[0].reponses).toEqual({});
+  expect(p.participants[1].reponses).toEqual({ qt: "Bron" });
+});

@@ -21,7 +21,7 @@ test("catalogue : tarifs vendus, options, questions et codes, onglets @mobile", 
   await expect(tarifs.filter({ hasText: "Soutien" })).toContainText("Prix libre, 15 € minimum");
   await expect(tarifs.filter({ hasText: "Ancien tarif" })).toContainText("Désactivé");
   await expect(page.locator("#ba-options li").first()).toContainText("Vin chaud3 € · Tarifs : Adulte, Soutien");
-  await expect(page.locator("#ba-questions li")).toContainText("Pour : Vin chaud");
+  await expect(page.locator("#ba-questions li")).toContainText("Posée aux participants : Vin chaud");
   await expect(page.locator("#ba-codes li")).toContainText("−50 % · Tarifs : Adulte · 1 utilisation");
   expect(await audit(page)).toEqual([]);
 });
@@ -165,4 +165,25 @@ test("icône d'une option : choisie dans une grille Lucide, en or dans la liste 
   await page.getByRole("radio", { name: "Aucune" }).check();
   await dialogue(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("#ba-options li").first().locator("svg")).toHaveCount(0);
+});
+
+test("question posée au payeur : ni tarifs ni options ; au payeur et aux participants", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#b/b1/catalogue");
+  await page.getByRole("button", { name: "Ajouter une question" }).click();
+  await page.getByLabel("Question", { exact: true }).fill("Comment nous avez-vous connus ?");
+  await expect(page.getByLabel("Aux participants", { exact: true })).toBeChecked();
+  await expect(dialogue(page).getByText("Posée aux participants des tarifs")).toBeVisible();
+  await page.getByLabel("Au payeur", { exact: true }).check();
+  await expect(dialogue(page).getByText("Posée aux participants des tarifs")).toBeHidden();
+  await dialogue(page).getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-questions li").last()).toContainText("Posée au payeur");
+  let [{ arg }] = await appels(page, "adminElementEnregistrer");
+  expect(arg.p).toMatchObject({ cible: "payeur", tarif_ids: [], option_ids: [] });
+
+  await page.getByRole("button", { name: "Comment nous avez-vous connus ?", exact: true }).click();
+  await expect(page.getByLabel("Au payeur", { exact: true })).toBeChecked();
+  await page.getByLabel("Au payeur et aux participants").check();
+  await dialogue(page).getByLabel("Adulte").check();
+  await dialogue(page).getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-questions li").last()).toContainText("Posée au payeur et aux participants : Adulte");
 });

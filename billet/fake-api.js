@@ -31,7 +31,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
     "vignette_url", "banniere_url", "message_remerciement", "don_propose", "don_suggere_centimes", "etat"];
   const TEXTE = new Set(["type_campagne", "presentation", "sous_theme", "description", "lieu_nom", "lieu_adresse", "lieu_code_postal", "lieu_ville", "lieu_pays", "contact_telephone", "vignette_url", "banniere_url", "message_remerciement"]);
   let n = S.billetteries.length + 1;
-  for (const k of ["formules", "dates", "tarifs", "options", "questions", "codes_promo", "commandes", "participants", "options_choisies", "reponses", "paiements", "stripe_payees"]) S[k] ||= [];
+  for (const k of ["formules", "dates", "tarifs", "options", "questions", "codes_promo", "commandes", "participants", "options_choisies", "reponses", "reponses_payeur", "paiements", "stripe_payees"]) S[k] ||= [];
   let nElement = 1;
   // Étape 2 (comme billet/sql/04_billet_fonctions_catalogue.sql). Liens tarifs / options gardés dans l'élément (tarif_ids, option_ids).
   // Comme billet.visible, billet.etat_vente, billet.options_prises et billet.code_valable
@@ -67,7 +67,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       max_par_commande: null, quantite_restante_affichee: false, actif: true, ordre: 0, ...x, vendus: vendus(x.id) })),
     options: S.options.filter(x => x.billetterie_id === b).sort(parOrdre("nom")).map(x => ({ description: null, quantite_max: null, obligatoire: false, icone: null, ordre: 0, tarif_ids: [], ...x,
       choisies: S.options_choisies.filter(c => c.option_id === x.id && ["valide", "hors_ligne"].includes(S.participants.find(p => p.id === c.participant_id)?.etat)).length })),
-    questions: S.questions.filter(x => x.billetterie_id === b).sort(parOrdre("intitule")).map(x => ({ valeurs: null, obligatoire: false, ordre: 0, tarif_ids: [], option_ids: [], ...x })),
+    questions: S.questions.filter(x => x.billetterie_id === b).sort(parOrdre("intitule")).map(x => ({ valeurs: null, obligatoire: false, cible: "participants", ordre: 0, tarif_ids: [], option_ids: [], ...x })),
     codes: S.codes_promo.filter(x => x.billetterie_id === b).sort((a, c) => a.code.localeCompare(c.code)).map(x => ({ debut: null, fin: null, utilisations_max: null, tarif_ids: [], ...x,
       utilisations: S.commandes.filter(c => c.code_promo_id === x.id && ["en_attente", "validee"].includes(c.etat)).length })),
   }));
@@ -120,14 +120,18 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
     question(b, x, p) {
       const t = "tarif_ids" in p ? ids(b, "tarifs", p.tarif_ids) : null;
       const o = "option_ids" in p ? ids(b, "options", p.option_ids) : null;
-      for (const k of ["intitule", "type", "obligatoire"]) if (k in p) x[k] = typeof p[k] === "string" ? p[k].trim() : p[k];
+      for (const k of ["intitule", "type", "obligatoire", "cible"]) if (k in p) x[k] = typeof p[k] === "string" ? p[k].trim() : p[k];
       if ("valeurs" in p) { const v = (Array.isArray(p.valeurs) ? p.valeurs : []).map(s => String(s).trim()).filter(Boolean); x.valeurs = v.length ? v : null; }
       if (!x.intitule || x.intitule.length > 250) contrainte("questions", "questions_intitule_check");
       if (!["telephone", "code_postal", "date", "fichier", "liste", "nombre", "oui_non", "texte_court", "texte_long"].includes(x.type)) contrainte("questions", "questions_type_check");
       if (x.type === "liste" && !x.valeurs) throw new Error("Une liste de choix a besoin d'au moins un choix.");
       if (x.type !== "liste") x.valeurs = null;
+      x.cible ||= "participants";
+      if (!["payeur", "participants", "tous"].includes(x.cible)) contrainte("questions", "questions_cible_check");
       if (t) x.tarif_ids = t;
       if (o) x.option_ids = o;
+      // Au payeur seul : ni tarifs ni options
+      if (x.cible === "payeur") { x.tarif_ids = []; x.option_ids = []; }
     },
     formule(b, x, p) {
       if ("date_ids" in p) x.date_ids = ids(b, "dates", p.date_ids);
@@ -256,7 +260,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       controler(b, table, id || "-");
       if (type === "tarif" && S.participants.some(p => p.tarif_id === id)) throw new Error("Ce tarif a déjà des billets : désactivez-le plutôt.");
       if (type === "option" && S.options_choisies.some(c => c.option_id === id)) throw new Error("Cette option a déjà été choisie : retirez-la plutôt de tous les tarifs.");
-      if (type === "question" && S.reponses.some(r => r.question_id === id)) throw new Error("Cette question a déjà des réponses : retirez-la plutôt de tous les tarifs et options.");
+      if (type === "question" && [...S.reponses, ...S.reponses_payeur].some(r => r.question_id === id)) throw new Error("Cette question a déjà des réponses : retirez-la plutôt de tous les tarifs et options.");
       if (type === "code" && S.commandes.some(c => c.code_promo_id === id)) throw new Error("Ce code a déjà servi : fixez plutôt sa date de fin.");
       if (type === "formule" && S.tarifs.some(x => x.formule_id === id)) throw new Error("Cette formule a encore des tarifs : rattachez-les à une autre formule, ou désactivez-la plutôt.");
       S[table] = S[table].filter(x => x.id !== id);
@@ -295,7 +299,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
         id: o.id, nom: o.nom, description: o.description || null, type: o.type, prix_centimes: o.prix_centimes || 0, obligatoire: !!o.obligatoire, icone: o.icone || null,
         complet: !!o.quantite_max && optionsPrises(o.id) >= o.quantite_max, tarif_ids: o.tarif_ids || [] }));
       const questions = S.questions.filter(x => x.billetterie_id === b.id && x.type !== "fichier").sort(parOrdre("intitule")).map(q => ({
-        id: q.id, intitule: q.intitule, type: q.type, valeurs: q.valeurs || null, obligatoire: !!q.obligatoire, tarif_ids: q.tarif_ids || [], option_ids: q.option_ids || [] }));
+        id: q.id, intitule: q.intitule, type: q.type, valeurs: q.valeurs || null, obligatoire: !!q.obligatoire, cible: q.cible || "participants", tarif_ids: q.tarif_ids || [], option_ids: q.option_ids || [] }));
       return JSON.parse(JSON.stringify({
         slug: b.slug, nom: b.nom, type_campagne: b.type_campagne || null, presentation: b.presentation || null, sous_theme: b.sous_theme || null, description: b.description || null,
         duree: b.duree || "journee", debut: b.debut || null, fin: b.fin || null, lieu,
@@ -363,7 +367,23 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
         if (!(don >= 0 && don <= 1000000)) throw new Error("Le montant du don n'est pas valide.");
       }
       // Tout est vérifié avant d'écrire (la base annule tout en cas d'erreur)
-      const id = "cmd" + (S.commandes.length + 1), nouveaux = [], choix = [], reps = [];
+      const id = "cmd" + (S.commandes.length + 1), nouveaux = [], choix = [], reps = [], repsPayeur = [];
+      // Comme billet.reponse_valable
+      const controler = (q, brut) => {
+        const val = String(brut ?? "").trim();
+        if (!val) { if (q.obligatoire) throw new Error("Réponse obligatoire : « " + q.intitule + " »."); return null; }
+        const ok = { liste: () => (q.valeurs || []).includes(val), oui_non: () => ["oui", "non"].includes(val), nombre: () => /^-?[0-9]{1,9}([.,][0-9]{1,4})?$/.test(val),
+          date: () => /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(val) && new Date(val + "T00:00:00Z").toISOString().slice(0, 10) === val,
+          code_postal: () => /^[0-9A-Za-z -]{3,10}$/.test(val), telephone: () => /^[0-9 +().-]{6,20}$/.test(val),
+          texte_court: () => val.length <= 250, texte_long: () => val.length <= 2000 }[q.type];
+        if (ok && !ok()) throw new Error("Réponse non valable : « " + q.intitule + " ».");
+        return val;
+      };
+      // Questions posées au payeur (seul ou avec les participants), une fois par commande
+      for (const q of S.questions.filter(q => q.billetterie_id === b.id && q.type !== "fichier" && (q.cible || "participants") !== "participants").sort(parOrdre("intitule"))) {
+        const val = controler(q, p.payeur?.reponses?.[q.id]);
+        if (val != null) repsPayeur.push({ commande_id: id, question_id: q.id, valeur: val });
+      }
       let total = 0, reduc = 0;
       for (const [i, x] of parts.entries()) {
         const t = S.tarifs.find(e => e.id === x.tarif_id);
@@ -386,16 +406,10 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
           choix.push({ participant_id: pid, option_id: o.id, montant_centimes: o.prix_centimes || 0 });
           total += o.prix_centimes || 0;
         }
-        const questions = S.questions.filter(q => q.billetterie_id === b.id && q.type !== "fichier" && ((q.tarif_ids || []).includes(t.id) || (q.option_ids || []).some(o => opts.includes(o))));
+        const questions = S.questions.filter(q => q.billetterie_id === b.id && q.type !== "fichier" && q.cible !== "payeur" && ((q.tarif_ids || []).includes(t.id) || (q.option_ids || []).some(o => opts.includes(o))));
         for (const q of questions) {
-          const val = String(x.reponses?.[q.id] ?? "").trim();
-          if (!val) { if (q.obligatoire) throw new Error("Réponse obligatoire : « " + q.intitule + " »."); continue; }
-          const ok = { liste: () => (q.valeurs || []).includes(val), oui_non: () => ["oui", "non"].includes(val), nombre: () => /^-?[0-9]{1,9}([.,][0-9]{1,4})?$/.test(val),
-            date: () => /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(val) && new Date(val + "T00:00:00Z").toISOString().slice(0, 10) === val,
-            code_postal: () => /^[0-9A-Za-z -]{3,10}$/.test(val), telephone: () => /^[0-9 +().-]{6,20}$/.test(val),
-            texte_court: () => val.length <= 250, texte_long: () => val.length <= 2000 }[q.type];
-          if (ok && !ok()) throw new Error("Réponse non valable : « " + q.intitule + " ».");
-          reps.push({ participant_id: pid, question_id: q.id, valeur: val });
+          const val = controler(q, x.reponses?.[q.id]);
+          if (val != null) reps.push({ participant_id: pid, question_id: q.id, valeur: val });
         }
       }
       total += don;
@@ -403,7 +417,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
         jeton: Array.from({ length: 48 }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join(""), cree_le: new Date().toISOString(),
         total_centimes: total, reduction_centimes: reduc, don_centimes: total ? don : 0, etat: total ? "en_attente" : "validee", expire_le: total ? new Date(now() + 30 * 6e4).toISOString() : null };
       if (!total) nouveaux.forEach(x => { x.etat = "valide"; });
-      S.commandes.push(c); S.participants.push(...nouveaux); S.options_choisies.push(...choix); S.reponses.push(...reps);
+      S.commandes.push(c); S.participants.push(...nouveaux); S.options_choisies.push(...choix); S.reponses.push(...reps); S.reponses_payeur.push(...repsPayeur);
       return { numero: c.numero, jeton: c.jeton, etat: c.etat, total_centimes: c.total_centimes, reduction_centimes: c.reduction_centimes, don_centimes: c.don_centimes, expire_le: c.expire_le };
     },
     // Comme la fonction Edge billet-paiement (action « ouvrir ») et billet_paiement_ouvrir : session Stripe simulée.

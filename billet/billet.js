@@ -381,7 +381,9 @@
   // Icône de l'option (Lucide, en or), devant son nom
   const ic = o => (o.icone && window.billetIcones ? billetIcones.svg(o.icone, "ic-or") : "");
   const nomOption = o => ic(o) + esc(o.nom);
-  const questionsDe = t => ev.questions.filter(x => x.tarif_ids.includes(t.id) || x.option_ids.some(o => optionsDe(t).some(op => op.id === o)));
+  // Questions des participants (selon tarif et options) ; celles du payeur, une fois, dans ses coordonnées
+  const questionsDe = t => ev.questions.filter(x => x.cible !== "payeur" && (x.tarif_ids.includes(t.id) || x.option_ids.some(o => optionsDe(t).some(op => op.id === o))));
+  const questionsPayeur = () => ev.questions.filter(x => (x.cible || "participants") !== "participants");
 
   function champQuestion(i, x) {
     const id = "bt-q-" + i + "-" + x.id, nom = "q-" + i + "-" + x.id, req = x.obligatoire ? " required" : "";
@@ -410,10 +412,11 @@
     const champ = (id, label, extra = "", val = "", l = "") => '<div class="field' + (l ? " " + l : "") + '"><label for="' + id + '">' + label + '</label><input id="' + id + '" name="' + id + '" value="' + esc(val) + '" ' + extra + "></div>";
     $("bt-main").innerHTML = tete(ev) + '<form class="ba-form bt-commande" id="bt-form" novalidate>' +
       '<div><button type="button" class="btn btn-ghost" id="bt-retour">← Modifier le choix des billets</button></div>' +
-      '<fieldset><legend>Vos coordonnées</legend><div class="ba-duo">' +
+      '<fieldset class="bt-payeur"><legend>Vos coordonnées</legend><div class="ba-duo">' +
         champ("bt-payeur-prenom", "Prénom", 'autocomplete="given-name" maxlength="80" required') + champ("bt-payeur-nom", "Nom", 'autocomplete="family-name" maxlength="80" required') + "</div>" +
         champ("bt-payeur-email", "E-mail", 'type="email" autocomplete="email" required aria-describedby="bt-email-aide"', "", "l-email") +
         '<span class="aide bt-aide" id="bt-email-aide">Les billets et la confirmation seront envoyés à cette adresse.</span>' +
+        questionsPayeur().map(x => champQuestion("payeur", x)).join("") +
       "</fieldset>" +
       liste.map(({ t, options: pre }, i) => {
         const opts = optionsDe(t), qs = questionsDe(t), fixes = opts.filter(o => o.obligatoire || pre.includes(o.id));
@@ -490,7 +493,9 @@
         ...(t.type === "libre" ? { montant_centimes: versCentimes($("bt-p" + i + "-montant").value) } : {}), options, reponses };
     });
     const don = $("bt-don-oui")?.checked ? versCentimes($("bt-don").value) : null;
-    return { payeur: { prenom: $("bt-payeur-prenom").value.trim(), nom: $("bt-payeur-nom").value.trim(), email: $("bt-payeur-email").value.trim() },
+    const reponsesPayeur = {};
+    f.querySelectorAll(".bt-payeur [data-question]").forEach(d => { const el = d.querySelector("input, select, textarea"); if (el.value.trim()) reponsesPayeur[d.dataset.question] = el.value.trim(); });
+    return { payeur: { prenom: $("bt-payeur-prenom").value.trim(), nom: $("bt-payeur-nom").value.trim(), email: $("bt-payeur-email").value.trim(), reponses: reponsesPayeur },
       participants: parts, code: code?.code || null, don_centimes: don };
   }
   function recap() {
