@@ -30,16 +30,20 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await expect(page.locator("#bt-valider")).toHaveText("Suivant");
   await expect(page.locator("#bt-recap-titre")).toBeHidden();
   await expect(page.getByRole("radio", { name: "5 €" })).toBeHidden();
-  // Ticket 1 takes the payer's names by default, until they are typed by hand
-  await expect(page.getByLabel("Je participe")).toBeChecked();
+  // Ticket 1 takes the payer's names (no checkbox); a field typed by hand stops following, the other one goes on
+  await expect(page.getByLabel("Je participe")).toHaveCount(0);
   await expect(page.locator("#bt-p0-prenom")).toHaveValue("Jeanne");
+  await expect(page.locator("#bt-p0-nom")).toHaveValue("Martin");
   await page.locator("#bt-p0-nom").fill("Autre");
-  await expect(page.getByLabel("Je participe")).not.toBeChecked();
+  await page.locator("#bt-payeur-nom").fill("Martin-Durand");
+  await expect(page.locator("#bt-p0-nom")).toHaveValue("Autre");
   await page.locator("#bt-payeur-prenom").fill("Jeanne-Marie");
-  await expect(page.locator("#bt-p0-prenom")).toHaveValue("Jeanne");
+  await expect(page.locator("#bt-p0-prenom")).toHaveValue("Jeanne-Marie");
+  // Emptied by hand: follows the payer again
+  await page.locator("#bt-p0-nom").fill("");
+  await page.locator("#bt-payeur-nom").fill("Martin");
+  await expect(page.locator("#bt-p0-nom")).toHaveValue("Martin");
   await page.locator("#bt-payeur-prenom").fill("Jeanne");
-  await page.getByLabel("Je participe").check();
-  await expect(page.locator("#bt-p0-nom")).not.toHaveValue("Autre");
   // La question sur les allergies ne porte que sur l'option « Vin chaud »
   const billet1 = page.locator('.bt-billet[data-i="0"]');
   await expect(billet1.getByLabel("Allergies ou régime particulier")).toBeHidden();
@@ -125,7 +129,7 @@ test("inscription gratuite (billetterie privée) : confirmée tout de suite", as
   await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Ce champ est obligatoire : « Prénom du participant ».");
   await expect(page.locator("#bt-p0-prenom")).toBeFocused();
-  await page.getByLabel("Je participe").check();
+  await page.locator("#bt-p0-prenom").fill("Jeanne");
   await page.getByRole("button", { name: "Suivant" }).click();
   await page.getByRole("button", { name: "Valider l'inscription" }).click();
   await expect(page.locator("#bt-confirmation h2")).toHaveText("Merci, c'est confirmé !");
@@ -142,7 +146,6 @@ test("refus de la base affiché : plus assez de billets entre-temps", async ({ o
   await quantite(page, "Enfant (moins de 12 ans)", 2);
   await page.getByRole("button", { name: "Réserver" }).click();
   await payeur(page);
-  await page.getByLabel("Je participe").check();
   await page.locator("#bt-p1-prenom").fill("Paul");
   await page.locator("#bt-p1-nom").fill("Martin");
   await page.evaluate(() => { window.__billetS.tarifs.find(t => t.id === "t2").quantite_max = 2; });

@@ -460,7 +460,6 @@
         return '<fieldset class="bt-billet" data-i="' + i + '" data-options="' + esc(fixes.map(o => o.id).join(" ")) + '"><legend>Billet ' + (i + 1) + " · " + esc(nomComplet(t)) + "</legend>" +
           '<div class="ba-duo">' + champ("bt-p" + i + "-prenom", "Prénom du participant", 'autocomplete="off" maxlength="80" required') +
           champ("bt-p" + i + "-nom", "Nom du participant", 'autocomplete="off" maxlength="80" required') + "</div>" +
-          (i === 0 ? '<div class="field"><label class="check"><input type="checkbox" id="bt-moi" checked> Je participe (reprendre mes prénom et nom)</label></div>' : "") +
           (t.type === "libre" ? champ("bt-p" + i + "-montant", "Montant de votre choix (€)" + (t.minimum_centimes ? ' <span class="opt">(au moins ' + esc(euros(t.minimum_centimes)) + ")</span>" : ""),
             'type="number" min="' + (t.minimum_centimes || 0) / 100 + '" step="0.01" inputmode="decimal" required', t.minimum_centimes ? String(t.minimum_centimes / 100) : "", "l-nombre") : "") +
           // Options chosen in the basket: listed, not editable here (« Modifier le choix des billets » to change them)
@@ -495,11 +494,12 @@
       const coches = optionsFigees() ? fs.dataset.options.split(" ") : [...fs.querySelectorAll("input[name^=opt-]:checked")].map(c => c.value);
       fs.querySelectorAll("[data-question]").forEach(d => { d.hidden = !d.dataset.tarif && !d.dataset.options.split(" ").some(o => coches.includes(o)); });
     });
-    const recopier = () => { if ($("bt-moi")?.checked) { $("bt-p0-prenom").value = $("bt-payeur-prenom").value; $("bt-p0-nom").value = $("bt-payeur-nom").value; } };
-    $("bt-moi").addEventListener("change", recopier);
-    ["bt-payeur-prenom", "bt-payeur-nom"].forEach(id => $(id).addEventListener("input", recopier));
-    // Ticket 1 follows the payer until its names are typed by hand
-    ["bt-p0-prenom", "bt-p0-nom"].forEach(id => $(id).addEventListener("input", () => { $("bt-moi").checked = false; }));
+    // Ticket 1 takes the payer's first and last names as they are typed; each field stops following once typed by hand
+    // (and follows again when emptied)
+    const SUIVIS = { "bt-p0-prenom": "bt-payeur-prenom", "bt-p0-nom": "bt-payeur-nom" }, suit = {};
+    const recopier = () => { for (const [p, s] of Object.entries(SUIVIS)) if (suit[p]) $(p).value = $(s).value; };
+    Object.values(SUIVIS).forEach(id => $(id).addEventListener("input", recopier));
+    Object.keys(SUIVIS).forEach(id => $(id).addEventListener("input", () => { suit[id] = !$(id).value; }));
     if ($("bt-don")) {
       const d = () => { const libre = donChoisi() === "libre"; $("bt-don").closest(".field").hidden = !libre; return libre; };
       f.querySelectorAll("input[name=bt-don-choix]").forEach(x => x.addEventListener("change", () => { if (d()) $("bt-don").focus(); }));
@@ -509,6 +509,7 @@
     $("bt-code")?.addEventListener("keydown", ev2 => { if (ev2.key === "Enter") { ev2.preventDefault(); appliquerCode(); } });
     // What was typed before (other step, or before a reload) is put back
     remettreSaisie(f);
+    for (const [p, s] of Object.entries(SUIVIS)) suit[p] = !$(p).value || $(p).value === $(s).value;
     if ($("bt-don")) $("bt-don").closest(".field").hidden = donChoisi() !== "libre";
     f.addEventListener("input", () => { majQuestions(); recap(); garderSaisie(); });
     f.addEventListener("change", () => { majQuestions(); recap(); garderSaisie(); });

@@ -129,7 +129,6 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await page.getByLabel("Prénom", { exact: true }).fill("Jeanne");
   await page.getByLabel("Nom", { exact: true }).fill("Martin");
   await page.getByLabel("E-mail").fill("jeanne@example.org");
-  await page.getByLabel("Je participe").check();
   for (const [i, p] of [[1, "Paul"], [2, "Louise"]]) {
     await page.locator("#bt-p" + i + "-prenom").fill(p);
     await page.locator("#bt-p" + i + "-nom").fill("Martin");
