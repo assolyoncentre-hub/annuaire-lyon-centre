@@ -88,7 +88,7 @@
       (!e.tarifs.length ? '<p class="bt-etat">Aucun billet n\'est proposé pour le moment.</p>'
         : parFormules() && !formulesSimples() ? etapes()
         : (parFormules() ? listeFormules(choix) : listeTarifs(e.tarifs, choix, quantites)) +
-          (choix ? '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p><div class="bt-suite"><span id="bt-nb" class="bt-nb"></span><button type="button" class="btn btn-primary" id="bt-reserver">Réserver</button></div>' : "")) +
+          (choix ? '<div class="bt-suite"><span id="bt-nb" class="bt-nb"></span><button type="button" class="btn btn-primary" id="bt-reserver">Réserver</button></div>' : "")) +
       // Infos pratiques après les billets (assistant : dans la colonne de droite)
       (infos && !assistant ? '<div class="bt-page1"><h2>Infos pratiques</h2><dl class="bt-carte bt-infos">' + infos + "</dl></div>" : "");
     // Assistant : à droite, les infos pratiques (1re étape) au format de « Votre commande », puis la commande
@@ -132,7 +132,33 @@
     if (a.day === b.day && a.month === b.month && a.year === b.year) return jour(a) + " " + a.year;
     return jour(a) + (a.year !== b.year ? " " + a.year : "") + " → " + jour(b) + " " + b.year;
   }
-  function erreurChoix(msg) { const p = $("bt-erreur"); p.textContent = msg; p.hidden = !msg; }
+  function erreurChoix(msg) { erreur(msg); }
+
+  // Error toast (top of the screen): closes with its × button or by itself after 6 s, paused while hovered or focused
+  const DUREE_TOAST = 6000;
+  function erreur(msg) {
+    let t = $("bt-toast");
+    if (!t) {
+      document.body.insertAdjacentHTML("beforeend", '<div class="bt-toast" id="bt-toast" role="alert" hidden><p id="bt-erreur"></p>' +
+        '<button type="button" class="bt-toast-fermer" aria-label="Fermer">×</button></div>');
+      t = $("bt-toast");
+      const partir = () => { clearTimeout(erreur.t); erreur.t = setTimeout(() => { t.hidden = true; }, DUREE_TOAST); };
+      const pause = () => clearTimeout(erreur.t);
+      t.querySelector("button").addEventListener("click", () => { pause(); t.hidden = true; });
+      t.addEventListener("mouseenter", pause); t.addEventListener("focusin", pause);
+      t.addEventListener("mouseleave", () => { if (!t.hidden && !t.contains(document.activeElement)) partir(); });
+      t.addEventListener("focusout", ev2 => { if (!t.hidden && !t.contains(ev2.relatedTarget)) partir(); });
+      erreur.partir = partir;
+    }
+    clearTimeout(erreur.t);
+    if (!msg) { t.hidden = true; return; }
+    $("bt-erreur").textContent = msg;
+    t.hidden = false;
+    erreur.partir();
+  }
+  // A field marked invalid loses its red outline as soon as it is changed
+  document.addEventListener("input", e => e.target.removeAttribute?.("aria-invalid"));
+  document.addEventListener("change", e => e.target.removeAttribute?.("aria-invalid"));
 
   // Liste de tarifs avec, si la vente est ouverte, le nombre de billets à choisir (valeurs : quantites[id])
   function listeTarifs(tarifs, choix, valeurs, f = null) {
@@ -188,7 +214,7 @@
   // puis « Ajouter d'autres billets » ramène à la page 1 ; « Votre commande », à droite, fait l'addition et mène au formulaire
   // (« Commander », dès la dernière étape du choix)
   function etapes() {
-    return '<div id="bt-assistant"></div><p class="ba-erreur" id="bt-erreur" role="alert" hidden></p><p class="sr" id="bt-annonce" role="status"></p>';
+    return '<div id="bt-assistant"></div><p class="sr" id="bt-annonce" role="status"></p>';
   }
 
   function brancherEtapes() { dessinerEtape(); dessinerPanier(); }
@@ -458,7 +484,6 @@
           "<span>" + l + "</span>" + (Number(v) === ev.don_suggere_centimes ? '<span class="bt-don-badge">Suggéré</span>' : "") + "</label>").join("") + "</div>" +
         champ("bt-don", "Montant du don (€)", 'type="number" min="1" max="10000" step="1" inputmode="decimal"', "", "l-nombre") + "</fieldset>" : "") +
       "</div>" +
-      '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p>' +
       '<div class="ba-actions bt-barre"><button type="button" class="btn btn-ghost" id="bt-precedent" hidden>← Précédent</button><span class="esp"></span>' +
       '<button type="submit" class="btn btn-primary" id="bt-valider">Suivant</button></div>' +
       "</form>";
@@ -560,7 +585,7 @@
     $("bt-coordonnees").hidden = recapitulatif;
     $("bt-etape-recap").hidden = !recapitulatif;
     $("bt-precedent").hidden = !recapitulatif;
-    $("bt-erreur").hidden = true;
+    erreur("");
     recap();
     window.scrollTo(0, 0);
     (recapitulatif ? $("bt-recap-titre") : $("bt-payeur-prenom")).focus();
@@ -582,8 +607,9 @@
 
   async function valider(e) {
     e.preventDefault();
-    const err = $("bt-erreur"); err.hidden = true;
-    const montrer = (msg, el) => { err.textContent = msg; err.hidden = false; if (el) el.focus(); else err.scrollIntoView({ block: "center" }); };
+    erreur("");
+    // The faulty field keeps the focus and a red outline until it is changed
+    const montrer = (msg, el) => { erreur(msg); if (el) { el.setAttribute("aria-invalid", "true"); el.focus(); } };
     const pb = probleme();
     if (pb) return montrer(...pb);
     const c = lire();
@@ -628,7 +654,7 @@
     }[c.etat] || "";
     $("bt-main").innerHTML = '<section class="bt-carte bt-confirmation" id="bt-confirmation"><h2>' + esc(titre) + "</h2><p>" + esc(texte) + "</p>" +
       (c.etat === "validee" && c.billetterie.message_remerciement ? '<p class="bt-description">' + esc(c.billetterie.message_remerciement) + "</p>" : "") +
-      (alerte ? '<p class="ba-erreur" id="bt-erreur" role="alert">' + esc(alerte) + "</p>" : "") +
+      (alerte ? '<p class="ba-erreur" id="bt-alerte" role="alert">' + esc(alerte) + "</p>" : "") +
       (c.etat === "en_attente" ? '<p class="ba-actions"><button type="button" class="btn btn-primary" id="bt-payer">Payer ' + esc(euros(c.total_centimes)) + " par carte</button></p>" : "") + "</section>" +
       '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre">Récapitulatif</h2><ul>' +
       c.participants.map(p => "<li><span>" + esc((p.formule ? p.formule + " · " : "") + p.tarif) + " · " + esc(p.prenom + " " + p.nom) + (p.options.length ? '<span class="bt-tarif-desc">+ ' + p.options.map(esc).join(", ") + "</span>" : "") +

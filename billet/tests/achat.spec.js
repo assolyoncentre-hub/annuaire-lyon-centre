@@ -345,3 +345,29 @@ test("lien direct vers une étape dont il manque les prérequis : première éta
   await page.goForward();
   await expect(page.locator("#bt-etape-tarif")).toBeVisible();
 });
+
+test("erreurs de saisie en toast : bouton Fermer, disparition après 6 s, champ fautif marqué @mobile", async ({ ouvrir, page }) => {
+  await page.clock.install();
+  await ouvrir("?e=concert-de-noel");
+  await page.getByRole("button", { name: "Réserver" }).click();
+  const toast = page.getByRole("alert");
+  await expect(toast).toContainText("Choisissez au moins un billet.");
+  await expect(toast).toBeInViewport();
+  await toast.getByRole("button", { name: "Fermer" }).click();
+  await expect(toast).toBeHidden();
+
+  await quantite(page, "Adulte", 1);
+  await page.getByRole("button", { name: "Réserver" }).click();
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await expect(toast).toContainText("Ce champ est obligatoire : « Prénom ».");
+  // No error band left in the page; the field keeps the focus and a red outline until it is changed
+  await expect(page.locator("#bt-form .ba-erreur")).toHaveCount(0);
+  await expect(page.locator("#bt-payeur-prenom")).toBeFocused();
+  await expect(page.locator("#bt-payeur-prenom")).toHaveAttribute("aria-invalid", "true");
+  await page.clock.fastForward(5000);
+  await expect(toast).toBeVisible();
+  await page.clock.fastForward(1500);
+  await expect(toast).toBeHidden();
+  await page.locator("#bt-payeur-prenom").fill("Jeanne");
+  await expect(page.locator("#bt-payeur-prenom")).not.toHaveAttribute("aria-invalid", "true");
+});

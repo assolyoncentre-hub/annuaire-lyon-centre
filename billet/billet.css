@@ -131,6 +131,18 @@ a { color: var(--brand); }
 #bt-form .l-liste select { width: auto; min-width: 9rem; max-width: 100%; }
 .ba-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 8px; background: #0b1b2b; color: #fff; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .ba-toast.on { opacity: 1; }
+/* Public page: error toast at the top (the button band is at the bottom) */
+.bt-toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 20; width: min(520px, 100% - 32px); box-sizing: border-box;
+  display: flex; align-items: center; gap: 8px; padding: 10px 8px 10px 16px; border: 1px solid #f5c2bd; border-left: 4px solid var(--alerte); border-radius: 10px;
+  background: #fdecea; color: var(--alerte); font-weight: 500; box-shadow: 0 8px 24px rgba(15, 23, 42, .18); animation: bt-toast-entree .2s ease-out; }
+.bt-toast[hidden] { display: none; }
+.bt-toast p { flex: 1; margin: 0; }
+.bt-toast-fermer { flex: none; width: 32px; height: 32px; margin: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.bt-toast-fermer:hover { background: rgba(0, 0, 0, .06); }
+.bt-toast-fermer:focus-visible { outline: 2px solid var(--alerte); outline-offset: 1px; }
+@keyframes bt-toast-entree { from { opacity: 0; transform: translate(-50%, -8px); } }
+@media (prefers-reduced-motion: reduce) { .bt-toast { animation: none; } }
+#bt-form .field [aria-invalid="true"], #bt-form .field [aria-invalid="true"]:focus { border-color: var(--alerte); box-shadow: 0 0 0 3px rgba(185, 28, 28, .18); }
 @media (max-width: 640px) { .ba-duo, #bt-form .ba-duo { grid-template-columns: 1fr; } .ba-liste li, .ba-form fieldset { padding-left: 16px; padding-right: 16px; } }
 .ba-form fieldset.ba-choix { margin: 0 0 14px; padding: 0; border: 0; background: none; border-radius: 0; }
 /* Photos de la billetterie (bannière, vignette) : aperçu et boutons */
