@@ -401,8 +401,11 @@
   }
 
   // Étape 2 : participants, payeur, code promo, don, récapitulatif
+  // Basket with an options step: each ticket's options are already chosen
+  const optionsFigees = () => parFormules() && !formulesSimples();
+
   function formulaire() {
-    const liste = billets();
+    const liste = billets(), figees = optionsFigees();
     const champ = (id, label, extra = "", val = "", l = "") => '<div class="field' + (l ? " " + l : "") + '"><label for="' + id + '">' + label + '</label><input id="' + id + '" name="' + id + '" value="' + esc(val) + '" ' + extra + "></div>";
     $("bt-main").innerHTML = tete(ev) + '<form class="ba-form bt-commande" id="bt-form" novalidate>' +
       '<div><button type="button" class="btn btn-ghost" id="bt-retour">← Modifier le choix des billets</button></div>' +
@@ -412,14 +415,17 @@
         '<span class="aide bt-aide" id="bt-email-aide">Les billets et la confirmation seront envoyés à cette adresse.</span>' +
       "</fieldset>" +
       liste.map(({ t, options: pre }, i) => {
-        const opts = optionsDe(t), qs = questionsDe(t);
-        return '<fieldset class="bt-billet" data-i="' + i + '"><legend>Billet ' + (i + 1) + " · " + esc(nomComplet(t)) + "</legend>" +
+        const opts = optionsDe(t), qs = questionsDe(t), fixes = opts.filter(o => o.obligatoire || pre.includes(o.id));
+        return '<fieldset class="bt-billet" data-i="' + i + '" data-options="' + esc(fixes.map(o => o.id).join(" ")) + '"><legend>Billet ' + (i + 1) + " · " + esc(nomComplet(t)) + "</legend>" +
           '<div class="ba-duo">' + champ("bt-p" + i + "-prenom", "Prénom du participant", 'autocomplete="off" maxlength="80" required') +
           champ("bt-p" + i + "-nom", "Nom du participant", 'autocomplete="off" maxlength="80" required') + "</div>" +
           (i === 0 ? '<div class="field"><label class="check"><input type="checkbox" id="bt-moi" checked> Je participe (reprendre mes prénom et nom)</label></div>' : "") +
           (t.type === "libre" ? champ("bt-p" + i + "-montant", "Montant de votre choix (€)" + (t.minimum_centimes ? ' <span class="opt">(au moins ' + esc(euros(t.minimum_centimes)) + ")</span>" : ""),
             'type="number" min="' + (t.minimum_centimes || 0) / 100 + '" step="0.01" inputmode="decimal" required', t.minimum_centimes ? String(t.minimum_centimes / 100) : "", "l-nombre") : "") +
-          (opts.length ? '<fieldset class="ba-cases"><legend>Options</legend>' + opts.map(o =>
+          // Options chosen in the basket: listed, not editable here (« Modifier le choix des billets » to change them)
+          (figees && fixes.length ? '<div class="bt-options-fixes"><h3>Options</h3><ul>' + fixes.map(o =>
+            "<li>" + nomOption(o) + " · " + (o.type === "gratuit" ? "gratuite" : esc(euros(o.prix_centimes))) + (o.obligatoire ? " (incluse)" : "") + "</li>").join("") + "</ul></div>" : "") +
+          (!figees && opts.length ? '<fieldset class="ba-cases"><legend>Options</legend>' + opts.map(o =>
             '<label class="check"><input type="checkbox" name="opt-' + i + '" value="' + esc(o.id) + '"' + (o.obligatoire ? " checked disabled" : o.complet ? " disabled" : pre.includes(o.id) ? " checked" : "") + "> " +
             nomOption(o) + " · " + (o.type === "gratuit" ? "gratuite" : esc(euros(o.prix_centimes))) + (o.obligatoire ? " (incluse)" : o.complet ? " (épuisée)" : "") +
             (o.description ? '<span class="bt-tarif-desc">' + esc(o.description) + "</span>" : "") + "</label>").join("") + "</fieldset>" : "") +
@@ -438,7 +444,7 @@
     $("bt-retour").addEventListener("click", () => { afficher(); ($("bt-reserver") || $("bt-continuer"))?.focus(); });
     // Questions liées à des options : visibles selon les options cochées
     const majQuestions = () => f.querySelectorAll(".bt-billet").forEach(fs => {
-      const coches = [...fs.querySelectorAll("input[name^=opt-]:checked")].map(c => c.value);
+      const coches = optionsFigees() ? fs.dataset.options.split(" ") : [...fs.querySelectorAll("input[name^=opt-]:checked")].map(c => c.value);
       fs.querySelectorAll("[data-question]").forEach(d => { d.hidden = !d.dataset.tarif && !d.dataset.options.split(" ").some(o => coches.includes(o)); });
     });
     const recopier = () => { if ($("bt-moi")?.checked) { $("bt-p0-prenom").value = $("bt-payeur-prenom").value; $("bt-p0-nom").value = $("bt-payeur-nom").value; } };
@@ -473,9 +479,10 @@
   // Lit le formulaire : la commande telle qu'envoyée à la base, et son récapitulatif estimé
   function lire() {
     const f = $("bt-form");
-    const parts = billets().map(({ t }, i) => {
+    const parts = billets().map(({ t, options: pre }, i) => {
       const fs = f.querySelector('.bt-billet[data-i="' + i + '"]');
-      const options = [...fs.querySelectorAll("input[name^=opt-]:checked:not(:disabled)")].map(c => c.value);
+      const options = optionsFigees() ? pre.filter(id => !ev.options.find(o => o.id === id)?.obligatoire)
+        : [...fs.querySelectorAll("input[name^=opt-]:checked:not(:disabled)")].map(c => c.value);
       const reponses = {};
       fs.querySelectorAll("[data-question]:not([hidden])").forEach(d => { const el = d.querySelector("input, select, textarea"); if (el.value.trim()) reponses[d.dataset.question] = el.value.trim(); });
       return { tarif_id: t.id, prenom: $("bt-p" + i + "-prenom").value.trim(), nom: $("bt-p" + i + "-nom").value.trim(),

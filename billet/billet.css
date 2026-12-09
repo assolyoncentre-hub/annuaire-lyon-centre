@@ -319,3 +319,8 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
   .ba-limites td[data-l]::before { content: attr(data-l); display: block; margin-bottom: 4px; font: 600 11px/1.2 Montserrat, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .ba-limites .ba-l-groupe th, .ba-limites .ba-l-reglage td { display: block; }
 }
+/* Options déjà choisies dans le panier : rappelées, pas modifiables */
+.bt-options-fixes { margin: 0 0 16px; }
+.bt-options-fixes h3 { margin: 0 0 8px; font: 600 12px/1.2 Montserrat, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.bt-options-fixes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bt-options-fixes li { display: flex; align-items: center; gap: 8px; font-weight: 500; }
