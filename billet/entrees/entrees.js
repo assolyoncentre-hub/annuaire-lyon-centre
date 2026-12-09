@@ -54,6 +54,7 @@
     $("en-deconnexion")?.addEventListener("click", async () => { await bapi.deconnecter(); moi = null; evenements = null; location.hash = ""; });
     $("en-main").innerHTML = html;
     window.scrollTo(0, 0);
+    majBandeau();
   }
   const dates = b => {
     if (!b.debut) return "";
@@ -124,13 +125,14 @@
     let s = benevole();
     if (!s) return null;
     try {
-      const r = await bapi.entreesBenevole(s.jeton);
-      if (!r) { localStorage.removeItem(CLE_BENEVOLE); return false; }
+      const r = await delai(bapi.entreesBenevole(s.jeton));
+      if (!r) { HL.effacer(); localStorage.removeItem(CLE_BENEVOLE); return false; }
       s = { ...s, ...r }; localStorage.setItem(CLE_BENEVOLE, JSON.stringify(s));
     } catch { /* offline: we keep what the phone knows */ }
     return s;
   }
   function horsEquipe() {
+    HL.effacer();
     localStorage.removeItem(CLE_BENEVOLE);
     Scanner.arreter();
     ecran('<section class="en-carte"><h1 class="en-h1">Vous ne faites plus partie de l\'équipe</h1><p>Le contrôle des entrées est fermé, ou l\'organisateur vous a retiré de l\'équipe.</p>' +
@@ -144,6 +146,94 @@
   const aujourdhui = () => new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", timeZone: TZ }).format(new Date());
   const majuscule = t => t.charAt(0).toUpperCase() + t.slice(1);
 
+  // ——— Offline mode: the ticket list stays in the phone, passages wait there to be sent ———
+  // Automatic when a call fails (no network, or no answer within 4 s), or forced with a button when the network is slow.
+  const estReseau = e => e instanceof TypeError || !!e?.reseau;
+  const delai = (promesse, ms = 4000) => Promise.race([promesse, new Promise((_, ko) => setTimeout(() => ko({ reseau: true }), ms))]);
+  const sha256 = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join("");
+  const plat = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "o").replace(/æ/g, "a");
+  const HL = {
+    coupe: false, // the last call found no network
+    envoi: false,
+    cle: k => "entrees:" + k + ":" + (benevole()?.billetterie?.id || ""),
+    lire(k, defaut) { try { return JSON.parse(localStorage.getItem(this.cle(k))) ?? defaut; } catch { return defaut; } },
+    ecrire(k, v) { try { localStorage.setItem(this.cle(k), JSON.stringify(v)); } catch { /* storage full */ } },
+    liste() { return this.lire("liste", null); },
+    file() { return this.lire("file", { passages: [], annulations: [] }); },
+    force() { return this.lire("force", false); },
+    deconnecte() { return this.force() || this.coupe; },
+    aEnvoyer() { const f = this.file(); return f.passages.length + f.annulations.length; },
+    // Leaving the team: the phone forgets the list
+    effacer() { for (const k of ["liste", "file", "force", "mes"]) localStorage.removeItem(this.cle(k)); },
+    billet(id) { return this.liste()?.billets.find(b => b.id === id) || null; },
+    // A ticket entered or cancelled: the local list follows
+    marquer(id, entre, par = null) {
+      const L = this.liste(), b = L?.billets.find(x => x.id === id);
+      if (!b) return;
+      Object.assign(b, entre ? { entre_le: entre, entre_par: par } : { entre_le: null, entre_par: null });
+      this.ecrire("liste", L);
+    },
+    // Decides like billet_entrees_passer, from the list in the phone, and keeps the passage to send it later
+    async decider(p, s) {
+      const L = this.liste();
+      if (!L) return null;
+      const mode = "qr" in p ? "scan" : "code" in p ? "code" : "recherche";
+      const cle = mode === "scan" ? await sha256(String(p.qr).trim()) : mode === "code" ? await sha256(String(p.code).replace(/[^0-9A-Za-z]/g, "").toUpperCase()) : null;
+      const b = L.billets.find(x => (mode === "scan" ? x.h === cle : mode === "code" ? x.c === cle : x.id === p.participant));
+      const jour = jourParis(Date.now()), le = new Date().toISOString();
+      let res, rai = null, deja = null;
+      if (!b) [res, rai] = ["rouge", "inconnu"];
+      else if (["annule", "rembourse"].includes(b.etat)) [res, rai] = ["rouge", "annule"];
+      else if (b.etat === "en_attente") [res, rai] = ["rouge", "non_paye"];
+      else if (b.entre_le) { [res, rai] = [p.laisser ? "laisse" : "orange", "deja_entre"]; deja = { le: b.entre_le, par: b.entre_par }; }
+      else if (b.periodes?.length && !b.periodes.some(([a, z]) => jour >= a && jour <= z)) [res, rai] = ["rouge", "autre_jour"];
+      else { res = "vert"; Object.assign(b, { entre_le: le, entre_par: s.benevole.prenom }); }
+      this.ecrire("liste", L);
+      const f = this.file();
+      f.passages.push({ id: p.id, participant: b?.id || null, mode, le, resultat: res, raison: rai, prenom: b?.prenom || null, nom: b?.nom || null, options: (b?.options || []).map(o => o.nom) });
+      this.ecrire("file", f);
+      return { id: p.id, resultat: res, raison: rai, le, billet: b, deja, hors_ligne: true };
+    },
+    // Sends what waits, then refreshes the list (every minute, or when asked)
+    async synchroniser({ liste = false } = {}) {
+      const s = benevole();
+      if (!s || this.force() || this.envoi) return;
+      this.envoi = true;
+      try {
+        const f = this.file();
+        if (f.passages.length || f.annulations.length) {
+          await delai(bapi.entreesEnvoyer(s.jeton, { passages: f.passages.map(({ id, participant, mode, le, resultat, raison }) => ({ id, participant, mode, le, resultat, raison })), annulations: f.annulations }), 15000);
+          const reste = this.file(), envoyes = new Set(f.passages.map(x => x.id)), annules = new Set(f.annulations);
+          this.ecrire("file", { passages: reste.passages.filter(x => !envoyes.has(x.id)), annulations: reste.annulations.filter(x => !annules.has(x)) });
+          mesEntrees = null;
+        }
+        const L = this.liste();
+        if (liste || !L || Date.now() - Date.parse(L.maj) > 60000) {
+          const n = await delai(bapi.entreesListe(s.jeton), 15000);
+          // What is still waiting stays applied to the new list
+          for (const x of this.file().passages) { const b = n.billets.find(y => y.id === x.participant); if (b && ["vert", "laisse"].includes(x.resultat) && !b.entre_le) Object.assign(b, { entre_le: x.le, entre_par: s.benevole.prenom }); }
+          this.ecrire("liste", n);
+        }
+        if (!mesEntrees) { mesEntrees = await delai(bapi.entreesMesEntrees(s.jeton)); this.ecrire("mes", mesEntrees); }
+        this.coupe = false;
+      } catch (e) {
+        if (estReseau(e)) this.coupe = true;
+        else if (/plus partie de l.équipe/.test(String(e?.message))) { this.effacer(); if (/^#(pret|scanner|chercher|mes-entrees)/.test(location.hash)) horsEquipe(); }
+      } finally { this.envoi = false; majBandeau(); }
+    },
+  };
+  // Banner under the top bar: offline, entries waiting to be sent
+  function majBandeau() {
+    const el = $("en-bandeau");
+    if (!el) return;
+    const n = benevole() ? HL.aEnvoyer() : 0, off = benevole() && /^#(pret|scanner|chercher|mes-entrees)/.test(location.hash) && HL.deconnecte();
+    el.hidden = !off && !n;
+    el.textContent = (HL.force() ? "Mode déconnecté" : off ? "Déconnecté" : "Envoi en cours") + (n ? " · " + n + (n > 1 ? " entrées à envoyer" : " entrée à envoyer") : "");
+    const c = $("en-compteur"); if (c) c.outerHTML = pastille();
+  }
+  setInterval(() => HL.synchroniser(), 15000);
+  addEventListener("online", () => HL.synchroniser());
+
   async function pret() {
     const s = await session();
     if (s === null) { location.hash = "rejoindre"; return; }
@@ -151,12 +241,31 @@
     const b = s.billetterie;
     ecran('<section class="en-pret"><p class="en-lab">Bonjour ' + esc(s.benevole.prenom) + '</p><h1 class="en-h1">Prêt à scanner</h1>' +
       '<div class="en-ligne en-on"><div><b>' + esc(b.nom) + "</b><small>" + esc(dates(b)) + "</small></div></div>" +
+      '<div class="en-ligne" id="en-liste-etat"></div>' +
       '<div class="en-ligne"><div><b>Aujourd\'hui : ' + esc(aujourdhui()) + "</b><small>Un billet d'un autre jour sera refusé.</small></div></div>" +
+      '<p class="ba-actions"><button type="button" class="btn btn-ghost" id="en-mode"></button></p>' +
       '<p class="ba-actions"><button type="button" class="btn btn-ghost" id="en-quitter">Quitter l\'équipe</button><a class="btn btn-primary" href="#scanner" id="en-ouvrir-scanner">Ouvrir le scanner</a></p></section>', { sous: b.nom });
+    const etatListe = () => {
+      const L = HL.liste(), el = $("en-liste-etat");
+      if (!el) return;
+      el.innerHTML = L ? '<div><b>Liste des billets téléchargée</b><small>à ' + esc(heureFmt.format(new Date(L.maj)).replace(":", " h ")) + " · " + L.billets.length + (L.billets.length > 1 ? " billets" : " billet") +
+        (HL.force() ? " · pas de mise à jour en mode déconnecté" : " · mise à jour chaque minute") + '</small></div><span class="en-tag g">Prêt déconnecté</span>'
+        : "<div><b>Téléchargement de la liste des billets…</b><small>Il faut du réseau une première fois.</small></div>";
+      $("en-mode").textContent = HL.force() ? "Repasser en ligne" : "Passer en mode déconnecté";
+    };
+    etatListe();
+    HL.synchroniser({ liste: true }).then(etatListe);
+    $("en-mode").addEventListener("click", async () => {
+      const off = !HL.force();
+      HL.ecrire("force", off);
+      if (off) info("Mode déconnecté : les entrées partiront quand vous repasserez en ligne");
+      else { HL.coupe = false; await HL.synchroniser({ liste: true }); info(HL.coupe ? "Toujours pas de réseau" : "De nouveau en ligne"); }
+      etatListe(); majBandeau();
+    });
     $("en-ouvrir-scanner").addEventListener("click", () => Retour.preparer());
     $("en-quitter").addEventListener("click", () => {
       if (!confirm("Quitter l'équipe sur ce téléphone ? Il faudra le code pour revenir.")) return;
-      localStorage.removeItem(CLE_BENEVOLE); location.hash = "";
+      HL.effacer(); localStorage.removeItem(CLE_BENEVOLE); location.hash = "";
     });
   }
 
@@ -235,7 +344,13 @@
 
   let mesEntrees = null; // { entrees, passages } of this phone, refreshed after each scan
   const nouvelId = () => crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
-  const pastille = () => mesEntrees ? '<span class="pill" id="en-compteur">Vous : ' + mesEntrees.entrees + (mesEntrees.entrees > 1 ? " entrées" : " entrée") + "</span>" : "";
+  // Entries of this phone: those the server knows, plus those still waiting in the phone
+  function compte() {
+    const base = mesEntrees || HL.lire("mes", null), f = HL.file();
+    if (!base && !f.passages.length) return null;
+    return (base?.entrees || 0) + f.passages.filter(x => x.resultat === "vert").length - f.annulations.filter(id => base?.passages.some(x => x.id === id && x.resultat === "vert")).length;
+  }
+  const pastille = () => { const n = compte(); return n == null ? "" : '<span class="pill" id="en-compteur">Vous : ' + n + (n > 1 ? " entrées" : " entrée") + "</span>"; };
 
   async function scanner() {
     const s = await session();
@@ -261,7 +376,8 @@
       if (m) m.textContent = e?.name === "NotAllowedError" ? "La caméra n'est pas autorisée : autorisez-la dans les réglages du navigateur, ou recherchez le nom du participant."
         : "Caméra indisponible : recherchez le nom du participant, ou tapez le code du billet.";
     }
-    if (!mesEntrees) bapi.entreesMesEntrees(s.jeton).then(r => { mesEntrees = r; const c = $("en-compteur"); if (c) c.outerHTML = pastille(); else document.querySelector(".en-scan-tete")?.insertAdjacentHTML("beforeend", pastille()); }).catch(() => {});
+    majBandeau();
+    if (!mesEntrees && !HL.deconnecte()) bapi.entreesMesEntrees(s.jeton).then(r => { mesEntrees = r; const c = $("en-compteur"); if (c) c.outerHTML = pastille(); else document.querySelector(".en-scan-tete")?.insertAdjacentHTML("beforeend", pastille()); }).catch(() => {});
   }
 
   // A scan (qr), a typed short code (code) or a ticket chosen in the search (participant): the server decides
@@ -270,12 +386,41 @@
     const s = benevole();
     if (!s || enCours) return;
     enCours = true; Scanner.pause = true;
+    const id = nouvelId();
     try {
-      const r = await bapi.entreesPasser(s.jeton, { id: nouvelId(), ...p });
+      let r = null;
+      if (!HL.deconnecte()) {
+        try {
+          r = await delai(bapi.entreesPasser(s.jeton, { id, ...p }));
+          HL.coupe = false;
+          if (r.billet && r.resultat === "vert") HL.marquer(r.billet.id, r.le, s.benevole.prenom);
+        } catch (e) { if (!estReseau(e)) throw e; HL.coupe = true; }
+      }
+      if (!r) r = await HL.decider({ id, ...p }, s);
+      if (!r) { Scanner.pause = false; majBandeau(); return erreur("Pas de réseau, et la liste des billets n'est pas encore dans ce téléphone : cherchez le nom plus tard."); }
       resultat(r, p);
-      bapi.entreesMesEntrees(s.jeton).then(m => { mesEntrees = m; const c = $("en-compteur"); if (c) c.outerHTML = pastille(); }).catch(() => {});
+      if (r.hors_ligne) majBandeau();
+      else bapi.entreesMesEntrees(s.jeton).then(m => { mesEntrees = m; HL.ecrire("mes", m); const c = $("en-compteur"); if (c) c.outerHTML = pastille(); }).catch(() => {});
     } catch (e) { Scanner.pause = false; erreurBenevole(e); }
     finally { enCours = false; }
+  }
+  // Cancels an entry of mine: still waiting in the phone, sent at once, or kept to be sent
+  async function annulerEntree(id, participant) {
+    const s = benevole(), f = HL.file(), i = f.passages.findIndex(x => x.id === id);
+    if (i >= 0) {
+      const [x] = f.passages.splice(i, 1);
+      HL.ecrire("file", f);
+      if (x.resultat === "vert") HL.marquer(x.participant, null);
+      majBandeau();
+      return;
+    }
+    if (!HL.deconnecte()) {
+      try { await delai(bapi.entreesAnnuler(s.jeton, id)); if (participant) HL.marquer(participant, null); mesEntrees = null; return; }
+      catch (e) { if (!estReseau(e)) throw e; HL.coupe = true; }
+    }
+    f.annulations.push(id); HL.ecrire("file", f);
+    if (participant) HL.marquer(participant, null);
+    majBandeau();
   }
 
   const RAISONS = {
@@ -335,7 +480,7 @@
     if (annuler) {
       setTimeout(() => { if (annuler.isConnected) annuler.hidden = true; }, 10000);
       annuler.addEventListener("click", async () => {
-        try { await bapi.entreesAnnuler(benevole().jeton, r.id); info("Entrée annulée"); fermer(); mesEntrees = null; }
+        try { await annulerEntree(r.id, b?.id); info("Entrée annulée"); fermer(); }
         catch (e) { erreurBenevole(e); }
       });
     }
@@ -374,10 +519,23 @@
       attente = setTimeout(async () => {
         const k = ++n, texte = q.value.trim();
         if (texte.length < 2) return dessiner([]);
-        try { const r = await bapi.entreesChercher(s.jeton, texte); if (k === n) dessiner(r); } catch (e) { erreurBenevole(e); }
+        let r = null;
+        if (!HL.deconnecte()) {
+          try { r = await delai(bapi.entreesChercher(s.jeton, texte)); }
+          catch (e) { if (!estReseau(e)) return erreurBenevole(e); HL.coupe = true; majBandeau(); }
+        }
+        if (!r) r = chercherDansLaListe(texte);
+        if (k === n) dessiner(r);
       }, 250);
     });
     $("en-faire-entrer").addEventListener("click", () => { if (choisi) passer({ participant: choisi.id }); });
+  }
+
+  // Same search as billet_entrees_chercher, in the list kept in the phone
+  function chercherDansLaListe(texte) {
+    const q = plat(texte.trim()), chiffres = q.replace(/\D/g, "");
+    return (HL.liste()?.billets || []).filter(b => b.etat !== "en_attente" && ([b.prenom + " " + b.nom, b.nom + " " + b.prenom, b.payeur].some(n => plat(n).includes(q)) || (chiffres && String(b.numero) === chiffres)))
+      .sort((a, b) => (a.nom + " " + a.prenom).localeCompare(b.nom + " " + b.prenom)).slice(0, 30);
   }
 
   // What I let in (only mine); a touch cancels an entry
@@ -385,18 +543,25 @@
     const s = await session();
     if (s === null) { location.hash = "rejoindre"; return; }
     if (s === false) return horsEquipe();
-    try { mesEntrees = await bapi.entreesMesEntrees(s.jeton); } catch (e) { return erreurBenevole(e); }
-    const lignes = mesEntrees.passages.filter(x => ["vert", "laisse"].includes(x.resultat));
-    ecran('<h1 class="en-h1">Mes entrées</h1><p><span class="en-kpi">' + mesEntrees.entrees + "</span> " + (mesEntrees.entrees > 1 ? "billets validés" : "billet validé") + " par vous</p>" +
+    if (!HL.deconnecte()) {
+      try { mesEntrees = await delai(bapi.entreesMesEntrees(s.jeton)); HL.ecrire("mes", mesEntrees); }
+      catch (e) { if (!estReseau(e)) return erreurBenevole(e); HL.coupe = true; }
+    }
+    // Waiting in the phone first, then what the server knows
+    const f = HL.file(), base = mesEntrees || HL.lire("mes", { entrees: 0, passages: [] });
+    const lignes = [...f.passages.map(x => ({ ...x, attente: true })).reverse(), ...base.passages.map(x => ({ ...x, annule: x.annule || f.annulations.includes(x.id) }))]
+      .filter(x => ["vert", "laisse"].includes(x.resultat));
+    const total = compte() || 0;
+    ecran('<h1 class="en-h1">Mes entrées</h1><p><span class="en-kpi">' + total + "</span> " + (total > 1 ? "billets validés" : "billet validé") + " par vous</p>" +
       (lignes.length ? '<ul class="en-liste en-fil">' + lignes.map(x => "<li><button type=\"button\" class=\"en-ligne en-entree\" data-id=\"" + esc(x.id) + '"' + (x.annule ? " disabled" : "") + "><div><b>" + esc((x.prenom || "") + " " + (x.nom || "")) + "</b><small>" +
-        esc([heureFmt.format(new Date(x.le)).replace(":", " h "), x.resultat === "laisse" ? "" : x.mode === "recherche" ? "à la main" : x.mode === "code" ? "code tapé" : "", x.resultat === "laisse" ? "laissé entrer (orange)" : "", ...x.options].filter(Boolean).join(" · ")) +
+        esc([heureFmt.format(new Date(x.le)).replace(":", " h "), x.resultat === "laisse" ? "" : x.mode === "recherche" ? "à la main" : x.mode === "code" ? "code tapé" : "", x.resultat === "laisse" ? "laissé entrer (orange)" : "", x.attente ? "à envoyer" : "", ...x.options].filter(Boolean).join(" · ")) +
         "</small></div>" + (x.annule ? '<span class="en-tag n">Annulée</span>' : "") + "</button></li>").join("") + "</ul><p class=\"en-aide\">Touchez une entrée pour l'annuler en cas d'erreur.</p>"
         : '<p class="en-aide">Aucune entrée validée pour l\'instant.</p>') +
       '<p class="ba-actions"><a class="btn btn-primary" href="#scanner">Retour au scanner</a></p>', { sous: s.billetterie.nom, retour: "#scanner" });
     document.querySelectorAll(".en-entree:not([disabled])").forEach(bt => bt.addEventListener("click", async () => {
-      const x = mesEntrees.passages.find(y => y.id === bt.dataset.id);
+      const x = lignes.find(y => y.id === bt.dataset.id);
       if (!confirm("Annuler l'entrée de " + x.prenom + " " + x.nom + " ? Son billet pourra de nouveau être scanné.")) return;
-      try { await bapi.entreesAnnuler(s.jeton, x.id); info("Entrée annulée"); entreesDuTelephone(); } catch (e) { erreurBenevole(e); }
+      try { await annulerEntree(x.id, x.participant); info("Entrée annulée"); entreesDuTelephone(); } catch (e) { erreurBenevole(e); }
     }));
   }
 
@@ -493,6 +658,8 @@
       erreur(e);
     }
   }
+  // Installable app that opens without network (published site only, not from a file)
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => {});
   addEventListener("hashchange", route);
   bapi.onAuth(email => {
     if (email === moi) return;

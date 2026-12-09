@@ -101,5 +101,8 @@ window.makeBilletApi = function () {
     entreesAnnuler: (jeton, passage) => rpc("billet_entrees_annuler", { p_jeton: jeton, p_passage: passage }),
     entreesMesEntrees: jeton => rpc("billet_entrees_mes_entrees", { p_jeton: jeton }),
     entreesChercher: (jeton, texte) => rpc("billet_entrees_chercher", { p_jeton: jeton, p_texte: texte }),
+    // Mode déconnecté : liste des billets (empreintes des QR et des codes), puis envoi des passages décidés sans réseau
+    entreesListe: jeton => rpc("billet_entrees_liste", { p_jeton: jeton }),
+    entreesEnvoyer: (jeton, p) => rpc("billet_entrees_envoyer", { p_jeton: jeton, p }),
   };
 };

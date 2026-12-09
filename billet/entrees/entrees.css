@@ -88,3 +88,8 @@ body.en-noir #en-main { max-width: none; padding: 0; }
 .en-res .en-annuler { background: transparent; color: #fff; border: 1.5px solid #fff; }
 .en-res .btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .en-res .en-annuler[hidden] { display: none; }
+/* Offline: banner under the top bar */
+.en-bandeau { position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 4; margin: 0; padding: 8px 16px; background: #fff1e0; color: #7a4300; font: 600 13px/1.3 Montserrat, sans-serif; text-align: center; }
+.en-bandeau[hidden] { display: none; }
+body.en-noir .en-scan { height: calc(100dvh - 56px - env(safe-area-inset-top) - var(--bandeau, 0px)); }
+body.en-noir:has(.en-bandeau:not([hidden])) { --bandeau: 33px; }

@@ -545,16 +545,58 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
     },
     // Comme billet_entrees_benevole
     async entreesBenevole(jeton) {
-      log("entreesBenevole");
+      log("entreesBenevole"); reseau();
       const v = jeton && String(jeton).length >= 32 ? S.benevoles.find(x => x.jeton === jeton && !x.retire_le) : null;
       const b = v && S.billetteries.find(x => x.id === v.billetterie_id);
       if (!b || !S.controles.some(k => k.billetterie_id === b.id && !k.ferme_le) || !dansLesDates(b)) return null;
       v.vu_le = new Date().toISOString();
       return { benevole: { id: v.id, prenom: v.prenom }, billetterie: evtBenevole(b) };
     },
+    // Comme billet_entrees_liste
+    async entreesListe(jeton) {
+      log("entreesListe"); reseau();
+      const v = benevoleActif(jeton);
+      v.vu_le = new Date().toISOString();
+      const billets = [];
+      for (const p of S.participants) {
+        const c = S.commandes.find(x => x.id === p.commande_id);
+        if (!c || c.billetterie_id !== v.billetterie_id || (p.etat === "en_attente" && !(c.etat === "en_attente" && t(c.expire_le) > now()))) continue;
+        billets.push({ ...billetVu(p.id), h: await sha256(p.code_qr), c: await sha256(p.code_court),
+          periodes: datesDuTarif(p.tarif_id).sort((a, b) => t(a.debut) - t(b.debut)).map(d => [jourParis(d.debut), jourParis(d.fin || d.debut)]) });
+      }
+      return { maj: new Date().toISOString(), billets };
+    },
+    // Comme billet_entrees_envoyer
+    async entreesEnvoyer(jeton, p) {
+      log("entreesEnvoyer", p); reseau();
+      const v = benevoleActif(jeton);
+      v.vu_le = new Date().toISOString();
+      let n = 0, nd = 0;
+      for (const e of p.passages || []) {
+        if (S.passages.some(y => y.id === e.id) || !["vert", "orange", "laisse", "rouge"].includes(e.resultat)) continue;
+        const le = new Date(Math.min(Math.max(t(e.le) || now(), now() - 3 * 864e5), now())).toISOString();
+        const pa = S.participants.find(x => x.id === e.participant && S.commandes.find(c => c.id === x.commande_id)?.billetterie_id === v.billetterie_id);
+        let doublon = false;
+        if (pa && ["vert", "laisse"].includes(e.resultat)) {
+          if (!pa.controle_le) Object.assign(pa, { controle_le: le, controle_par: v.prenom });
+          else if (e.resultat === "vert") { doublon = true; nd++; }
+        }
+        S.passages.push({ id: e.id, billetterie_id: v.billetterie_id, participant_id: pa?.id || null, benevole_id: v.id, par: v.prenom, le, resultat: e.resultat,
+          raison: e.raison || null, mode: ["scan", "code", "recherche"].includes(e.mode) ? e.mode : "scan", hors_ligne: true, doublon, annule_le: null });
+        n++;
+      }
+      for (const id of p.annulations || []) {
+        const x = S.passages.find(y => y.id === id && y.benevole_id === v.id && ["vert", "laisse"].includes(y.resultat) && !y.annule_le);
+        if (!x) continue;
+        Object.assign(x, { annule_le: new Date().toISOString(), annule_par: v.prenom });
+        if (x.resultat === "vert" && !S.passages.some(y => y.participant_id === x.participant_id && y.resultat === "vert" && !y.annule_le))
+          Object.assign(S.participants.find(pp => pp.id === x.participant_id), { controle_le: null, controle_par: null });
+      }
+      return { recus: n, doublons: nd };
+    },
     // Comme billet_entrees_passer
     async entreesPasser(jeton, p) {
-      log("entreesPasser", p);
+      log("entreesPasser", p); reseau();
       const v = benevoleActif(jeton);
       const ancien = S.passages.find(x => x.id === p.id);
       if (ancien) { if (ancien.benevole_id !== v.id) throw new Error("Passage inconnu."); return reponsePassage(ancien); }
@@ -578,7 +620,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       return { ...reponsePassage(x), autre_evenement: autre, deja };
     },
     async entreesAnnuler(jeton, passage) {
-      log("entreesAnnuler", passage);
+      log("entreesAnnuler", passage); reseau();
       const v = benevoleActif(jeton);
       const x = S.passages.find(y => y.id === passage && y.benevole_id === v.id && ["vert", "laisse"].includes(y.resultat) && !y.annule_le);
       if (!x) throw new Error("Cette entrée ne peut pas être annulée.");
@@ -588,16 +630,16 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       return reponsePassage(x);
     },
     async entreesMesEntrees(jeton) {
-      log("entreesMesEntrees");
+      log("entreesMesEntrees"); reseau();
       const v = benevoleActif(jeton);
       const miens = S.passages.filter(x => x.benevole_id === v.id).sort((a, b) => t(b.le) - t(a.le)).slice(0, 300);
       return JSON.parse(JSON.stringify({ entrees: miens.filter(x => x.resultat === "vert" && !x.annule_le).length,
         passages: miens.map(x => { const pp = S.participants.find(y => y.id === x.participant_id);
-          return { id: x.id, le: x.le, resultat: x.resultat, raison: x.raison, mode: x.mode, annule: !!x.annule_le, prenom: pp?.prenom || null, nom: pp?.nom || null,
+          return { id: x.id, le: x.le, resultat: x.resultat, raison: x.raison, mode: x.mode, annule: !!x.annule_le, participant: x.participant_id, prenom: pp?.prenom || null, nom: pp?.nom || null,
             options: pp ? S.options_choisies.filter(oc => oc.participant_id === pp.id).map(oc => S.options.find(o => o.id === oc.option_id)?.nom) : [] }; }) }));
     },
     async entreesChercher(jeton, texte) {
-      log("entreesChercher", texte);
+      log("entreesChercher", texte); reseau();
       const v = benevoleActif(jeton);
       const q = plat(String(texte || "").trim());
       if (q.length < 2) return [];
@@ -609,6 +651,9 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       }).sort((a, b) => (a.nom + " " + a.prenom).localeCompare(b.nom + " " + b.prenom)).slice(0, 30).map(p => billetVu(p.id));
     },
   };
+  // Network cut (tests of the offline mode: S.horsReseau = true): like fetch without network
+  function reseau() { if (S.horsReseau) throw new TypeError("Failed to fetch"); }
+  async function sha256(texte) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texte)))].map(b => b.toString(16).padStart(2, "0")).join(""); }
   // Comme billet.benevole_actif, billet.valable_aujourdhui, billet.billet_vu, billet.reponse_passage, billet.plat
   function benevoleActif(jeton) {
     const v = jeton && String(jeton).length >= 32 ? S.benevoles.find(x => x.jeton === jeton && !x.retire_le) : null;

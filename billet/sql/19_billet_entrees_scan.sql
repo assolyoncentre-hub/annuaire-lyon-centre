@@ -146,7 +146,7 @@ begin
   return jsonb_build_object(
     'entrees', (select count(*) from billet.passages x where x.benevole_id = v.id and x.resultat = 'vert' and x.annule_le is null),
     'passages', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'le', x.le, 'resultat', x.resultat, 'raison', x.raison, 'mode', x.mode,
-        'annule', x.annule_le is not null, 'prenom', pp.prenom, 'nom', pp.nom,
+        'annule', x.annule_le is not null, 'participant', x.participant_id, 'prenom', pp.prenom, 'nom', pp.nom,
         'options', (select coalesce(jsonb_agg(o.nom order by o.ordre, o.nom), '[]'::jsonb) from billet.options_choisies oc join billet.options o on o.id = oc.option_id where oc.participant_id = pp.id)
       ) order by x.le desc)
       from (select * from billet.passages y where y.benevole_id = v.id order by y.le desc limit 300) x

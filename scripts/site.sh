@@ -17,10 +17,10 @@ rm -f "$dest/billet/fake-api.js"
 # [module billet] Application « Entrées » (contrôle des entrées) : billet/entrees/ publiée à …/entrees/, chemins corrigés
 mkdir -p "$dest/entrees"
 cp "$src"/billet/entrees/* "$dest/entrees/"
-perl -pi -e 's#"\.\./\.\./#"__RACINE__/#g; s#"\.\./(billet\.css|api\.js|qrcode-generator\.js|icones\.js|jsqr\.js)#"../billet/$1#g; s#"__RACINE__/#"../#g' "$dest/entrees/index.html" "$dest/entrees/manifest.webmanifest"
+perl -pi -e 's#"\.\./\.\./#"__RACINE__/#g; s#"\.\./(billet\.css|api\.js|qrcode-generator\.js|icones\.js|jsqr\.js|demo\.js)#"../billet/$1#g; s#"__RACINE__/#"../#g' "$dest/entrees/index.html" "$dest/entrees/manifest.webmanifest" "$dest/entrees/sw.js"
 # Numéro de version dans les liens des scripts : le navigateur recharge les fichiers à chaque déploiement
 # (perl plutôt que sed -i, dont la syntaxe diffère entre Linux et macOS : le script tourne aussi sur un Mac)
-perl -pi -e "s/__VERSION__/$version/g" "$dest"/*.html "$dest"/billet/*.html "$dest"/entrees/*.html
+perl -pi -e "s/__VERSION__/$version/g" "$dest"/*.html "$dest"/billet/*.html "$dest"/entrees/*.html "$dest"/entrees/sw.js
 
 if [ "$demo" = demo ]; then
   {
