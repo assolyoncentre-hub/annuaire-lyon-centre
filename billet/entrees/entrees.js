@@ -45,6 +45,8 @@
   // ——— Mise en page ———
   function ecran(html, { sous = "", retour = null } = {}) {
     clearInterval(minuterie); minuterie = null;
+    Scanner.arreter(); document.body.classList.remove("en-noir");
+    document.getElementById("en-res")?.remove(); setPageInerte(false);
     $("en-sous").textContent = sous;
     $("en-retour").hidden = !retour;
     if (retour) $("en-retour").href = retour;
@@ -117,28 +119,285 @@
       finally { if ($("en-commencer")) $("en-commencer").disabled = false; }
     });
   }
-  async function pret() {
+  // The volunteer session kept in the phone, checked with the server (null: left the team)
+  async function session() {
     let s = benevole();
-    if (!s) { location.hash = "rejoindre"; return; }
+    if (!s) return null;
     try {
       const r = await bapi.entreesBenevole(s.jeton);
-      if (!r) {
-        localStorage.removeItem(CLE_BENEVOLE);
-        ecran('<section class="en-carte"><h1 class="en-h1">Vous ne faites plus partie de l\'équipe</h1><p>Le contrôle des entrées est fermé, ou l\'organisateur vous a retiré de l\'équipe.</p>' +
-          '<p class="ba-actions"><a class="btn btn-primary" href="#rejoindre">Rejoindre avec un code</a></p></section>', { retour: "#" });
-        return;
-      }
+      if (!r) { localStorage.removeItem(CLE_BENEVOLE); return false; }
       s = { ...s, ...r }; localStorage.setItem(CLE_BENEVOLE, JSON.stringify(s));
     } catch { /* offline: we keep what the phone knows */ }
+    return s;
+  }
+  function horsEquipe() {
+    localStorage.removeItem(CLE_BENEVOLE);
+    Scanner.arreter();
+    ecran('<section class="en-carte"><h1 class="en-h1">Vous ne faites plus partie de l\'équipe</h1><p>Le contrôle des entrées est fermé, ou l\'organisateur vous a retiré de l\'équipe.</p>' +
+      '<p class="ba-actions"><a class="btn btn-primary" href="#rejoindre">Rejoindre avec un code</a></p></section>', { retour: "#" });
+  }
+  // Errors of a volunteer call: out of the team, or no network
+  function erreurBenevole(e) {
+    if (/plus partie de l.équipe/.test(String(e?.message))) return horsEquipe();
+    erreur("Pas de réseau : rien n'a été noté. Réessayez dans un instant.");
+  }
+  const aujourdhui = () => new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", timeZone: TZ }).format(new Date());
+  const majuscule = t => t.charAt(0).toUpperCase() + t.slice(1);
+
+  async function pret() {
+    const s = await session();
+    if (s === null) { location.hash = "rejoindre"; return; }
+    if (s === false) return horsEquipe();
     const b = s.billetterie;
     ecran('<section class="en-pret"><p class="en-lab">Bonjour ' + esc(s.benevole.prenom) + '</p><h1 class="en-h1">Prêt à scanner</h1>' +
       '<div class="en-ligne en-on"><div><b>' + esc(b.nom) + "</b><small>" + esc(dates(b)) + "</small></div></div>" +
-      '<p class="en-aide">Le scanner arrive dans la prochaine version de l\'application.</p>' +
-      '<p class="ba-actions"><button type="button" class="btn btn-ghost" id="en-quitter">Quitter l\'équipe</button></p></section>', { sous: b.nom });
+      '<div class="en-ligne"><div><b>Aujourd\'hui : ' + esc(aujourdhui()) + "</b><small>Un billet d'un autre jour sera refusé.</small></div></div>" +
+      '<p class="ba-actions"><button type="button" class="btn btn-ghost" id="en-quitter">Quitter l\'équipe</button><a class="btn btn-primary" href="#scanner" id="en-ouvrir-scanner">Ouvrir le scanner</a></p></section>', { sous: b.nom });
+    $("en-ouvrir-scanner").addEventListener("click", () => Retour.preparer());
     $("en-quitter").addEventListener("click", () => {
       if (!confirm("Quitter l'équipe sur ce téléphone ? Il faudra le code pour revenir.")) return;
       localStorage.removeItem(CLE_BENEVOLE); location.hash = "";
     });
+  }
+
+  // ——— Camera: BarcodeDetector where the browser has it, jsQR otherwise (Safari on iPhone) ———
+  const Scanner = {
+    flux: null, piste: null, actif: false, dernier: { texte: "", t: 0 }, verrou: null,
+    async demarrer(video, onLu) {
+      this.arreter();
+      this.actif = true;
+      this.flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
+      if (!this.actif) { this.arreter(); return; }
+      this.piste = this.flux.getVideoTracks()[0];
+      video.srcObject = this.flux;
+      await video.play().catch(() => {});
+      try { this.verrou = await navigator.wakeLock?.request("screen"); } catch { /* not allowed */ }
+      let lire;
+      if ("BarcodeDetector" in window && (await window.BarcodeDetector.getSupportedFormats().catch(() => [])).includes("qr_code")) {
+        const d = new window.BarcodeDetector({ formats: ["qr_code"] });
+        lire = async () => (await d.detect(video))[0]?.rawValue;
+      } else {
+        await chargerJsqr();
+        const toile = document.createElement("canvas"), ctx = toile.getContext("2d", { willReadFrequently: true });
+        lire = async () => {
+          const w = video.videoWidth, h = video.videoHeight;
+          if (!w) return null;
+          const k = Math.min(1, 720 / Math.max(w, h));
+          toile.width = Math.round(w * k); toile.height = Math.round(h * k);
+          ctx.drawImage(video, 0, 0, toile.width, toile.height);
+          return window.jsQR(ctx.getImageData(0, 0, toile.width, toile.height).data, toile.width, toile.height, { inversionAttempts: "dontInvert" })?.data;
+        };
+      }
+      const tour = async () => {
+        if (!this.actif) return;
+        if (!this.pause && video.readyState >= 2) {
+          try {
+            const texte = await lire();
+            // The same QR stays in front of the camera: read once
+            if (texte && (texte !== this.dernier.texte || Date.now() - this.dernier.t > 3000)) { this.dernier = { texte, t: Date.now() }; onLu(texte); }
+            else if (texte) this.dernier.t = Date.now();
+          } catch { /* frame not ready */ }
+        }
+        setTimeout(tour, 120);
+      };
+      tour();
+    },
+    lampe() { return !!this.piste?.getCapabilities?.().torch; },
+    async allumer(on) { await this.piste.applyConstraints({ advanced: [{ torch: on }] }); },
+    arreter() {
+      this.actif = false; this.pause = false;
+      this.flux?.getTracks().forEach(t => t.stop());
+      this.flux = null; this.piste = null;
+      this.verrou?.release?.().catch(() => {}); this.verrou = null;
+    },
+  };
+  let jsqrPromesse = null;
+  const chargerJsqr = () => jsqrPromesse ||= new Promise((ok, ko) => {
+    const sc = document.createElement("script");
+    sc.src = document.querySelector("script[data-jsqr]").dataset.jsqr;
+    sc.onload = ok; sc.onerror = () => { jsqrPromesse = null; ko(new Error("Lecteur de QR indisponible.")); };
+    document.head.append(sc);
+  });
+
+  // Sound and vibration of a result (sound prepared on the click that opens the scanner)
+  const Retour = {
+    audio: null,
+    preparer() { try { this.audio ||= new (window.AudioContext || window.webkitAudioContext)(); this.audio.resume?.(); } catch { /* no sound */ } },
+    jouer(type) {
+      navigator.vibrate?.(type === "vert" ? 80 : type === "rouge" ? [250, 80, 250] : [60, 60, 60]);
+      if (!this.audio) return;
+      const o = this.audio.createOscillator(), g = this.audio.createGain(), t0 = this.audio.currentTime;
+      o.frequency.value = type === "vert" ? 880 : type === "rouge" ? 220 : 520;
+      g.gain.setValueAtTime(0.15, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + (type === "rouge" ? 0.45 : 0.18));
+      o.connect(g).connect(this.audio.destination); o.start(t0); o.stop(t0 + 0.5);
+    },
+  };
+
+  let mesEntrees = null; // { entrees, passages } of this phone, refreshed after each scan
+  const nouvelId = () => crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+  const pastille = () => mesEntrees ? '<span class="pill" id="en-compteur">Vous : ' + mesEntrees.entrees + (mesEntrees.entrees > 1 ? " entrées" : " entrée") + "</span>" : "";
+
+  async function scanner() {
+    const s = await session();
+    if (s === null) { location.hash = "rejoindre"; return; }
+    if (s === false) return horsEquipe();
+    ecran('<section class="en-scan" aria-label="Scanner">' +
+      '<div class="en-scan-tete"><span>' + esc(majuscule(aujourdhui())) + "</span>" + pastille() + "</div>" +
+      '<div class="en-camera"><video id="en-video" playsinline muted aria-label="Image de la caméra"></video><div class="en-cadre" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+      '<p class="en-camera-msg" id="en-camera-msg">Ouverture de la caméra…</p></div>' +
+      '<nav class="en-scan-bas" aria-label="Actions"><a href="#chercher">Rechercher un nom</a><button type="button" id="en-lampe" hidden aria-pressed="false">Lampe</button><a href="#mes-entrees">Mes entrées</a></nav></section>',
+      { sous: s.billetterie.nom, retour: "#pret" });
+    document.body.classList.add("en-noir");
+    window.__entreesLu = texte => passer({ qr: texte }); // also used by the tests (no camera there)
+    try {
+      await Scanner.demarrer($("en-video"), texte => passer({ qr: texte }));
+      $("en-camera-msg").textContent = "Placez le QR du billet dans le cadre.";
+      if (Scanner.lampe()) {
+        const l = $("en-lampe"); l.hidden = false;
+        l.addEventListener("click", async () => { const on = l.getAttribute("aria-pressed") !== "true"; try { await Scanner.allumer(on); l.setAttribute("aria-pressed", String(on)); } catch { /* ignored */ } });
+      }
+    } catch (e) {
+      const m = $("en-camera-msg");
+      if (m) m.textContent = e?.name === "NotAllowedError" ? "La caméra n'est pas autorisée : autorisez-la dans les réglages du navigateur, ou recherchez le nom du participant."
+        : "Caméra indisponible : recherchez le nom du participant, ou tapez le code du billet.";
+    }
+    if (!mesEntrees) bapi.entreesMesEntrees(s.jeton).then(r => { mesEntrees = r; const c = $("en-compteur"); if (c) c.outerHTML = pastille(); else document.querySelector(".en-scan-tete")?.insertAdjacentHTML("beforeend", pastille()); }).catch(() => {});
+  }
+
+  // A scan (qr), a typed short code (code) or a ticket chosen in the search (participant): the server decides
+  let enCours = false;
+  async function passer(p) {
+    const s = benevole();
+    if (!s || enCours) return;
+    enCours = true; Scanner.pause = true;
+    try {
+      const r = await bapi.entreesPasser(s.jeton, { id: nouvelId(), ...p });
+      resultat(r, p);
+      bapi.entreesMesEntrees(s.jeton).then(m => { mesEntrees = m; const c = $("en-compteur"); if (c) c.outerHTML = pastille(); }).catch(() => {});
+    } catch (e) { Scanner.pause = false; erreurBenevole(e); }
+    finally { enCours = false; }
+  }
+
+  const RAISONS = {
+    inconnu: ["Billet inconnu", "Ce QR n'est pas un billet de la paroisse. Cherchez le nom du participant."],
+    autre_evenement: ["Autre événement", ""],
+    annule: ["Billet annulé", "Ce billet a été annulé ou remboursé. Orientez la personne vers l'accueil."],
+    non_paye: ["Paiement non terminé", "La commande n'a pas été payée. Orientez la personne vers l'accueil."],
+    autre_jour: ["Pas pour aujourd'hui", ""],
+  };
+  const jourHeure = d => { const x = new Date(d); return (jourParis(x) === jourParis(Date.now()) ? "aujourd'hui" : new Intl.DateTimeFormat("fr-FR", { weekday: "long", timeZone: TZ }).format(x)) + " à " + heureFmt.format(x).replace(":", " h "); };
+  const options = b => b.options.length ? '<div class="en-or">' + b.options.map(o => (o.icone && window.billetIcones ? billetIcones.svg(o.icone) : "") + "<span>" + esc(o.nom) + "</span>").join("") + "</div>" : "";
+
+  function resultat(r, p) {
+    const b = r.billet, type = r.resultat === "laisse" ? "vert" : r.resultat;
+    const cls = { vert: "ok", orange: "warn", rouge: "ko" }[type];
+    const icone = { vert: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', orange: '<path d="M12 6v8"/><circle cx="12" cy="18.5" r=".6" fill="#fff"/>', rouge: '<path d="M6 6l12 12M18 6L6 18"/>' }[type];
+    let titre, texte = "", boutons;
+    const formule = b ? [b.formule, b.tarif].filter(Boolean).join(" · ") : "";
+    if (r.resultat === "vert" || r.resultat === "laisse") {
+      titre = r.resultat === "vert" ? "Valide" : "Entrée notée";
+      texte = (r.resultat === "vert" ? "Entrée notée à " : "Laissé entrer à ") + heureFmt.format(new Date(r.le)).replace(":", " h ") + (r.resultat === "vert" ? " · remettre le badge" : "");
+      boutons = '<button type="button" class="btn en-annuler" id="en-annuler">Annuler cette entrée</button><button type="button" class="btn en-suivant" id="en-suivant">Scanner le suivant</button>';
+    } else if (r.resultat === "orange") {
+      titre = "Déjà entré";
+      texte = r.deja?.le ? "<b>Entré " + esc(jourHeure(r.deja.le)) + "</b>" + (r.deja.par ? "<br>validé par " + esc(r.deja.par) : "") : "";
+      boutons = '<button type="button" class="btn en-annuler" id="en-laisser">Laisser entrer quand même</button><button type="button" class="btn en-suivant" id="en-suivant">Refuser et scanner le suivant</button>';
+    } else {
+      const [t, x] = RAISONS[r.raison] || RAISONS.inconnu;
+      titre = t;
+      texte = r.raison === "autre_evenement" ? "Billet pour « " + esc(r.autre_evenement || "un autre événement") + " », pas pour cet événement."
+        : r.raison === "autre_jour" ? "Billet <b>" + esc(b?.formule || b?.tarif || "") + "</b>" + (b?.jours?.length ? "<br>Valable : " + esc(b.jours.join(", ")) : "") : esc(x);
+      boutons = '<button type="button" class="btn en-suivant" id="en-suivant">Scanner le suivant</button>';
+    }
+    const html = '<div class="en-res ' + cls + '" id="en-res" role="alertdialog" aria-modal="true" aria-labelledby="en-res-titre" aria-describedby="en-res-texte">' +
+      '<div class="en-res-ic"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icone + "</svg></div>" +
+      '<p class="en-res-titre" id="en-res-titre">' + esc(titre) + "</p>" +
+      (b ? '<p class="en-res-nom">' + esc(b.prenom + " " + b.nom) + "</p>" + (formule ? '<p class="en-res-meta">' + esc(formule) + "</p>" : "") : "") +
+      (type === "vert" && b ? options(b) : "") +
+      '<p class="en-res-meta" id="en-res-texte">' + texte + "</p>" +
+      '<div class="en-res-boutons">' + boutons + "</div></div>";
+    document.getElementById("en-res")?.remove();
+    document.body.insertAdjacentHTML("beforeend", html);
+    setPageInerte(true);
+    Retour.jouer(type);
+    const fermer = () => {
+      document.getElementById("en-res")?.remove(); setPageInerte(false);
+      if (location.hash !== "#scanner") location.hash = "scanner"; else Scanner.pause = false;
+    };
+    $("en-suivant").addEventListener("click", fermer);
+    $("en-suivant").focus();
+    $("en-laisser")?.addEventListener("click", async () => {
+      document.getElementById("en-res")?.remove(); setPageInerte(false);
+      await passer({ participant: b.id, laisser: true });
+    });
+    // « Annuler cette entrée » stays a few seconds, then « Mes entrées » takes over
+    const annuler = $("en-annuler");
+    if (annuler) {
+      setTimeout(() => { if (annuler.isConnected) annuler.hidden = true; }, 10000);
+      annuler.addEventListener("click", async () => {
+        try { await bapi.entreesAnnuler(benevole().jeton, r.id); info("Entrée annulée"); fermer(); mesEntrees = null; }
+        catch (e) { erreurBenevole(e); }
+      });
+    }
+  }
+  function setPageInerte(on) { for (const el of [document.querySelector(".en-barre"), $("en-main")]) el.inert = on; }
+
+  // Forgotten ticket: search by name, payer, order number or short code, then let in by hand
+  async function chercher() {
+    const s = await session();
+    if (s === null) { location.hash = "rejoindre"; return; }
+    if (s === false) return horsEquipe();
+    ecran('<h1 class="en-h1">Rechercher</h1><div class="field"><label for="en-q">Nom, n° de commande ou code du billet</label><input id="en-q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>' +
+      '<ul class="en-liste" id="en-resultats" aria-live="polite"></ul><p class="en-aide" id="en-q-aide">Recherche aussi par nom du payeur.</p>' +
+      '<div class="en-bas" id="en-bas" hidden><button type="button" class="btn btn-primary" id="en-faire-entrer"></button></div>', { sous: s.billetterie.nom, retour: "#scanner" });
+    let choisi = null, n = 0;
+    const q = $("en-q"), liste = $("en-resultats");
+    q.focus();
+    const dessiner = billets => {
+      choisi = null; $("en-bas").hidden = true;
+      liste.innerHTML = billets.map(b => {
+        const etat = ["annule", "rembourse"].includes(b.etat) ? '<span class="en-tag k">Annulé</span>' : b.entre_le ? '<span class="en-tag n">Entré ' + esc(heureFmt.format(new Date(b.entre_le)).replace(":", " h ")) + "</span>" : '<span class="en-tag g">Faire entrer</span>';
+        return '<li><button type="button" class="en-ligne en-choix" data-id="' + esc(b.id) + '"' + (["annule", "rembourse"].includes(b.etat) ? " disabled" : "") + '><div><b>' + esc(b.prenom + " " + b.nom) + "</b><small>" +
+          esc([[b.formule, b.tarif].filter(Boolean).join(" · "), "cde " + b.numero, b.payeur !== b.prenom + " " + b.nom ? "payée par " + b.payeur : ""].filter(Boolean).join(" · ")) + "</small></div>" + etat + "</button></li>";
+      }).join("");
+      $("en-q-aide").textContent = q.value.trim().length < 2 ? "Recherche aussi par nom du payeur." : billets.length ? "" : "Aucun billet ne correspond.";
+      liste.querySelectorAll(".en-choix").forEach(bt => bt.addEventListener("click", () => {
+        liste.querySelectorAll(".en-choix").forEach(x => x.classList.toggle("en-on", x === bt));
+        choisi = billets.find(b => b.id === bt.dataset.id);
+        $("en-faire-entrer").textContent = (choisi.entre_le ? "Vérifier " : "Faire entrer ") + choisi.prenom + " " + choisi.nom;
+        $("en-bas").hidden = false;
+      }));
+    };
+    let attente;
+    q.addEventListener("input", () => {
+      clearTimeout(attente);
+      attente = setTimeout(async () => {
+        const k = ++n, texte = q.value.trim();
+        if (texte.length < 2) return dessiner([]);
+        try { const r = await bapi.entreesChercher(s.jeton, texte); if (k === n) dessiner(r); } catch (e) { erreurBenevole(e); }
+      }, 250);
+    });
+    $("en-faire-entrer").addEventListener("click", () => { if (choisi) passer({ participant: choisi.id }); });
+  }
+
+  // What I let in (only mine); a touch cancels an entry
+  async function entreesDuTelephone() {
+    const s = await session();
+    if (s === null) { location.hash = "rejoindre"; return; }
+    if (s === false) return horsEquipe();
+    try { mesEntrees = await bapi.entreesMesEntrees(s.jeton); } catch (e) { return erreurBenevole(e); }
+    const lignes = mesEntrees.passages.filter(x => ["vert", "laisse"].includes(x.resultat));
+    ecran('<h1 class="en-h1">Mes entrées</h1><p><span class="en-kpi">' + mesEntrees.entrees + "</span> " + (mesEntrees.entrees > 1 ? "billets validés" : "billet validé") + " par vous</p>" +
+      (lignes.length ? '<ul class="en-liste en-fil">' + lignes.map(x => "<li><button type=\"button\" class=\"en-ligne en-entree\" data-id=\"" + esc(x.id) + '"' + (x.annule ? " disabled" : "") + "><div><b>" + esc((x.prenom || "") + " " + (x.nom || "")) + "</b><small>" +
+        esc([heureFmt.format(new Date(x.le)).replace(":", " h "), x.resultat === "laisse" ? "" : x.mode === "recherche" ? "à la main" : x.mode === "code" ? "code tapé" : "", x.resultat === "laisse" ? "laissé entrer (orange)" : "", ...x.options].filter(Boolean).join(" · ")) +
+        "</small></div>" + (x.annule ? '<span class="en-tag n">Annulée</span>' : "") + "</button></li>").join("") + "</ul><p class=\"en-aide\">Touchez une entrée pour l'annuler en cas d'erreur.</p>"
+        : '<p class="en-aide">Aucune entrée validée pour l\'instant.</p>') +
+      '<p class="ba-actions"><a class="btn btn-primary" href="#scanner">Retour au scanner</a></p>', { sous: s.billetterie.nom, retour: "#scanner" });
+    document.querySelectorAll(".en-entree:not([disabled])").forEach(bt => bt.addEventListener("click", async () => {
+      const x = mesEntrees.passages.find(y => y.id === bt.dataset.id);
+      if (!confirm("Annuler l'entrée de " + x.prenom + " " + x.nom + " ? Son billet pourra de nouveau être scanné.")) return;
+      try { await bapi.entreesAnnuler(s.jeton, x.id); info("Entrée annulée"); entreesDuTelephone(); } catch (e) { erreurBenevole(e); }
+    }));
   }
 
   // ——— Organisateur ———
@@ -216,6 +475,9 @@
     try {
       if (h === "rejoindre") return rejoindre();
       if (h === "pret") return await pret();
+      if (h === "scanner") return await scanner();
+      if (h === "chercher") return await chercher();
+      if (h === "mes-entrees") return await entreesDuTelephone();
       if (!h && q.get("code") && !benevole()) return rejoindre();
       if (!h && benevole()) return await pret();
       if (h === "evenements" || h.startsWith("e/")) {

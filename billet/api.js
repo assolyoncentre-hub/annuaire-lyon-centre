@@ -96,5 +96,10 @@ window.makeBilletApi = function () {
     // Bénévole (sans compte, sans la bibliothèque Supabase) : rejoindre avec le code d'équipe, puis son jeton
     entreesRejoindre: (code, prenom) => rpc("billet_entrees_rejoindre", { p_code: code, p_prenom: prenom }),
     entreesBenevole: jeton => rpc("billet_entrees_benevole", { p_jeton: jeton }),
+    // Scan : p = { id (uuid du téléphone), qr | code | participant, laisser } ; la base décide (vert, orange, rouge)
+    entreesPasser: (jeton, p) => rpc("billet_entrees_passer", { p_jeton: jeton, p }),
+    entreesAnnuler: (jeton, passage) => rpc("billet_entrees_annuler", { p_jeton: jeton, p_passage: passage }),
+    entreesMesEntrees: jeton => rpc("billet_entrees_mes_entrees", { p_jeton: jeton }),
+    entreesChercher: (jeton, texte) => rpc("billet_entrees_chercher", { p_jeton: jeton, p_texte: texte }),
   };
 };

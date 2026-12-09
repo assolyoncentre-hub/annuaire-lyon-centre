@@ -68,6 +68,7 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 16. `16_billet_question_cible.sql` → `billet_question_cible` (à qui une question complémentaire est posée : colonne `questions.cible` (`payeur`, `participants` par défaut, `tous`), table `reponses_payeur` (réponses du payeur, une par commande), contrôle commun `billet.reponse_valable` ; `billet_admin_question_enregistrer`, `billet_admin_element_supprimer`, `billet_evenement` et `billet_commander` reprises en base avec ces ajouts) — exécutée le 9 décembre 2026.
 17. `17_billet_code_court.sql` → `billet_code_court` (contrôle des entrées, lot 1 : code court de 8 caractères par billet, colonne `participants.code_court`, fonction `billet.nouveau_code_court` ; `billet_commande` renvoie en plus `code_qr` et `code_court` des billets payés ou ajoutés à la main, affichés sur la page de la commande : un billet par participant, avec son QR (dessiné par `qrcode-generator.js`, bibliothèque MIT recopiée telle quelle) et son code court, bouton « Imprimer ») — à exécuter.
 18. `18_billet_entrees_equipe.sql` → `billet_entrees_equipe` (contrôle des entrées, lot 2 : tables `administrateurs` (administrateurs de chaque événement, adresses Google), `controles` (code d'équipe à 6 chiffres par billetterie), `benevoles` (prénom et jeton secret du téléphone), `essais_code` (frein aux codes tapés au hasard : 60 faux codes en 10 minutes bloquent les essais) ; fonctions `billet_admin_administrateurs`, `billet_entrees_moi`, `billet_entrees_equipe`, `billet_entrees_ouvrir`, `billet_entrees_nouveau_code`, `billet_entrees_retirer`, `billet_entrees_rejoindre` et `billet_entrees_benevole` (ces deux dernières sans connexion)) — à exécuter.
+19. `19_billet_entrees_scan.sql` → `billet_entrees_scan` (contrôle des entrées, lot 3 : table `passages` (chaque scan, avec son identifiant choisi par le téléphone, son résultat vert / orange / laisse / rouge et sa raison), fonctions `billet_entrees_passer` (la base décide ; billet verrouillé : deux portes en même temps, le premier gagne), `billet_entrees_annuler`, `billet_entrees_mes_entrees`, `billet_entrees_chercher` (sans connexion, avec le jeton du bénévole) ; `billet.valable_aujourdhui` d'après les dates de la formule du billet) — à exécuter.
 
 ### Application « Entrées » (contrôle des entrées)
 
@@ -79,6 +80,12 @@ Code dans `entrees/` (page, script, styles, manifeste de l'application installab
   « Changer le code » (les bénévoles déjà là continuent), liste des bénévoles et « Retirer ».
 - Bénévole : code et prénom (`#rejoindre`), sans compte ; le jeton est gardé dans le téléphone (`localStorage`,
   `entrees:benevole`) ; le code ne marche que de la veille du premier jour au lendemain du dernier.
+- Scanner (`#scanner`) : caméra arrière, lecture du QR par `BarcodeDetector` quand le navigateur l'a, sinon par
+  `jsqr.js` (bibliothèque Apache-2.0 recopiée telle quelle, chargée à la demande) ; écran plein vert, orange ou rouge,
+  avec son et vibration ; « Laisser entrer quand même » (orange) et « Annuler cette entrée » (vert, 10 s) ; lampe si le
+  téléphone le permet. `#chercher` : nom du participant ou du payeur, n° de commande ou code court, puis entrée à la
+  main. `#mes-entrees` : les entrées de ce téléphone seulement, annulables. Dans les tests, un QR lu est simulé par
+  `window.__entreesLu(texte)`.
 - Version de test : `…/dev/entrees/`, faux bouton Google (compte connecté à la version de test de l'annuaire, sinon
   `admin@example.org`) ; un code d'équipe ne marche qu'aux dates de l'événement : mettre la date d'une billetterie à
   aujourd'hui dans le back-office pour essayer.

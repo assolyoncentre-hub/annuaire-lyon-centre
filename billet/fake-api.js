@@ -34,7 +34,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
   const TEXTE = new Set(["type_campagne", "presentation", "sous_theme", "description", "lieu_nom", "lieu_adresse", "lieu_code_postal", "lieu_ville", "lieu_pays", "contact_telephone", "vignette_url", "banniere_url", "message_remerciement"]);
   let n = S.billetteries.length + 1;
   for (const k of ["formules", "dates", "tarifs", "options", "questions", "codes_promo", "commandes", "participants", "options_choisies", "reponses", "reponses_payeur", "paiements", "stripe_payees",
-    "administrateurs", "controles", "benevoles", "essais_code"]) S[k] ||= [];
+    "administrateurs", "controles", "benevoles", "essais_code", "passages"]) S[k] ||= [];
   // Comme billet.nouveau_code_court (migration 17) : 8 caractères sans ambiguïté ; code_qr comme en base (36 hexadécimaux)
   const codeCourt = () => Array.from({ length: 8 }, () => "23456789ABCDEFGHJKMNPQRSTUVWXYZ"[Math.floor(Math.random() * 31)]).join("");
   const codeQr = () => Array.from({ length: 36 }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");
@@ -552,7 +552,84 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       v.vu_le = new Date().toISOString();
       return { benevole: { id: v.id, prenom: v.prenom }, billetterie: evtBenevole(b) };
     },
+    // Comme billet_entrees_passer
+    async entreesPasser(jeton, p) {
+      log("entreesPasser", p);
+      const v = benevoleActif(jeton);
+      const ancien = S.passages.find(x => x.id === p.id);
+      if (ancien) { if (ancien.benevole_id !== v.id) throw new Error("Passage inconnu."); return reponsePassage(ancien); }
+      v.vu_le = new Date().toISOString();
+      const mode = "qr" in p ? "scan" : "code" in p ? "code" : "recherche";
+      let pa = mode === "scan" ? S.participants.find(x => x.code_qr === String(p.qr).trim())
+        : mode === "code" ? S.participants.find(x => x.code_court === String(p.code).replace(/[^0-9A-Za-z]/g, "").toUpperCase())
+        : S.participants.find(x => x.id === p.participant && S.commandes.find(c => c.id === x.commande_id)?.billetterie_id === v.billetterie_id);
+      const c = pa && S.commandes.find(x => x.id === pa.commande_id);
+      let res, rai, autre = null, deja = null;
+      if (!pa) [res, rai] = ["rouge", "inconnu"];
+      else if (c.billetterie_id !== v.billetterie_id) { [res, rai] = ["rouge", "autre_evenement"]; autre = S.billetteries.find(b => b.id === c.billetterie_id)?.nom; pa = null; }
+      else if (["annule", "rembourse"].includes(pa.etat)) [res, rai] = ["rouge", "annule"];
+      else if (pa.etat === "en_attente") [res, rai] = ["rouge", "non_paye"];
+      else if (pa.controle_le) { [res, rai] = [p.laisser ? "laisse" : "orange", "deja_entre"]; deja = { le: pa.controle_le, par: pa.controle_par }; }
+      else if (!valableAujourdhui(pa.tarif_id)) [res, rai] = ["rouge", "autre_jour"];
+      else { res = "vert"; Object.assign(pa, { controle_le: new Date().toISOString(), controle_par: v.prenom }); }
+      const x = { id: p.id || hex(32), billetterie_id: v.billetterie_id, participant_id: pa?.id || null, benevole_id: v.id, par: v.prenom, le: new Date().toISOString(),
+        resultat: res, raison: rai || null, mode, hors_ligne: false, annule_le: null };
+      S.passages.push(x);
+      return { ...reponsePassage(x), autre_evenement: autre, deja };
+    },
+    async entreesAnnuler(jeton, passage) {
+      log("entreesAnnuler", passage);
+      const v = benevoleActif(jeton);
+      const x = S.passages.find(y => y.id === passage && y.benevole_id === v.id && ["vert", "laisse"].includes(y.resultat) && !y.annule_le);
+      if (!x) throw new Error("Cette entrée ne peut pas être annulée.");
+      Object.assign(x, { annule_le: new Date().toISOString(), annule_par: v.prenom });
+      if (x.resultat === "vert" && !S.passages.some(y => y.participant_id === x.participant_id && y.resultat === "vert" && !y.annule_le))
+        Object.assign(S.participants.find(pp => pp.id === x.participant_id), { controle_le: null, controle_par: null });
+      return reponsePassage(x);
+    },
+    async entreesMesEntrees(jeton) {
+      log("entreesMesEntrees");
+      const v = benevoleActif(jeton);
+      const miens = S.passages.filter(x => x.benevole_id === v.id).sort((a, b) => t(b.le) - t(a.le)).slice(0, 300);
+      return JSON.parse(JSON.stringify({ entrees: miens.filter(x => x.resultat === "vert" && !x.annule_le).length,
+        passages: miens.map(x => { const pp = S.participants.find(y => y.id === x.participant_id);
+          return { id: x.id, le: x.le, resultat: x.resultat, raison: x.raison, mode: x.mode, annule: !!x.annule_le, prenom: pp?.prenom || null, nom: pp?.nom || null,
+            options: pp ? S.options_choisies.filter(oc => oc.participant_id === pp.id).map(oc => S.options.find(o => o.id === oc.option_id)?.nom) : [] }; }) }));
+    },
+    async entreesChercher(jeton, texte) {
+      log("entreesChercher", texte);
+      const v = benevoleActif(jeton);
+      const q = plat(String(texte || "").trim());
+      if (q.length < 2) return [];
+      return S.participants.filter(p => {
+        const c = S.commandes.find(x => x.id === p.commande_id);
+        if (!c || c.billetterie_id !== v.billetterie_id || !["valide", "hors_ligne", "annule", "rembourse"].includes(p.etat)) return false;
+        return [p.prenom + " " + p.nom, p.nom + " " + p.prenom, c.payeur_prenom + " " + c.payeur_nom, c.payeur_nom + " " + c.payeur_prenom].some(n => plat(n).includes(q))
+          || String(c.numero) === q.replace(/\D/g, "") || p.code_court === q.replace(/[^0-9a-z]/g, "").toUpperCase();
+      }).sort((a, b) => (a.nom + " " + a.prenom).localeCompare(b.nom + " " + b.prenom)).slice(0, 30).map(p => billetVu(p.id));
+    },
   };
+  // Comme billet.benevole_actif, billet.valable_aujourdhui, billet.billet_vu, billet.reponse_passage, billet.plat
+  function benevoleActif(jeton) {
+    const v = jeton && String(jeton).length >= 32 ? S.benevoles.find(x => x.jeton === jeton && !x.retire_le) : null;
+    const b = v && S.billetteries.find(x => x.id === v.billetterie_id);
+    if (!b || !S.controles.some(k => k.billetterie_id === b.id && !k.ferme_le) || !dansLesDates(b)) throw new Error("Vous ne faites plus partie de l'équipe.");
+    return v;
+  }
+  function datesDuTarif(tarif) { const f = S.tarifs.find(x => x.id === tarif)?.formule_id; return f ? S.dates.filter(d => (S.formules.find(x => x.id === f)?.date_ids || []).includes(d.id)) : []; }
+  function valableAujourdhui(tarif) {
+    const ds = datesDuTarif(tarif), a = jourParis(now());
+    return !ds.length || ds.some(d => a >= jourParis(d.debut) && a <= jourParis(d.fin || d.debut));
+  }
+  function billetVu(id) {
+    const p = S.participants.find(x => x.id === id), c = S.commandes.find(x => x.id === p.commande_id), tt = S.tarifs.find(x => x.id === p.tarif_id);
+    return JSON.parse(JSON.stringify({ id: p.id, prenom: p.prenom, nom: p.nom, tarif: tt?.nom, formule: S.formules.find(f => f.id === tt?.formule_id)?.nom || null, etat: p.etat,
+      numero: c.numero, payeur: c.payeur_prenom + " " + c.payeur_nom, entre_le: p.controle_le || null, entre_par: p.controle_par || null,
+      options: S.options_choisies.filter(oc => oc.participant_id === p.id).map(oc => S.options.find(o => o.id === oc.option_id)).filter(Boolean).map(o => ({ nom: o.nom, icone: o.icone || null })),
+      jours: datesDuTarif(p.tarif_id).sort((a, b) => t(a.debut) - t(b.debut)).map(d => d.nom) }));
+  }
+  function reponsePassage(x) { return { id: x.id, resultat: x.resultat, raison: x.raison, le: x.le, annule: !!x.annule_le, billet: x.participant_id ? billetVu(x.participant_id) : null }; }
+  function plat(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "o").replace(/æ/g, "a"); }
   // Helpers of the check-in functions (declared after the object: only called later)
   function estAdminEvenement(b) { return peutGerer(b) || (!!moi() && S.administrateurs.some(a => a.billetterie_id === b && a.email === moi())); }
   function adminEvenement(b) { if (!estAdminEvenement(b)) throw new Error("Accès réservé aux administrateurs de l'événement."); }
