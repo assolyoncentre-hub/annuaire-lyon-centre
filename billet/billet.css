@@ -93,6 +93,9 @@ a { color: var(--brand); }
 .ba-etat.prive { background: #e6effa; color: #0b4f8a; }
 .ba-etat.archive { background: #f1f1f1; color: #5b5b5b; }
 .ba-form { display: grid; gap: 20px; }
+.bt-pas { display: grid; gap: 20px; min-width: 0; }
+.bt-pas[hidden] { display: none; }
+.bt-recap h2:focus { outline: none; }
 .ba-form fieldset { margin: 0; padding: 18px 20px 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
 .ba-form legend { padding: 0 6px; margin-left: -6px; font: 700 13px/1 Montserrat, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); }
 .field { margin: 0 0 14px; }

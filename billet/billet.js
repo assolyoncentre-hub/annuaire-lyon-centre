@@ -14,7 +14,7 @@
   const MAX_COMMANDE = 50;
   const q = new URLSearchParams(location.search);
   const slug = q.get("e"), jeton = q.get("k");
-  let ev = null, quantites = {}, code = null, panier = [], etape = { page: 1, formule: null, quantites: {}, options: {} };
+  let ev = null, quantites = {}, code = null, panier = [], etapeRecap = false, etape = { page: 1, formule: null, quantites: {}, options: {} };
 
   function prix(t) {
     if (t.type === "gratuit") return "Gratuit";
@@ -412,7 +412,9 @@
   function formulaire() {
     const liste = billets(), figees = optionsFigees();
     const champ = (id, label, extra = "", val = "", l = "") => '<div class="field' + (l ? " " + l : "") + '"><label for="' + id + '">' + label + '</label><input id="' + id + '" name="' + id + '" value="' + esc(val) + '" ' + extra + "></div>";
-    $("bt-main").innerHTML = tete(ev) + '<form class="ba-form bt-commande" id="bt-form" novalidate>' +
+    etapeRecap = false;
+    // Two steps in one form: details (payer, participants, promo code), then summary and donation before paying
+    $("bt-main").innerHTML = tete(ev) + '<form class="ba-form bt-commande" id="bt-form" novalidate><div class="bt-pas" id="bt-coordonnees">' +
       '<div><button type="button" class="btn btn-ghost" id="bt-retour">← Modifier le choix des billets</button></div>' +
       '<fieldset class="bt-payeur"><legend>Vos coordonnées</legend><div class="ba-duo">' +
         champ("bt-payeur-prenom", "Prénom", 'autocomplete="given-name" maxlength="80" required') + champ("bt-payeur-nom", "Nom", 'autocomplete="family-name" maxlength="80" required') + "</div>" +
@@ -440,14 +442,18 @@
       (ev.codes_promo ? '<fieldset><legend>Code promo</legend><div class="field l-code"><label for="bt-code">Code <span class="opt">(facultatif)</span></label>' +
         '<div class="ba-diffusion"><input id="bt-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" value="' + esc(code?.code || "") + '"><button type="button" class="btn btn-ghost" id="bt-code-appliquer">Appliquer</button></div>' +
         '<span class="aide" id="bt-code-etat" role="status"></span></div></fieldset>' : "") +
+      '</div><div class="bt-pas" id="bt-etape-recap" hidden>' +
+      '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre" tabindex="-1">Récapitulatif</h2><ul id="bt-recap-lignes"></ul><p class="bt-total"><span>Total</span><strong id="bt-total"></strong></p></section>' +
       (ev.don_propose ? '<fieldset><legend>Soutenir la paroisse</legend><div class="field"><label class="check"><input type="checkbox" id="bt-don-oui"> Ajouter un don à ma commande</label></div>' +
         champ("bt-don", "Montant du don (€)", 'type="number" min="1" step="1" inputmode="decimal"', ev.don_suggere_centimes ? String(ev.don_suggere_centimes / 100) : "", "l-nombre") + "</fieldset>" : "") +
-      '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre">Récapitulatif</h2><ul id="bt-recap-lignes"></ul><p class="bt-total"><span>Total</span><strong id="bt-total"></strong></p></section>' +
+      "</div>" +
       '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p>' +
-      '<div class="ba-actions bt-barre"><button type="submit" class="btn btn-primary" id="bt-valider">Valider et payer</button></div>' +
+      '<div class="ba-actions bt-barre"><button type="button" class="btn btn-ghost" id="bt-precedent" hidden>← Précédent</button><span class="esp"></span>' +
+      '<button type="submit" class="btn btn-primary" id="bt-valider">Suivant</button></div>' +
       "</form>";
     const f = $("bt-form");
     $("bt-retour").addEventListener("click", () => { afficher(); ($("bt-reserver") || $("bt-continuer"))?.focus(); });
+    $("bt-precedent").addEventListener("click", () => etapeCommande(false));
     // Questions liées à des options : visibles selon les options cochées
     const majQuestions = () => f.querySelectorAll(".bt-billet").forEach(fs => {
       const coches = optionsFigees() ? fs.dataset.options.split(" ") : [...fs.querySelectorAll("input[name^=opt-]:checked")].map(c => c.value);
@@ -517,7 +523,19 @@
     if (c.don_centimes > 0) { total += c.don_centimes; lignes.push("<li><span>Don à la paroisse</span><span>" + esc(euros(c.don_centimes)) + "</span></li>"); }
     $("bt-recap-lignes").innerHTML = lignes.join("");
     $("bt-total").textContent = euros(total);
-    $("bt-valider").textContent = total ? "Valider et payer" : "Valider l'inscription";
+    $("bt-valider").textContent = !etapeRecap ? "Suivant" : total ? "Valider et payer" : "Valider l'inscription";
+  }
+
+  // Shows the details step or the summary step
+  function etapeCommande(recapitulatif) {
+    etapeRecap = recapitulatif;
+    $("bt-coordonnees").hidden = recapitulatif;
+    $("bt-etape-recap").hidden = !recapitulatif;
+    $("bt-precedent").hidden = !recapitulatif;
+    $("bt-erreur").hidden = true;
+    recap();
+    window.scrollTo(0, 0);
+    (recapitulatif ? $("bt-recap-titre") : $("bt-payeur-prenom")).focus();
   }
 
   async function valider(e) {
@@ -534,6 +552,8 @@
     for (const [i, { t }] of billets().entries()) {
       if (t.type === "libre" && !(c.participants[i].montant_centimes >= (t.minimum_centimes || 0))) return montrer("Le montant doit être d'au moins " + euros(t.minimum_centimes || 0) + ".", $("bt-p" + i + "-montant"));
     }
+    // Details step: once everything is filled in, on to the summary
+    if (!etapeRecap) return etapeCommande(true);
     if ($("bt-don-oui")?.checked && !(c.don_centimes > 0)) return montrer("Indiquez le montant du don, ou décochez-le.", $("bt-don"));
     $("bt-valider").disabled = true;
     try {

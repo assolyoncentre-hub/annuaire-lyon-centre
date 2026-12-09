@@ -138,6 +138,7 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await page.exposeFunction("__noter", a => envoyees.push(JSON.parse(a)));
   await page.evaluate(() => { const f = window.__billetApi.commander; window.__billetApi.commander = async (...a) => { await window.__noter(JSON.stringify(a)); return f(...a); }; });
   await page.route("https://checkout.stripe.com/**", r => r.fulfill({ contentType: "text/html", body: "<title>Stripe</title>" }));
+  await page.getByRole("button", { name: "Suivant" }).click();
   await page.getByRole("button", { name: "Valider et payer" }).click();
   await expect(page).toHaveURL(/checkout\.stripe\.com/);
   const [[, , p]] = envoyees;

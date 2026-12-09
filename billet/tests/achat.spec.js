@@ -25,8 +25,11 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await page.getByRole("button", { name: "Réserver" }).click();
 
   await payeur(page);
-  // « Valider et payer » stays in view, in a band stuck to the bottom of the screen
+  // « Suivant » stays in view, in a band stuck to the bottom of the screen; no summary on this step
   await expect(page.locator("#bt-valider")).toBeInViewport();
+  await expect(page.locator("#bt-valider")).toHaveText("Suivant");
+  await expect(page.locator("#bt-recap-titre")).toBeHidden();
+  await expect(page.getByLabel("Ajouter un don")).toBeHidden();
   // Ticket 1 takes the payer's names by default, until they are typed by hand
   await expect(page.getByLabel("Je participe")).toBeChecked();
   await expect(page.locator("#bt-p0-prenom")).toHaveValue("Jeanne");
@@ -58,6 +61,18 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await expect(page.locator("#bt-code-etat")).toHaveText("Code CHORALE appliqué : −50 % sur Adulte.");
   // 600 + 300 (vin chaud) + 600 + 2000
   await expect(page.locator("#bt-total")).toHaveText("35 €");
+  // Next step: summary, then the donation just below, before paying
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await expect(page.locator("#bt-recap-titre")).toBeFocused();
+  await expect(page.locator("#bt-p0-prenom")).toBeHidden();
+  await expect(page.locator("#bt-recap-lignes li")).toHaveCount(3);
+  await expect(page.locator("#bt-valider")).toHaveText("Valider et payer");
+  await aDroite(page.locator("#bt-valider"));
+  // Précédent: back to the details, still filled in
+  await page.getByRole("button", { name: "← Précédent" }).click();
+  await expect(page.locator("#bt-p1-prenom")).toHaveValue("Paul");
+  await expect(page.locator("#bt-valider")).toHaveText("Suivant");
+  await page.getByRole("button", { name: "Suivant" }).click();
   await page.getByLabel("Ajouter un don").check();
   await expect(page.getByLabel("Montant du don (€)")).toHaveValue("5");
   await expect(page.locator("#bt-total")).toHaveText("40 €");
@@ -83,10 +98,11 @@ test("inscription gratuite (billetterie privée) : confirmée tout de suite", as
   await page.getByRole("button", { name: "Réserver" }).click();
   await payeur(page);
   await page.locator("#bt-p0-prenom").fill("");
-  await page.getByRole("button", { name: "Valider l'inscription" }).click();
+  await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Ce champ est obligatoire : « Prénom du participant ».");
   await expect(page.locator("#bt-p0-prenom")).toBeFocused();
   await page.getByLabel("Je participe").check();
+  await page.getByRole("button", { name: "Suivant" }).click();
   await page.getByRole("button", { name: "Valider l'inscription" }).click();
   await expect(page.locator("#bt-confirmation h2")).toHaveText("Merci, c'est confirmé !");
   await expect(page.locator("#bt-confirmation")).toContainText("jeanne@example.org");
@@ -106,9 +122,11 @@ test("refus de la base affiché : plus assez de billets entre-temps", async ({ o
   await page.locator("#bt-p1-prenom").fill("Paul");
   await page.locator("#bt-p1-nom").fill("Martin");
   await page.evaluate(() => { window.__billetS.tarifs.find(t => t.id === "t2").quantite_max = 2; });
+  await page.getByRole("button", { name: "Suivant" }).click();
   await page.getByRole("button", { name: /Valider et payer/ }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Il ne reste plus assez de billets « Enfant (moins de 12 ans) ».");
   // Retour au choix des billets, quantités gardées
+  await page.getByRole("button", { name: "← Précédent" }).click();
   await page.getByRole("button", { name: "← Modifier le choix des billets" }).click();
   await expect(page.getByLabel("Nombre de billets « Enfant (moins de 12 ans) »")).toHaveText("2");
 });
@@ -199,7 +217,7 @@ test("questions posées au payeur, aux participants, ou aux deux : chacune dans 
   }
   await page.locator("#bt-p1-prenom").fill("Paul");
   await page.locator("#bt-p1-nom").fill("Martin");
-  await page.getByRole("button", { name: "Valider et payer" }).click();
+  await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Ce champ est obligatoire : « Comment nous avez-vous connus ? ».");
   await coord.getByLabel("Comment nous avez-vous connus ?").selectOption("Amis");
   await coord.getByLabel(/^Ville/).fill("Lyon");
@@ -209,6 +227,7 @@ test("questions posées au payeur, aux participants, ou aux deux : chacune dans 
   await page.exposeFunction("__noter", a => envoyees.push(JSON.parse(a)));
   await page.evaluate(() => { const f = window.__billetApi.commander; window.__billetApi.commander = async (...a) => { await window.__noter(JSON.stringify(a)); return f(...a); }; });
   await page.route("https://checkout.stripe.com/**", r => r.fulfill({ contentType: "text/html", body: "<title>Stripe</title>" }));
+  await page.getByRole("button", { name: "Suivant" }).click();
   await page.getByRole("button", { name: "Valider et payer" }).click();
   await expect(page).toHaveURL(/checkout\.stripe\.com/);
   const [[, , p]] = envoyees;
