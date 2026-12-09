@@ -281,3 +281,67 @@ test("bande des boutons : en bas de l'écran même sur une page courte, à la la
   const [dernier, barre] = await page.evaluate(() => [document.querySelector("#bt-form fieldset:last-of-type").getBoundingClientRect().bottom, document.querySelector(".bt-barre").getBoundingClientRect().top]);
   expect(dernier).toBeLessThanOrEqual(barre);
 });
+
+test("une adresse par étape : retour du navigateur, rechargement, lien direct sans commande @mobile", async ({ ouvrir, page }) => {
+  await ouvrir("?e=concert-de-noel");
+  await expect(page).not.toHaveURL(/#/);
+  await quantite(page, "Adulte", 2);
+  await page.getByRole("button", { name: "Réserver" }).click();
+  await expect(page).toHaveURL(/\?e=concert-de-noel#coordonnees$/);
+  await expect(page).toHaveTitle(/^Vos coordonnées – Concert de Noël/);
+  await payeur(page);
+  await page.locator("#bt-p1-prenom").fill("Paul");
+  await page.locator("#bt-p1-nom").fill("Martin");
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await expect(page).toHaveURL(/#recapitulatif$/);
+  await expect(page).toHaveTitle(/^Récapitulatif – /);
+  await page.getByRole("radio", { name: "20 €" }).check();
+
+  // Back: the details, as typed; back again: the tickets, as chosen
+  await page.goBack();
+  await expect(page).toHaveURL(/#coordonnees$/);
+  await expect(page.locator("#bt-recap-titre")).toBeHidden();
+  await expect(page.locator("#bt-p1-prenom")).toHaveValue("Paul");
+  await page.goBack();
+  await expect(page).not.toHaveURL(/#/);
+  await expect(page.getByLabel("Nombre de billets « Adulte »")).toHaveText("2");
+  await page.goForward();
+  await expect(page.locator("#bt-payeur-email")).toHaveValue("Jeanne@Example.org");
+  await page.goForward();
+  await expect(page.locator("#bt-recap-titre")).toBeVisible();
+  await expect(page.locator("#bt-total")).toHaveText("44 €");
+
+  // Reload on a step: same step, same basket, same entries
+  await page.reload();
+  await expect(page).toHaveURL(/#recapitulatif$/);
+  await expect(page.locator("#bt-recap-titre")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "20 €" })).toBeChecked();
+  await expect(page.locator("#bt-total")).toHaveText("44 €");
+  await expect(page.getByRole("button", { name: "Valider et payer" })).toBeVisible();
+});
+
+test("lien direct vers une étape dont il manque les prérequis : première étape valable", async ({ ouvrir, page }) => {
+  // Empty basket: back to the choice of tickets
+  await ouvrir("?e=concert-de-noel#recapitulatif");
+  await expect(page).not.toHaveURL(/#/);
+  await expect(page.getByRole("button", { name: "Réserver" })).toBeVisible();
+  // Details missing: the summary falls back to the details step
+  await quantite(page, "Adulte", 1);
+  await page.getByRole("button", { name: "Réserver" }).click();
+  await page.evaluate(() => { location.hash = "recapitulatif"; });
+  await expect(page).toHaveURL(/#coordonnees$/);
+  await expect(page.locator("#bt-payeur-prenom")).toBeVisible();
+  // Formula steps: no formula chosen, back to the first step
+  await page.goto(page.url().replace(/\?.*$/, "?e=rassemblement-de-printemps#options"));
+  await expect(page).not.toHaveURL(/#/);
+  await expect(page.locator("#bt-etape-formule")).toBeVisible();
+  await page.locator(".bt-formule").first().locator("input").check();
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await expect(page).toHaveURL(/#billets$/);
+  await expect(page).toHaveTitle(/^Choix des billets – /);
+  await page.goBack();
+  await expect(page.locator("#bt-etape-formule")).toBeVisible();
+  await expect(page.locator(".bt-formule").first().locator("input")).toBeChecked();
+  await page.goForward();
+  await expect(page.locator("#bt-etape-tarif")).toBeVisible();
+});

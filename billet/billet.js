@@ -1,6 +1,7 @@
 // [module billet] Page publique : ?e=<slug> (et &k=<jeton> pour un lien privé) affiche l'événement, ses tarifs et le
 // parcours d'achat (choix des billets, ou formule, tarifs, options et panier quand la billetterie a des formules, participants, options, questions, payeur, code promo, don, récapitulatif) ;
 // ?c=<jeton de commande> affiche une commande (lien secret de l'acheteur).
+// Each step has its own address (#billets, #options, #coordonnees, #recapitulatif); the basket is kept in sessionStorage.
 // Les montants affichés ici ne sont qu'une estimation : la base recalcule tout (billet_commander).
 (function () {
   const $ = id => document.getElementById(id);
@@ -15,6 +16,8 @@
   const q = new URLSearchParams(location.search);
   const slug = q.get("e"), jeton = q.get("k");
   let ev = null, quantites = {}, code = null, panier = [], etapeRecap = false, etape = { page: 1, formule: null, quantites: {}, options: {} };
+  // Values typed in the order form (kept when going back and forth between steps, and across a reload)
+  let saisie = {};
 
   function prix(t) {
     if (t.type === "gratuit") return "Gratuit";
@@ -28,8 +31,8 @@
   };
   const erreurTexte = e => String(e?.message || e || "") || "La commande n'a pas pu être enregistrée.";
 
-  function enTete(e) {
-    document.title = e.nom + " – Billetterie Église Lyon Centre";
+  function enTete(e, etapeNom = "") {
+    document.title = (etapeNom ? etapeNom + " – " : "") + e.nom + " – Billetterie Église Lyon Centre";
     if (/^#[0-9a-f]{6}$/i.test(e.couleur || "")) document.documentElement.style.setProperty("--page", e.couleur);
     $("bt-nom").textContent = e.nom;
   }
@@ -68,7 +71,7 @@
     const e = ev;
     // Formules simples : la commande part de quantites, le panier n'est rempli qu'au moment de réserver
     if (formulesSimples()) panier = [];
-    enTete(e);
+    enTete(e, TITRES[etapeUrl()] || "");
     const lieu = e.lieu ? [e.lieu.nom, e.lieu.adresse, [e.lieu.code_postal, e.lieu.ville].filter(Boolean).join(" ")].filter(Boolean) : [];
     const contact = [e.contact_email && '<a href="mailto:' + esc(e.contact_email) + '">' + esc(e.contact_email) + "</a>", e.contact_telephone && esc(e.contact_telephone)].filter(Boolean);
     const bandeau = VENTE[e.vente] ? '<p class="bt-bandeau ferme" id="bt-vente">' + esc(VENTE[e.vente](e)) + "</p>"
@@ -108,6 +111,7 @@
       if (placesEvt() != null && n > placesEvt()) return erreurChoix("Il ne reste que " + placesEvt() + " place(s).");
       if (formulesSimples()) panier = Object.entries(quantites).filter(([, n]) => n > 0).map(([tarif_id, n]) => ({ tarif_id, options: [], n }));
       formulaire();
+      naviguer("coordonnees");
     });
   }
   // En tête de chaque étape : la bannière, puis le thème en titre
@@ -197,6 +201,7 @@
     if (n > MAX_COMMANDE) return erreurChoix("Pas plus de " + MAX_COMMANDE + " billets par commande.");
     if (placesEvt() != null && n > placesEvt()) return erreurChoix("Il ne reste que " + placesEvt() + " place(s).");
     formulaire();
+    naviguer("coordonnees");
   }
 
   const formuleChoisie = () => formules().find(x => x.id === etape.formule) || null;
@@ -215,6 +220,7 @@
 
   function allerA(page) {
     etape.page = page;
+    naviguer(PAGES[page]);
     erreurChoix("");
     dessinerEtape(); dessinerPanier();
     const zone = $("bt-assistant");
@@ -317,6 +323,7 @@
     }
     etape = { page: 1, formule: null, quantites: {}, options: {} };
     erreurChoix("");
+    naviguer("", true);
     dessinerEtape(); dessinerPanier();
     $("bt-panier-titre")?.focus();
     annoncer(n > 1 ? n + " billets ajoutés à la commande." : "1 billet ajouté à la commande.");
@@ -456,8 +463,8 @@
       '<button type="submit" class="btn btn-primary" id="bt-valider">Suivant</button></div>' +
       "</form>";
     const f = $("bt-form");
-    $("bt-retour").addEventListener("click", () => { afficher(); ($("bt-reserver") || $("bt-continuer"))?.focus(); });
-    $("bt-precedent").addEventListener("click", () => etapeCommande(false));
+    $("bt-retour").addEventListener("click", () => { etape.page = 1; naviguer(""); afficher(); ($("bt-reserver") || $("bt-continuer"))?.focus(); });
+    $("bt-precedent").addEventListener("click", () => { naviguer("coordonnees"); etapeCommande(false); });
     // Questions liées à des options : visibles selon les options cochées
     const majQuestions = () => f.querySelectorAll(".bt-billet").forEach(fs => {
       const coches = optionsFigees() ? fs.dataset.options.split(" ") : [...fs.querySelectorAll("input[name^=opt-]:checked")].map(c => c.value);
@@ -475,8 +482,11 @@
     }
     $("bt-code-appliquer")?.addEventListener("click", appliquerCode);
     $("bt-code")?.addEventListener("keydown", ev2 => { if (ev2.key === "Enter") { ev2.preventDefault(); appliquerCode(); } });
-    f.addEventListener("input", () => { majQuestions(); recap(); });
-    f.addEventListener("change", () => { majQuestions(); recap(); });
+    // What was typed before (other step, or before a reload) is put back
+    remettreSaisie(f);
+    if ($("bt-don")) $("bt-don").closest(".field").hidden = donChoisi() !== "libre";
+    f.addEventListener("input", () => { majQuestions(); recap(); garderSaisie(); });
+    f.addEventListener("change", () => { majQuestions(); recap(); garderSaisie(); });
     f.addEventListener("submit", valider);
     majQuestions(); recap();
     if (code) $("bt-code-etat").textContent = "Code " + code.code + " appliqué : " + reductionTexte(code) + ".";
@@ -556,27 +566,35 @@
     (recapitulatif ? $("bt-recap-titre") : $("bt-payeur-prenom")).focus();
   }
 
+  // First missing or invalid detail, in page order: [message, field], or null when the details are complete
+  function probleme() {
+    for (const el of $("bt-form").querySelectorAll("input[required], select[required], textarea[required]")) {
+      if (el.closest("[hidden]") || el.disabled) continue;
+      if (!el.value.trim()) return ["Ce champ est obligatoire : « " + el.labels[0].textContent.replace(/\s*\(.*\)\s*$/, "") + " ».", el];
+    }
+    const c = lire();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.payeur.email)) return ["L'adresse e-mail n'est pas valide.", $("bt-payeur-email")];
+    for (const [i, { t }] of billets().entries()) {
+      if (t.type === "libre" && !(c.participants[i].montant_centimes >= (t.minimum_centimes || 0))) return ["Le montant doit être d'au moins " + euros(t.minimum_centimes || 0) + ".", $("bt-p" + i + "-montant")];
+    }
+    return null;
+  }
+
   async function valider(e) {
     e.preventDefault();
     const err = $("bt-erreur"); err.hidden = true;
     const montrer = (msg, el) => { err.textContent = msg; err.hidden = false; if (el) el.focus(); else err.scrollIntoView({ block: "center" }); };
-    // Premier champ obligatoire vide ou non valable, dans l'ordre de la page
-    for (const el of $("bt-form").querySelectorAll("input[required], select[required], textarea[required]")) {
-      if (el.closest("[hidden]") || el.disabled) continue;
-      if (!el.value.trim()) return montrer("Ce champ est obligatoire : « " + el.labels[0].textContent.replace(/\s*\(.*\)\s*$/, "") + " ».", el);
-    }
+    const pb = probleme();
+    if (pb) return montrer(...pb);
     const c = lire();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.payeur.email)) return montrer("L'adresse e-mail n'est pas valide.", $("bt-payeur-email"));
-    for (const [i, { t }] of billets().entries()) {
-      if (t.type === "libre" && !(c.participants[i].montant_centimes >= (t.minimum_centimes || 0))) return montrer("Le montant doit être d'au moins " + euros(t.minimum_centimes || 0) + ".", $("bt-p" + i + "-montant"));
-    }
     // Details step: once everything is filled in, on to the summary
-    if (!etapeRecap) return etapeCommande(true);
+    if (!etapeRecap) { naviguer("recapitulatif"); return etapeCommande(true); }
     if (donChoisi() === "libre" && !(c.don_centimes > 0 && c.don_centimes <= 1000000)) return montrer("Indiquez un montant de don entre 1 € et 10 000 €, ou choisissez une autre option.", $("bt-don"));
     $("bt-valider").disabled = true;
     try {
       const r = await bapi.commander(slug, jeton, c);
-      quantites = {}; code = null; panier = [];
+      quantites = {}; code = null; panier = []; saisie = {};
+      try { sessionStorage.removeItem(CLE); } catch { /* private mode */ }
       history.replaceState(null, "", "?c=" + encodeURIComponent(r.jeton));
       // Commande payante : direction la page de paiement Stripe
       if (r.etat === "en_attente") return await payer(r.jeton);
@@ -638,6 +656,70 @@
     await afficherCommande(jc, true);
   }
 
+  // Each step has its own address: ?e=<slug> (choice of tickets, or formula), #billets and #options (formula steps),
+  // #coordonnees, #recapitulatif. Back / forward move between steps; the basket and what was typed survive a reload.
+  const PAGES = { 1: "", 2: "billets", 3: "options" };
+  const TITRES = { billets: "Choix des billets", options: "Options", coordonnees: "Vos coordonnées", recapitulatif: "Récapitulatif" };
+  const CLE = "billet:" + slug + ":" + (jeton || "");
+  const etapeUrl = () => decodeURIComponent(location.hash.slice(1));
+  function sauver() {
+    try { sessionStorage.setItem(CLE, JSON.stringify({ quantites, panier, etape, code, saisie })); } catch { /* private mode */ }
+  }
+  function reprendre() {
+    try {
+      const d = JSON.parse(sessionStorage.getItem(CLE) || "null");
+      if (d) ({ quantites = {}, panier = [], etape = etape, code = null, saisie = {} } = d);
+    } catch { /* nothing saved */ }
+  }
+  // New address for the step just shown (replace: no new history entry)
+  function naviguer(nom, remplacer = false) {
+    const url = location.pathname + location.search + (nom ? "#" + nom : "");
+    if (etapeUrl() !== nom) history[remplacer ? "replaceState" : "pushState"](null, "", url);
+    if (ev) enTete(ev, TITRES[nom] || "");
+    sauver();
+  }
+  // Form values by field (radios and checkboxes: checked or not)
+  function garderSaisie() {
+    const f = $("bt-form");
+    if (!f) return;
+    saisie = {};
+    for (const el of f.querySelectorAll("input, select, textarea")) {
+      if (el.disabled) continue;
+      if (el.type === "radio" || el.type === "checkbox") saisie[(el.id || el.name) + "=" + el.value] = el.checked;
+      else if (el.id) saisie[el.id] = el.value;
+    }
+    sauver();
+  }
+  function remettreSaisie(f) {
+    for (const el of f.querySelectorAll("input, select, textarea")) {
+      if (el.disabled) continue;
+      const k = el.type === "radio" || el.type === "checkbox" ? (el.id || el.name) + "=" + el.value : el.id;
+      if (!(k in saisie)) continue;
+      if (el.type === "radio" || el.type === "checkbox") el.checked = saisie[k]; else el.value = saisie[k];
+    }
+  }
+  // Shows the step named in the address; a step whose prerequisites are missing falls back to the first valid one
+  function montrerEtape() {
+    const demandee = etapeUrl();
+    const assistant = ev.tarifs.length && parFormules() && !formulesSimples();
+    let nom = demandee in TITRES ? demandee : "";
+    if (nom === "options" && !(assistant && formuleChoisie() && avecOptions(formuleChoisie()))) nom = "billets";
+    if (nom === "billets" && !(assistant && formuleChoisie())) nom = "";
+    if ((nom === "coordonnees" || nom === "recapitulatif") && !(ev.vente === "ouverte" && billets().length)) nom = "";
+    if (nom !== demandee) naviguer(nom, true); else { enTete(ev, TITRES[nom] || ""); sauver(); }
+    if (nom === "coordonnees" || nom === "recapitulatif") {
+      if (!$("bt-form")) formulaire();
+      if (nom === "recapitulatif" && probleme()) { nom = "coordonnees"; naviguer(nom, true); }
+      return etapeCommande(nom === "recapitulatif");
+    }
+    etape.page = nom === "options" ? 3 : nom === "billets" ? 2 : 1;
+    if (assistant && $("bt-assistant")) { erreurChoix(""); dessinerEtape(); dessinerPanier(); }
+    else afficher();
+    window.scrollTo(0, 0);
+  }
+  addEventListener("popstate", () => { if (ev && slug && !q.get("c")) montrerEtape(); });
+  addEventListener("pagehide", () => { if (ev) sauver(); });
+
   function introuvable(titre = "Événement introuvable", texte = "Ce lien ne mène à aucun événement ouvert. Vérifiez l'adresse, ou demandez le bon lien à l'organisateur.") {
     $("bt-main").innerHTML = '<section class="bt-introuvable"><h2>' + esc(titre) + "</h2><p>" + esc(texte) + "</p></section>";
   }
@@ -649,7 +731,9 @@
       if (!slug) return introuvable();
       ev = await bapi.evenement(slug, jeton);
       if (ev) ev.formules ||= []; // base sans la migration 07
-      ev ? afficher() : introuvable();
+      if (!ev) return introuvable();
+      reprendre();
+      montrerEtape();
     } catch {
       $("bt-main").innerHTML = '<p class="bt-etat">La billetterie ne répond pas. Réessayez dans un instant.</p>';
     }
