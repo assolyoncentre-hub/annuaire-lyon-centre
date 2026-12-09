@@ -1,4 +1,4 @@
-// Page « Billetteries » (#billetteries, droit « billetteries ») : tableau de bord des événements HelloAsso, en lecture seule
+// Tableau de bord des Conférences Lyon Centre (#billetteries, droit « billetteries », ouvert depuis l'onglet Billetterie), en lecture seule
 // (fonction « billetteries », imitée par le faux serveur avec les données de tests/data.js).
 const { test, expect, ADMIN, calls } = require("./helpers");
 const BIL = { ...ADMIN, billetteries: true }; // administrateur avec le droit « billetteries »
@@ -13,10 +13,10 @@ const audit = async page => {
 test("billetteries : sélection des conférences, indicateurs, pop-in des cartes et export @mobile", async ({ open, page }) => {
   await open({ user: BIL, hash: "#admin/billetteries" }); // ancienne adresse, dans l'Administration
   await expect(page).toHaveURL(/#billetteries$/);
-  await expect(page.locator("#sw-bil")).toHaveAttribute("aria-current", "page");
-  await expect(page.locator("#h1")).toHaveText("Billetteries");
-  // Onglet entre Leaders et Administration ; plus dans le menu de l'Administration
-  expect(await page.locator("#switch a:not([hidden])").evaluateAll(l => l.map(a => a.id))).toEqual(["sw-prop", "sw-serv", "sw-bil", "sw-admin"]);
+  await expect(page.locator("#h1")).toHaveText("Billetterie");
+  // Plus d'onglet CLC : le tableau de bord s'ouvre depuis l'onglet Billetterie (bouton « Tableau de bord »), avec un retour
+  expect(await page.locator("#switch a:not([hidden])").evaluateAll(l => l.map(a => a.id))).toEqual(["sw-prop", "sw-serv", "sw-admin"]);
+  await expect(page.locator("#bil-view .bi-retour")).toHaveAttribute("href", "#billet");
   await expect(page.locator("#tab-billetteries")).toHaveCount(0);
   const carte = l => page.locator(".en-carte", { hasText: l }).locator(".n");
   // Sélection multiple : les conférences Lyon Centre seulement (la plus récente en tête), toutes cochées au départ
@@ -179,7 +179,6 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
 test("billetteries : réservées au droit « billetteries », même pour un administrateur", async ({ open, page }) => {
   await open({ user: ADMIN, hash: "#billetteries" });
   await expect(page.locator("#sw-admin")).toBeVisible();
-  await expect(page.locator("#sw-bil")).toBeHidden();
   await expect(page.locator("#admin-denied")).toContainText("n'a pas accès aux billetteries.");
   await expect(page.locator("#bil-view")).toBeHidden();
   expect(await calls(page, "billetteries")).toEqual([]);
@@ -189,7 +188,6 @@ test("billetteries : réservées au droit « billetteries », même pour un admi
 
 test("billetteries : un leader sans le droit n'a pas l'onglet", async ({ open, page }) => {
   await open({ user: { email: "damien@example.org" }, hash: "#billetteries" });
-  await expect(page.locator("#sw-bil")).toBeHidden();
   await expect(page.locator("#admin-denied")).toContainText("n'a pas accès aux billetteries.");
   expect(await calls(page, "billetteries")).toEqual([]);
 });
@@ -221,7 +219,7 @@ test("billetteries : avec réduction, un tableau par code de réduction @mobile"
       { id: 191, type: "billet", etat: "paye", tarif: "Adulte", prenom: "Inès", nom: "Lambert", montant: 1000, payeur, commande: 9090, jours: -3, code: "JEUNES" },
       { id: 192, type: "billet", etat: "paye", tarif: "Adulte", prenom: "Jules", nom: "Petit", montant: 1200, payeur: { prenom: "Jules", nom: "Petit", email: "jules@example.org" }, commande: 9091, jours: -2, code: "FIDELE" });
   });
-  await page.locator("#sw-bil").click();
+  await page.evaluate(() => { location.hash = "#billetteries"; });
   await page.locator('.bi-conf[data-bi-conf="diner-paroissial"] .en-carte', { hasText: "Avec réduction" }).click();
   const pop = page.getByRole("dialog", { name: "Avec réduction" });
   // Du code le plus utilisé au moins utilisé, puis les billets sans code ; chaque tableau a son total

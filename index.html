@@ -280,6 +280,8 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 .tab[aria-selected="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
 .admin-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0 16px; }
 .admin-tools[hidden] { display: none; }
+.bi-retour { display: inline-block; margin: 0 0 12px; color: var(--muted); font: 600 14px/1.4 Montserrat, sans-serif; text-decoration: none; }
+.bi-retour:hover { color: var(--text); text-decoration: underline; }
 /* Onglet Billetteries : tableau de bord des événements HelloAsso (billetteries.js) ; reprend les cartes et sections de l'onglet Enoria */
 .bi-attente { margin: 0; padding: 0; min-height: 37px; display: flex; align-items: center; color: var(--muted); font-size: 14px; } /* sur la ligne des puces, à leur hauteur */
 /* Chargement des billetteries : sections fantômes (skeleton), comme les bulles de l'entraide */
@@ -1308,7 +1310,7 @@ label.check .verifie { margin-left: -4px; }
           <button type="button" class="acct-item acct-sortir" id="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Se déconnecter</button></div></div></div>
     <h1 id="h1">Annuaire des propositions</h1>
     <nav class="switch" id="switch" aria-label="Annuaires">
-      <a href="#accueil" id="sw-home" class="sw-home" aria-label="Accueil"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 2.6 10.9h2.7V21h5.2v-6.2h3V21h5.2V10.9h2.7z"/></svg></a><a href="#" id="sw-prop">Propositions</a><a href="#entraide" id="sw-entr" hidden>Entraide</a><a href="#leaders" id="sw-serv" hidden>Leaders</a><a href="#billetteries" id="sw-bil" hidden>CLC</a><a href="#billet" id="sw-billet" hidden>Billetterie</a><!-- [module billet] onglet de gestion de la billetterie de la paroisse --><a href="#admin" id="sw-admin" aria-label="Administration" hidden><svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="long">Administration</span><span class="short" aria-hidden="true">Admin</span></a>
+      <a href="#accueil" id="sw-home" class="sw-home" aria-label="Accueil"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 2.6 10.9h2.7V21h5.2v-6.2h3V21h5.2V10.9h2.7z"/></svg></a><a href="#" id="sw-prop">Propositions</a><a href="#entraide" id="sw-entr" hidden>Entraide</a><a href="#leaders" id="sw-serv" hidden>Leaders</a><a href="#billet" id="sw-billet" hidden>Billetterie</a><!-- [module billet] onglet de gestion de la billetterie de la paroisse --><a href="#admin" id="sw-admin" aria-label="Administration" hidden><svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="long">Administration</span><span class="short" aria-hidden="true">Admin</span></a>
     </nav>
   </div>
 </header>
@@ -1376,9 +1378,9 @@ label.check .verifie { margin-left: -4px; }
 </div>
 <!-- [module billet] Gestion de la billetterie de la paroisse : back-office billet/admin.html dans un cadre (billet/onglet.js) -->
 <div id="billet-view" class="view" hidden><iframe id="billet-cadre" class="billet-cadre" title="Gestion de la billetterie de la paroisse"></iframe></div>
-<!-- Billetteries HelloAsso (billetteries.js) : droit « billetteries » -->
+<!-- Tableau de bord des Conférences Lyon Centre (billetteries.js) : droit « billetteries », ouvert depuis l'onglet Billetterie -->
 <div id="bil-view" class="view" hidden>
-<main class="wrap"><div id="bil-list" class="list en-vue"></div></main>
+<main class="wrap"><a class="bi-retour" href="#billet">← Billetteries</a><div id="bil-list" class="list en-vue"></div></main>
 </div>
 <div id="admin-view" class="view" hidden>
   <main class="wrap">

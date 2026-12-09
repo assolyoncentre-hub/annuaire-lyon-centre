@@ -1,5 +1,5 @@
 // [module billet] Back-office, étape 1 : liste et fiche d'une billetterie.
-const { test, expect, data } = require("./helpers");
+const { test, expect, data, aDroite } = require("./helpers");
 const axePath = require.resolve("axe-core/axe.min.js");
 
 async function audit(page) {
@@ -198,4 +198,19 @@ test("photos : à la création, la bannière est déposée une fois la billetter
   expect(arg.id).toBe("b6");
   const b6 = await page.evaluate(() => window.__billetS.billetteries.find(b => b.id === "b6"));
   expect(b6.banniere_url).toMatch(/^data:image\/jpeg/);
+});
+
+test("liste : bouton « Tableau de bord » à gauche de « Nouvelle billetterie », si l'annuaire le permet @mobile", async ({ ouvrirAdmin, page }) => {
+  await page.addInitScript(() => { window.tableauDeBordBillet = () => true; }); // annuaire autour du cadre : droit « billetteries »
+  await ouvrirAdmin();
+  await expect(page.locator(".ba-actions a")).toHaveText(["Tableau de bord", "Nouvelle billetterie"]);
+  await expect(page.locator("#ba-tdb")).toHaveAttribute("href", "../#billetteries");
+  await expect(page.locator("#ba-tdb")).toHaveAttribute("target", "_top");
+  await aDroite(page.locator("#ba-nouvelle"));
+});
+
+test("liste : pas de « Tableau de bord » sans le droit « billetteries »", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin();
+  await expect(page.locator("#ba-nouvelle")).toBeVisible();
+  await expect(page.locator("#ba-tdb")).toHaveCount(0);
 });
