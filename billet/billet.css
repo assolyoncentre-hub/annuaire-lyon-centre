@@ -324,3 +324,6 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 .bt-options-fixes h3 { margin: 0 0 8px; font: 600 12px/1.2 Montserrat, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .bt-options-fixes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .bt-options-fixes li { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+/* Bande du bouton « Valider et payer » : collée en bas de l'écran tant que le formulaire défile, sur toute la largeur */
+.bt-barre { position: sticky; bottom: 0; z-index: 5; padding: 12px 0; background: var(--surface);
+  box-shadow: 0 0 0 100vmax var(--surface), 0 -1px 0 100vmax var(--border); clip-path: inset(-1px -100vmax 0); }

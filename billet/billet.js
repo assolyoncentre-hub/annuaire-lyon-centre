@@ -438,7 +438,7 @@
         champ("bt-don", "Montant du don (€)", 'type="number" min="1" step="1" inputmode="decimal"', ev.don_suggere_centimes ? String(ev.don_suggere_centimes / 100) : "", "l-nombre") + "</fieldset>" : "") +
       '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre">Récapitulatif</h2><ul id="bt-recap-lignes"></ul><p class="bt-total"><span>Total</span><strong id="bt-total"></strong></p></section>' +
       '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p>' +
-      '<div class="ba-actions"><button type="submit" class="btn btn-primary" id="bt-valider">Valider la commande</button></div>' +
+      '<div class="ba-actions bt-barre"><button type="submit" class="btn btn-primary" id="bt-valider">Valider et payer</button></div>' +
       "</form>";
     const f = $("bt-form");
     $("bt-retour").addEventListener("click", () => { afficher(); ($("bt-reserver") || $("bt-continuer"))?.focus(); });
@@ -509,7 +509,7 @@
     if (c.don_centimes > 0) { total += c.don_centimes; lignes.push("<li><span>Don à la paroisse</span><span>" + esc(euros(c.don_centimes)) + "</span></li>"); }
     $("bt-recap-lignes").innerHTML = lignes.join("");
     $("bt-total").textContent = euros(total);
-    $("bt-valider").textContent = total ? "Valider et payer " + euros(total) : "Valider l'inscription";
+    $("bt-valider").textContent = total ? "Valider et payer" : "Valider l'inscription";
   }
 
   async function valider(e) {

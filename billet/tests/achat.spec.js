@@ -25,6 +25,8 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await page.getByRole("button", { name: "Réserver" }).click();
 
   await payeur(page);
+  // « Valider et payer » stays in view, in a band stuck to the bottom of the screen
+  await expect(page.locator("#bt-valider")).toBeInViewport();
   // Ticket 1 takes the payer's names by default, until they are typed by hand
   await expect(page.getByLabel("Je participe")).toBeChecked();
   await expect(page.locator("#bt-p0-prenom")).toHaveValue("Jeanne");
@@ -66,8 +68,8 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await page.exposeFunction("__noter", a => envoyees.push(JSON.parse(a)));
   await page.evaluate(() => { const f = window.__billetApi.commander; window.__billetApi.commander = async (...a) => { await window.__noter(JSON.stringify(a)); return f(...a); }; });
   await page.route("https://checkout.stripe.com/**", r => r.fulfill({ contentType: "text/html", body: "<title>Stripe</title><h1>Paiement</h1>" }));
-  await aDroite(page.getByRole("button", { name: "Valider et payer 40 €" }));
-  await page.getByRole("button", { name: "Valider et payer 40 €" }).click();
+  await aDroite(page.getByRole("button", { name: "Valider et payer" }));
+  await page.getByRole("button", { name: "Valider et payer" }).click();
   await expect(page).toHaveURL("https://checkout.stripe.com/c/pay/cs_simule_1");
   const [[, , p]] = envoyees;
   expect(p).toMatchObject({ code: "CHORALE", don_centimes: 500, payeur: { prenom: "Jeanne", nom: "Martin", email: "Jeanne@Example.org" } });
