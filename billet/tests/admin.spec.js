@@ -79,12 +79,13 @@ test("modifier : publier, lien privé à copier, don suggéré en euros", async 
   await expect(page.getByLabel("Don suggéré")).toHaveValue("5");
   await page.getByLabel("Don suggéré").fill("8");
   await page.getByLabel("État").selectOption("prive");
+  await page.getByLabel(/^Sous-thème/).fill("ce qui nous rend humains");
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
   await expect(page.locator("#ba-lien")).toHaveValue(/billet\/\?e=concert-de-noel&k=a1b2c3$/);
   await expect(page.getByText("Lien privé")).toBeVisible();
   const [{ arg }] = await appels(page, "adminEnregistrer");
-  expect(arg.p).toMatchObject({ nom: "Grand concert de Noël", don_suggere_centimes: 800, etat: "prive" });
+  expect(arg.p).toMatchObject({ nom: "Grand concert de Noël", don_suggere_centimes: 800, etat: "prive", sous_theme: "ce qui nous rend humains" });
   // Sans don proposé, pas de montant
   await page.getByLabel("Proposer un don en plus à la paroisse").uncheck();
   await expect(page.getByLabel("Don suggéré")).toBeHidden();

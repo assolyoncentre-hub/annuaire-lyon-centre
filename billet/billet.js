@@ -111,7 +111,8 @@
   // En tête de chaque étape : la bannière, puis le thème en titre
   function tete(e) {
     const d = dates(e);
-    const texte = (e.presentation ? '<h1 class="bt-theme">' + esc(e.presentation) + "</h1>" : "") + (d ? '<p class="bt-dates" id="bt-dates">' + esc(d) + "</p>" : "");
+    const texte = (e.presentation ? '<h1 class="bt-theme">' + esc(e.presentation) + "</h1>" : "") +
+      (e.sous_theme ? '<p class="bt-sous-theme">' + esc(e.sous_theme) + "</p>" : "") + (d ? '<p class="bt-dates" id="bt-dates">' + esc(d) + "</p>" : "");
     if (!(e.banniere_url && /^(https:\/\/|data:image\/)/.test(e.banniere_url))) return texte ? '<div class="bt-tete">' + texte + "</div>" : "";
     // Avec une photo, le thème et les dates s'écrivent dessus, en blanc sur un dégradé sombre (lisible quelle que soit la photo)
     return '<div class="bt-banniere' + (texte ? " avec-theme" : "") + '"><img alt="" src="' + esc(e.banniere_url) + '">' + (texte ? '<div class="bt-banniere-texte">' + texte + "</div>" : "") + "</div>";

@@ -26,10 +26,10 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
   const fiche = b => ({ ...JSON.parse(JSON.stringify(b)),
     billets: S.participants.filter(p => ["valide", "hors_ligne"].includes(p.etat) && S.commandes.find(c => c.id === p.commande_id)?.billetterie_id === b.id).length,
     commandes: S.commandes.filter(c => c.billetterie_id === b.id).length });
-  const COLONNES = ["slug", "nom", "type_campagne", "presentation", "description", "duree", "debut", "fin", "lieu_nom", "lieu_adresse", "lieu_code_postal",
+  const COLONNES = ["slug", "nom", "type_campagne", "presentation", "sous_theme", "description", "duree", "debut", "fin", "lieu_nom", "lieu_adresse", "lieu_code_postal",
     "lieu_ville", "lieu_pays", "jauge", "places_restantes_affichees", "vente_debut", "vente_fin", "contact_email", "contact_telephone", "couleur",
     "vignette_url", "banniere_url", "message_remerciement", "don_propose", "don_suggere_centimes", "etat"];
-  const TEXTE = new Set(["type_campagne", "presentation", "description", "lieu_nom", "lieu_adresse", "lieu_code_postal", "lieu_ville", "lieu_pays", "contact_telephone", "vignette_url", "banniere_url", "message_remerciement"]);
+  const TEXTE = new Set(["type_campagne", "presentation", "sous_theme", "description", "lieu_nom", "lieu_adresse", "lieu_code_postal", "lieu_ville", "lieu_pays", "contact_telephone", "vignette_url", "banniere_url", "message_remerciement"]);
   let n = S.billetteries.length + 1;
   for (const k of ["formules", "dates", "tarifs", "options", "questions", "codes_promo", "commandes", "participants", "options_choisies", "reponses", "paiements", "stripe_payees"]) S[k] ||= [];
   let nElement = 1;
@@ -196,6 +196,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(v.slug || "") || v.slug.length < 3 || v.slug.length > 80) throw new Error("new row for relation \"billetteries\" violates check constraint \"billetteries_slug_check\"");
       if (!v.nom || v.nom.length > 80) throw new Error("new row for relation \"billetteries\" violates check constraint \"billetteries_nom_check\"");
       if (v.presentation && v.presentation.length > 500) throw new Error("new row for relation \"billetteries\" violates check constraint \"billetteries_presentation_check\"");
+      if (v.sous_theme && v.sous_theme.length > 200) throw new Error("new row for relation \"billetteries\" violates check constraint \"billetteries_sous_theme_check\"");
       if (v.fin && v.debut && Date.parse(v.fin) < Date.parse(v.debut)) throw new Error("new row for relation \"billetteries\" violates check constraint \"billetteries_check\"");
       if (v.jauge != null && !(v.jauge > 0)) throw new Error("new row for relation \"billetteries\" violates check constraint \"billetteries_jauge_check\"");
       if (v.jauge != null && S.dates.some(d => d.billetterie_id === v.id)) throw new Error("billetteries_jauge_dates");
@@ -296,7 +297,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       const questions = S.questions.filter(x => x.billetterie_id === b.id && x.type !== "fichier").sort(parOrdre("intitule")).map(q => ({
         id: q.id, intitule: q.intitule, type: q.type, valeurs: q.valeurs || null, obligatoire: !!q.obligatoire, tarif_ids: q.tarif_ids || [], option_ids: q.option_ids || [] }));
       return JSON.parse(JSON.stringify({
-        slug: b.slug, nom: b.nom, type_campagne: b.type_campagne || null, presentation: b.presentation || null, description: b.description || null,
+        slug: b.slug, nom: b.nom, type_campagne: b.type_campagne || null, presentation: b.presentation || null, sous_theme: b.sous_theme || null, description: b.description || null,
         duree: b.duree || "journee", debut: b.debut || null, fin: b.fin || null, lieu,
         contact_email: b.contact_email || null, contact_telephone: b.contact_telephone || null, couleur: b.couleur || null,
         vignette_url: b.vignette_url || null, banniere_url: b.banniere_url || null,

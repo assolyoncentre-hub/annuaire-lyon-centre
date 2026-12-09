@@ -17,7 +17,7 @@ module.exports = {
     { id: "b3", slug: "brouillon-kermesse", nom: "Kermesse (brouillon)", etat: "brouillon", debut: jour(60), jeton_prive: "x" },
     { id: "b4", slug: "veillee-complete", nom: "Veillée de prière", etat: "public", debut: jour(5), jauge: 2, places_restantes_affichees: true, jeton_prive: "y" },
     { id: "b5", slug: "rassemblement-de-printemps", nom: "Rassemblement de printemps", type_campagne: "Retraite", etat: "public", duree: "plusieurs",
-      presentation: "Trois jours de louange, d'enseignements et de rencontres.", debut: jour(40, 19), fin: jour(42, 17),
+      presentation: "Trois jours de louange, d'enseignements et de rencontres.", sous_theme: "Venez comme vous êtes", debut: jour(40, 19), fin: jour(42, 17),
       lieu_nom: "Domaine de l'Exemple", lieu_code_postal: "69890", lieu_ville: "La Tour-de-Salvagny", contact_email: "rassemblement@example.org",
       places_restantes_affichees: true, couleur: "#7a3e9d", jeton_prive: "z" },
   ],

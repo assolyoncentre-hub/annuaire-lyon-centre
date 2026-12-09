@@ -23,6 +23,11 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "DM
 /* Dates sous le thème : compactes, en Montserrat */
 .bt-dates { margin: 0; font: 600 clamp(14px, 2.2vw, 17px)/1.3 Montserrat, sans-serif; letter-spacing: .02em; }
 .bt-banniere .bt-theme + .bt-dates { margin-top: 6px; }
+/* Sous-thème : sous le thème, plus petit */
+.bt-sous-theme { margin: 2px 0 0; font: 600 clamp(17px, 3.2vw, 24px)/1.25 Phudu, Montserrat, sans-serif; white-space: pre-line; }
+.bt-banniere .bt-sous-theme + .bt-dates { margin-top: 6px; }
+.bt-tete .bt-sous-theme { color: var(--text); }
+.bt-tete .bt-sous-theme + .bt-dates { margin-top: 4px; color: var(--muted); }
 .bt-tete { margin: 0 0 20px; }
 .bt-tete .bt-theme { margin: 0; }
 .bt-tete .bt-theme + .bt-dates { margin-top: 4px; color: var(--muted); }

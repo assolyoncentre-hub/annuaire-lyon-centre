@@ -100,6 +100,19 @@ test("bannière : tout en haut du contenu, pas dans le bandeau du haut", async (
   await expect(page.locator(".bt-banniere .bt-theme")).toHaveText(/chorale/);
 });
 
+test("sous-thème : sous le thème, plus petit, sur la photo comme sans photo", async ({ ouvrir, page }) => {
+  const d = { ...data, billetteries: data.billetteries.map(b => (b.id === "b1" ? { ...b, presentation: "Fragile", sous_theme: "ce qui nous rend humains", banniere_url: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" } : b)) };
+  await ouvrir("?e=concert-de-noel", { data: d });
+  await expect(page.locator(".bt-banniere .bt-theme + .bt-sous-theme + .bt-dates")).toHaveCount(1);
+  await expect(page.locator(".bt-sous-theme")).toHaveText("ce qui nous rend humains");
+  const taille = sel => page.locator(sel).evaluate(x => parseFloat(getComputedStyle(x).fontSize));
+  expect(await taille(".bt-sous-theme")).toBeLessThan(await taille(".bt-theme"));
+  expect(await page.locator(".bt-sous-theme").evaluate(x => getComputedStyle(x).color)).toBe("rgb(255, 255, 255)");
+  // Sans sous-thème, rien en plus
+  await ouvrir("?e=veillee-complete");
+  await expect(page.locator(".bt-sous-theme")).toHaveCount(0);
+});
+
 test("description d'un tarif : sauts de ligne gardés, le prix reste dans le cadre @mobile", async ({ ouvrir, page }) => {
   const d = JSON.parse(JSON.stringify(data));
   d.tarifs.find(t => t.id === "t1").description = "Offrez à une personne n'ayant pas les moyens de prendre un billet, la chance d'assister à la conférence !\nVotre billet sera attribué par nos soins.";

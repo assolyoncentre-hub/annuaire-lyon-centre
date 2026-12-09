@@ -21,7 +21,7 @@
   function erreur(e) {
     const m = String(e?.message || e || "");
     const CONTRAINTES = { billetteries_slug_check: "L'adresse web ne doit contenir que des minuscules, des chiffres et des tirets (3 caractères au moins).",
-      billetteries_nom_check: "Le nom est obligatoire (80 caractères au plus).", billetteries_presentation_check: "Le thème fait 500 caractères au plus.",
+      billetteries_nom_check: "Le nom est obligatoire (80 caractères au plus).", billetteries_presentation_check: "Le thème fait 500 caractères au plus.", billetteries_sous_theme_check: "Le sous-thème fait 200 caractères au plus.",
       billetteries_jauge_check: "La jauge doit être un nombre positif.", billetteries_jauge_dates: "Avec des dates, la jauge totale n'est plus utilisée : ce sont les places des dates qui limitent.", billetteries_couleur_check: "La couleur n'est pas valide.",
       billetteries_don_suggere_centimes_check: "Le don suggéré doit être positif.", '"billetteries_check"': "La fin doit être après le début.",
       tarifs_nom_check: "Le nom est obligatoire (80 caractères au plus).", options_nom_check: "Le nom est obligatoire (80 caractères au plus).",
@@ -158,6 +158,7 @@
       "</fieldset>" +
       '<fieldset><legend>Présentation</legend>' +
         zone("presentation", 'Thème <span class="opt">(500 caractères)</span>', b.presentation, 'maxlength="500" rows="3"') +
+        champ("sous_theme", 'Sous-thème <span class="opt">(facultatif, sous le thème, plus petit)</span>', b.sous_theme, 'maxlength="200" autocomplete="off"') +
         zone("description", 'Description détaillée <span class="opt">(facultatif)</span>', b.description, 'rows="6"') +
         zone("message_remerciement", 'Message de remerciement <span class="opt">(après l\'achat)</span>', b.message_remerciement, 'rows="3"') +
       "</fieldset>" +
@@ -234,7 +235,7 @@
         nom: f.nom.value, slug: f.slug.value.trim(), type_campagne: f.type_campagne.value, duree,
         debut: duree === "sans" ? null : versIso(f.debut.value), fin: duree === "sans" ? null : versIso(f.fin.value),
         lieu_nom: f.lieu_nom.value, lieu_adresse: f.lieu_adresse.value, lieu_code_postal: f.lieu_code_postal.value, lieu_ville: f.lieu_ville.value,
-        presentation: f.presentation.value, description: f.description.value, message_remerciement: f.message_remerciement.value,
+        presentation: f.presentation.value, sous_theme: f.sous_theme.value, description: f.description.value, message_remerciement: f.message_remerciement.value,
         couleur: f.couleur.value, banniere_url: f.banniere_url.value, vignette_url: f.vignette_url.value,
         vente_debut: versIso(f.vente_debut.value), vente_fin: versIso(f.vente_fin.value),
         don_propose: f.don_propose.checked, don_suggere_centimes: f.don_propose.checked && nombre(f.don_suggere.value) ? Math.round(nombre(f.don_suggere.value) * 100) : null,
