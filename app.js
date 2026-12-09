@@ -311,7 +311,7 @@ $("m-form").addEventListener("submit", async e => {
 let profilOuvert = false, profilSeq = 0, profilPrenom = ""; // Mon profil : page affichée, chargement en cours, mon prénom (une fois lu)
 // « Annuler » du profil : page du site d'où l'on vient (null : arrivée directe sur #profil), dernière page hors profil
 let profilRetour = null, vueAvant = null;
-let canBillet = false; // [module billet] onglet « Billetterie » : droit billet_mon_droit (billet.gestionnaires)
+let canBillet = false; // [module billet] onglet « Billetteries » : droit billet_mon_droit (billet.gestionnaires)
 let isAdmin = false, canLeaders = false, canEntraide = false, canBilletteries = false, isReferent = false, session = null, adminTab = "services", adminTerms = [], messages = [], acces = [], contactFilter = new Set();
 let authStarted = null, authLoaded = false, lastViewAdmin = null;
 // Création du compte : adresse vérifiée mais sans fiche (profil à remplir), puis écran de bienvenue (prénom) ;
@@ -407,7 +407,7 @@ function route() {
   $("serv-view").hidden = !showServ;
   $("bil-view").hidden = !bil;
   $("admin-view").hidden = !admin;
-  $("h1").textContent = otpNouveau && !session && $("otp-email-form").hidden ? "Créer un compte" : home ? "Bienvenue" : profil ? "Mon profil" : entrHash ? "Entraide" : serv ? "Annuaire des leaders" : bilHash ? "Billetteries" : billetHash ? "Billetterie" : admin ? (session ? "Administration" : "Connexion") : "Annuaire des propositions"; // [module billet]
+  $("h1").textContent = otpNouveau && !session && $("otp-email-form").hidden ? "Créer un compte" : home ? "Bienvenue" : profil ? "Mon profil" : entrHash ? "Entraide" : serv ? "Annuaire des leaders" : bilHash ? "Billetteries" : billetHash ? "Billetteries" : admin ? (session ? "Administration" : "Connexion") : "Annuaire des propositions"; // [module billet]
   // En haut à droite : « Connexion », ou le prénom de la personne connectée (menu avec « Se déconnecter »)
   const label = session ? firstName() : "Connexion";
   $("admin-label").textContent = label;
@@ -488,7 +488,7 @@ const PAGES = {
   lead: { href: "#leaders", titre: "Leaders", sous: "Qui fait quoi", nom: "Annuaire des leaders", c1: "#9b7bea", c2: "#4b2a9c" },
   mod: { href: "#entraide/moderation", titre: "Modération", sous: "Relire, publier", nom: "Modération de l'entraide", c1: "#ffb347", c2: "#a65b00" },
   bil: { href: "#billetteries", titre: "Billetteries", sous: "Conférences", nom: "Billetteries", c1: "#ef6fa6", c2: "#a01d5c" },
-  billet: { href: "#billet", titre: "Billetterie", sous: "Événements", nom: "Billetterie de la paroisse", c1: "#f2a600", c2: "#8a5a00" }, // [module billet]
+  billet: { href: "#billet", titre: "Billetteries", sous: "Événements", nom: "Billetterie de la paroisse", c1: "#f2a600", c2: "#8a5a00" }, // [module billet]
   admin: { href: "#admin", titre: "Admin", sous: "Réglages", nom: "Administration", c1: "#4aa3ff", c2: "#004a8f" },
 };
 // Porte en ogive (proportions des affiches de l'Église : 1,24 fois plus haute que large)
