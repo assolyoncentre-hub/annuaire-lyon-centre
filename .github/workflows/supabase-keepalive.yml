@@ -83,3 +83,36 @@ jobs:
           done < projects.tsv
 
           exit $failed
+
+      # Visite de l'annuaire comme un vrai visiteur : la page, ses scripts, puis les mêmes
+      # appels que le navigateur (clé publique lue dans le config.js publié, en-têtes
+      # Origin / Referer / User-Agent d'un navigateur). Aucun secret nécessaire.
+      - name: Visite le site comme un navigateur
+        if: always()
+        env:
+          SITE: https://assolyoncentre-hub.github.io/annuaire-lyon-centre/
+          ORIGIN: https://assolyoncentre-hub.github.io
+          UA: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36
+        run: |
+          set -euo pipefail
+          retry=(--retry 3 --retry-all-errors --retry-delay 10)
+          nav=(-A "$UA" -H "Accept-Language: fr-FR,fr;q=0.9")
+
+          # 1. La page et ses scripts
+          curl -fsS "${retry[@]}" "${nav[@]}" "$SITE" -o /dev/null
+          config=$(curl -fsS "${retry[@]}" "${nav[@]}" -H "Referer: $SITE" "${SITE}config.js")
+          for f in api.js app.js; do curl -fsS "${retry[@]}" "${nav[@]}" -H "Referer: $SITE" "$SITE$f" -o /dev/null; done
+          url=$(echo "$config" | sed -nE 's/.*supabaseUrl: *"([^"]+)".*/\1/p')
+          key=$(echo "$config" | sed -nE 's/.*supabaseKey: *"([^"]+)".*/\1/p')
+          [ -n "$url" ] && [ -n "$key" ] || { echo "::error::Adresse ou clé publique introuvable dans config.js."; exit 1; }
+
+          # 2. Les appels de l'annuaire public, avec les en-têtes du navigateur
+          api=("${retry[@]}" "${nav[@]}" -H "Origin: $ORIGIN" -H "Referer: $SITE" -H "apikey: $key" -H "Content-Type: application/json")
+          poles=$(curl -fsS "${api[@]}" "$url/rest/v1/poles?select=id,name,ordre")
+          services=$(curl -fsS "${api[@]}" -d '{}' "$url/rest/v1/rpc/annuaire_services")
+          service=$(echo "$services" | jq -r '.[0].id // empty')
+          [ -z "$service" ] || curl -fsS "${api[@]}" -d "{\"p_service\": $(jq -n --arg s "$service" '$s | tonumber? // .')}" \
+                                 "$url/rest/v1/rpc/annuaire_contacts" -o /dev/null
+          curl -fsS "${api[@]}" "$url/auth/v1/health" -o /dev/null
+
+          echo "Site visité : page et scripts, $(echo "$poles" | jq length) pôles, $(echo "$services" | jq length) services, contacts d'un service, santé de l'authentification."
