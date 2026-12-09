@@ -92,7 +92,8 @@ test("question à choix : au moins un choix, un par ligne", async ({ ouvrirAdmin
   await dialogue(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("#ba-d-erreur")).toHaveText("Indiquez au moins un choix.");
   await page.getByLabel("Choix proposés").fill("Soprano\nAlto\n\n Ténor \nBasse");
-  await page.getByLabel("Réponse obligatoire").check();
+  // New question: required by default
+  await expect(page.getByLabel("Réponse obligatoire")).toBeChecked();
   await dialogue(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("#ba-questions li").last()).toContainText("Liste de choix (Soprano, Alto, Ténor, Basse) · Obligatoire");
   const [{ arg }] = await appels(page, "adminElementEnregistrer");
@@ -175,8 +176,11 @@ test("question posée au payeur : ni tarifs ni options ; au payeur et aux partic
   await expect(dialogue(page).getByText("Posée aux participants des tarifs")).toBeVisible();
   await page.getByLabel("Au payeur", { exact: true }).check();
   await expect(dialogue(page).getByText("Posée aux participants des tarifs")).toBeHidden();
+  // Required by default, can be unchecked case by case
+  await page.getByLabel("Réponse obligatoire").uncheck();
   await dialogue(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("#ba-questions li").last()).toContainText("Posée au payeur");
+  await expect(page.locator("#ba-questions li").last()).toContainText("Facultative");
   let [{ arg }] = await appels(page, "adminElementEnregistrer");
   expect(arg.p).toMatchObject({ cible: "payeur", tarif_ids: [], option_ids: [] });
 

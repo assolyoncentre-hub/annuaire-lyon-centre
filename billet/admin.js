@@ -664,7 +664,7 @@
         choixIcone(o.icone) +
         cases("tarif", "Proposée avec les tarifs", tarifsNommes(), o.tarif_ids);
     } else if (type === "question") {
-      const q = x || { type: "texte_court", obligatoire: false, cible: "participants", tarif_ids: cat.tarifs.filter(t => t.actif).map(t => t.id), option_ids: [] };
+      const q = x || { type: "texte_court", obligatoire: true, cible: "participants", tarif_ids: cat.tarifs.filter(t => t.actif).map(t => t.id), option_ids: [] };
       corps = champ("intitule", "Question", q.intitule, 'required maxlength="250" autocomplete="off"') +
         '<div class="field"><label for="f-qtype">Type de réponse</label><select id="f-qtype" name="qtype">' + Object.entries(QUESTIONS).map(([v, l]) => '<option value="' + v + '"' + (q.type === v ? " selected" : "") + ">" + l + "</option>").join("") + "</select></div>" +
         zone("valeurs", 'Choix proposés <span class="opt">(un par ligne)</span>', (q.valeurs || []).join("\n"), 'rows="4"') +
