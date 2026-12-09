@@ -213,8 +213,11 @@ button.ba-lien { padding: 0; border: 0; background: none; font: inherit; font-we
 .bt-formule:has(input:checked) { border-color: var(--page); box-shadow: 0 0 0 3px var(--tint); }
 .bt-formule:has(input:focus-visible) { outline: 2px solid var(--page); outline-offset: 2px; }
 .bt-formule.ferme { cursor: default; opacity: .7; }
-.bt-dons-choix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 4px 0 16px; }
-.bt-don-choix { position: relative; display: flex; align-items: center; justify-content: center; min-height: 84px; padding: 12px; text-align: center;
+/* Donation cards: all on one line (the « none » card a little wider); two columns on a phone */
+.bt-dons-choix { display: flex; gap: 10px; margin: 6px 0 16px; }
+.bt-dons-choix > .bt-don-choix { flex: 1 1 0; min-width: 0; }
+.bt-dons-choix > .bt-don-aucun { flex-grow: 1.7; }
+.bt-don-choix { position: relative; display: flex; align-items: center; justify-content: center; min-height: 64px; padding: 10px 8px; text-align: center;
   background: var(--surface); border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; font: 700 17px/1.25 Montserrat, sans-serif; }
 .bt-don-choix.bt-don-aucun { font: 500 14px/1.3 "DM Sans", sans-serif; color: var(--muted); }
 .bt-don-choix input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
@@ -222,7 +225,7 @@ button.ba-lien { padding: 0; border: 0; background: none; font: inherit; font-we
 .bt-don-choix:has(input:focus-visible) { outline: 2px solid var(--page); outline-offset: 2px; }
 .bt-don-badge { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; white-space: nowrap;
   background: var(--page); color: #fff; font: 700 11px/1.3 Montserrat, sans-serif; letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
-@media (max-width: 599px) { .bt-dons-choix { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 599px) { .bt-dons-choix { display: grid; grid-template-columns: repeat(2, 1fr); } }
 ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 .bt-formule-simple { align-items: center; cursor: default; }
 .bt-formule-corps { flex: 1; min-width: 0; }

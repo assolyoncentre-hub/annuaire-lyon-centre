@@ -85,6 +85,11 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await expect(page.locator(".bt-don-suggere")).toHaveCount(1);
   await expect(page.locator(".bt-don-suggere")).toContainText("5 €");
   await expect(page.locator(".bt-don-suggere .bt-don-badge")).toHaveText("Suggéré");
+  // On a computer, all the cards on one line
+  if ((page.viewportSize()?.width || 0) >= 900) {
+    const hauts = await page.locator(".bt-don-choix").evaluateAll(l => [...new Set(l.map(e => Math.round(e.getBoundingClientRect().top)))]);
+    expect(hauts).toHaveLength(1);
+  }
   await expect(page.getByRole("radio", { name: /^5 €/ })).not.toBeChecked();
   await page.getByRole("radio", { name: "20 €" }).check();
   await expect(page.locator("#bt-total")).toHaveText("55 €");
