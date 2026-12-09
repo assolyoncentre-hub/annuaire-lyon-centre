@@ -68,6 +68,7 @@ window.makeBilletApi = function () {
     adminOrdonner: (type, billetterie, ids) => sbRpc("billet_admin_ordonner", { p_billetterie: billetterie, p_type: type, p_ids: ids }),
     // Administrateurs de l'événement (application Entrées) : lecture (emails vide) ou remplacement de la liste
     adminAdministrateurs: (billetterie, emails = null) => sbRpc("billet_admin_administrateurs", { p_billetterie: billetterie, p_emails: emails }),
+    adminParticipants: billetterie => sbRpc("billet_admin_participants", { p_billetterie: billetterie }),
 
     // ——— Application Entrées (contrôle des entrées, …/entrees/) ———
     // Organisateur : connexion Google (même session que l'annuaire, même site)
@@ -111,5 +112,8 @@ window.makeBilletApi = function () {
     entreesOrgaBillet: (billetterie, participant) => sbRpc("billet_entrees_orga_billet", { p_billetterie: billetterie, p_participant: participant }),
     entreesOrgaAnnuler: (billetterie, participant) => sbRpc("billet_entrees_orga_annuler", { p_billetterie: billetterie, p_participant: participant }),
     entreesOrgaScanner: billetterie => sbRpc("billet_entrees_orga_scanner", { p_billetterie: billetterie }),
+    // Closing and report (lot 6)
+    entreesFermer: billetterie => sbRpc("billet_entrees_fermer", { p_billetterie: billetterie }),
+    entreesAbsents: billetterie => sbRpc("billet_entrees_absents", { p_billetterie: billetterie }),
   };
 };

@@ -147,3 +147,9 @@ button.en-fil-ligne:focus-visible { outline: 2px solid var(--brand); outline-off
 .en-d-options { color: #6b4a00; font-weight: 700; }
 .en-d-etat { margin-top: 12px !important; }
 .en-dialog .ba-actions { margin-top: 18px; }
+/* Report and closing (lot 6) */
+.en-fin { background: #fff1e0; border-color: #f3d2a8; color: #6b3a00; }
+.en-fin a { color: inherit; font-weight: 700; }
+.en-absents { margin-top: 14px; }
+.en-absents summary { cursor: pointer; font: 600 14px/1.4 Montserrat, sans-serif; color: var(--brand); padding: 6px 0; }
+.en-absents summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }

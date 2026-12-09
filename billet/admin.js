@@ -293,13 +293,15 @@
   function entete(b, onglet, actions = "") {
     sauver = null; zoneSuivie = null; marquer(false);
     const nouvelle = !b.id;
-    actions += '<button type="button" class="btn btn-ghost" id="ba-annuler"' + (nouvelle ? ' data-toujours="1"' : " disabled") + ">Annuler</button>" +
+    // Participants (read only): no Cancel / Save
+    if (onglet !== "participants") actions += '<button type="button" class="btn btn-ghost" id="ba-annuler"' + (nouvelle ? ' data-toujours="1"' : " disabled") + ">Annuler</button>" +
       '<button type="button" class="btn btn-primary" id="ba-enregistrer"' + (nouvelle ? ' data-toujours="1"' : " disabled") + ">" + (nouvelle ? "Créer la billetterie" : "Enregistrer") + "</button>";
     return '<div class="ba-barre ba-barre-haut"><a class="btn btn-ghost" href="#">← Toutes les billetteries</a>' + (b.id && b.etat !== "brouillon" ? '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lienPublic(b)) + '">' + billetIcones.svg("globe") + "Voir la page</a>" : "") +
       '<span class="ba-barre-actions">' + actions + "</span>" + "</div>" +
       (onglet ? '<nav class="ba-onglets" aria-label="Étapes de la billetterie"><a href="#b/' + esc(b.id) + '"' + (onglet === "fiche" ? ' aria-current="page"' : "") + ">1. La billetterie</a>" +
         '<a href="#b/' + esc(b.id) + '/catalogue"' + (onglet === "catalogue" ? ' aria-current="page"' : "") + ">2. Dates, tarifs et options</a>" +
-        '<a href="#b/' + esc(b.id) + '/limites"' + (onglet === "limites" ? ' aria-current="page"' : "") + ">3. Jauges et limites</a></nav>" : "");
+        '<a href="#b/' + esc(b.id) + '/limites"' + (onglet === "limites" ? ' aria-current="page"' : "") + ">3. Jauges et limites</a>" +
+        '<a href="#b/' + esc(b.id) + '/participants"' + (onglet === "participants" ? ' aria-current="page"' : "") + ">Participants</a></nav>" : "");
   }
   function montrerErreur(msg, champ) {
     const p = $("ba-erreur"); p.textContent = msg; p.hidden = false;
@@ -767,6 +769,41 @@
     f.querySelector("input:not([type=hidden]), select, textarea")?.focus();
   }
 
+  // Participants and their entry (application Entrées): « Entré » column, « Absent » once the control is closed; no export
+  async function afficherParticipants(id) {
+    const b = billetterie = await bapi.adminLire(id);
+    const r = await bapi.adminParticipants(id);
+    $("ba-sous-titre").textContent = b.nom;
+    document.title = "Participants – " + b.nom;
+    const k = r.controle, ferme = k && !k.ouvert;
+    const FILTRES = [["tous", "Tous"], ["entres", "Entrés"], ferme ? ["absents", "Absents"] : ["attendus", "Pas encore entrés"], ["annules", "Annulés"]];
+    const garde = { tous: () => true, entres: p => !!p.entre_le, absents: p => p.absent, attendus: p => !p.entre_le && !["annule", "rembourse"].includes(p.etat), annules: p => ["annule", "rembourse"].includes(p.etat) };
+    const n = f => r.participants.filter(garde[f]).length;
+    $("ba-main").innerHTML = entete(b, "participants") +
+      '<p class="aide ba-g-aide">' + (!k ? "Le contrôle des entrées n'a pas encore été ouvert (application Entrées)."
+        : ferme ? "Contrôle des entrées fermé le " + esc(dateFmt.format(new Date(k.ferme_le))) + " : les participants qui ne sont pas venus sont marqués « Absent »."
+        : "Contrôle des entrées en cours : les participants qui ne viennent pas seront marqués « Absent » à sa fermeture.") + "</p>" +
+      '<div class="ba-barre ba-p-barre"><div class="field ba-p-cherche"><label for="ba-p-q">Rechercher</label><input type="search" id="ba-p-q" autocomplete="off" placeholder="Nom, payeur ou n° de commande"></div>' +
+      '<div class="field"><label for="ba-p-filtre">Afficher</label><select id="ba-p-filtre">' + FILTRES.map(([v, l]) => '<option value="' + v + '">' + l + " (" + n(v) + ")</option>").join("") + "</select></div></div>" +
+      '<p class="ba-p-compte" id="ba-p-compte" role="status"></p>' +
+      '<div class="ba-g-cadre" tabindex="0" role="region" aria-label="Participants"><table class="ba-grille ba-participants"><thead><tr><th scope="col">Participant</th><th scope="col">Entré</th><th scope="col">Tarif</th><th scope="col">Commande</th></tr></thead><tbody id="ba-p-corps"></tbody></table></div>';
+    const plat = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const entree = p => (["annule", "rembourse"].includes(p.etat) ? '<span class="ba-etat archive">Annulé</span>'
+      : p.entre_le ? esc(dateFmt.format(new Date(p.entre_le))) + (p.entre_par ? '<span class="ba-meta">par ' + esc(p.entre_par) + "</span>" : "")
+      : p.absent ? '<span class="ba-etat ba-absent">Absent</span>' : '<span class="ba-meta">—</span>');
+    const dessiner = () => {
+      const q = plat($("ba-p-q").value.trim()), f = $("ba-p-filtre").value;
+      const l = r.participants.filter(garde[f]).filter(p => !q || [p.prenom + " " + p.nom, p.nom + " " + p.prenom, p.payeur].some(x => plat(x).includes(q)) || String(p.numero) === q);
+      $("ba-p-compte").textContent = l.length > 1 ? l.length + " participants" : l.length + " participant";
+      $("ba-p-corps").innerHTML = l.length ? l.map(p => '<tr><th scope="row">' + esc(p.prenom + " " + p.nom) + "</th><td>" + entree(p) + "</td><td>" + esc([p.formule, p.tarif].filter(Boolean).join(" · ")) + "</td>" +
+        "<td>" + esc(p.numero) + '<span class="ba-meta">' + esc(p.payeur) + "</span></td></tr>").join("")
+        : '<tr><td colspan="4">Aucun participant.</td></tr>';
+    };
+    $("ba-p-q").addEventListener("input", dessiner);
+    $("ba-p-filtre").addEventListener("change", dessiner);
+    dessiner();
+  }
+
   async function route() {
     const h = location.hash;
     // Quitter un onglet avec des modifications : confirmation, sinon retour à l'onglet (sans le redessiner)
@@ -779,6 +816,7 @@
       if (h === "#nouvelle") await afficherFiche(null);
       else if (/^#b\/[^/]+\/catalogue$/.test(h)) await afficherCatalogue(decodeURIComponent(h.slice(3, -10)));
       else if (/^#b\/[^/]+\/limites$/.test(h)) await afficherLimites(decodeURIComponent(h.slice(3, -8)));
+      else if (/^#b\/[^/]+\/participants$/.test(h)) await afficherParticipants(decodeURIComponent(h.slice(3, -13)));
       else if (h.startsWith("#b/")) await afficherFiche(decodeURIComponent(h.slice(3)));
       else await afficherListe();
       window.scrollTo(0, 0);

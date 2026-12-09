@@ -387,3 +387,10 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
   margin: 0; padding: 12px 16px; background: var(--surface); border-top: 1px solid var(--border); border-radius: 14px 14px 0 0;
   box-shadow: 0 -6px 20px rgba(15, 23, 42, .12); }
 #bt-form { padding-bottom: 72px; }
+/* Back-office: participants and their entry (application Entrées) */
+.ba-p-barre { align-items: flex-end; justify-content: flex-start; }
+.ba-p-barre .field { margin: 0; }
+.ba-p-cherche { flex: 1 1 260px; max-width: 420px; }
+.ba-p-compte { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+.ba-participants tbody th { white-space: normal; }
+.ba-etat.ba-absent { background: #fdecea; color: #a3201a; }

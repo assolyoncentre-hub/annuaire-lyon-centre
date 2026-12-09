@@ -13,7 +13,7 @@
   const heureFmt = new Intl.DateTimeFormat("fr-FR", { hour: "numeric", minute: "2-digit", timeZone: TZ });
   const CLE_BENEVOLE = "entrees:benevole";
   const q = new URLSearchParams(location.search);
-  let moi = null, evenements = null, minuterie = null;
+  let moi = null, evenements = null, minuterie = null, clicMain = null; // clicMain: click handler of the current screen
 
   // ——— Messages ———
   function info(msg) {
@@ -45,7 +45,7 @@
 
   // ——— Mise en page ———
   function ecran(html, { sous = "", retour = null } = {}) {
-    clearInterval(minuterie); minuterie = null;
+    clearInterval(minuterie); minuterie = null; clicMain = null;
     Scanner.arreter(); document.body.classList.remove("en-noir");
     document.getElementById("en-res")?.remove(); document.querySelector("dialog.en-dialog")?.remove(); setPageInerte(false);
     $("en-sous").textContent = sous;
@@ -625,45 +625,67 @@
     const premier = await bapi.entreesDirect(b.id);
     // Never opened: nothing to follow yet, the team comes first
     if (!premier.controle) { history.replaceState(null, "", "#e/" + b.id + "/equipe"); return equipeEcran(b); }
-    ecran(onglets(b.id, "") + '<div class="en-tete-direct"><h1 class="en-h1">En direct</h1><span class="pill" id="en-maj"></span></div><div id="en-direct"></div>', { sous: b.nom, retour: "#evenements" });
+    ecran(onglets(b.id, "") + '<div class="en-tete-direct"><h1 class="en-h1" id="en-direct-titre">En direct</h1><span class="pill" id="en-maj"></span></div><div id="en-direct"></div>', { sous: b.nom, retour: "#evenements" });
     let n = 0;
     await enDirect(() => (n++ ? bapi.entreesDirect(b.id) : premier), r => {
-      $("en-maj").textContent = r.controle?.ouvert ? "En direct · " + heure(r.maj) : "Contrôle fermé";
-      $("en-direct").innerHTML = tableauDeBord(b, r);
+      const ferme = !r.controle?.ouvert;
+      $("en-direct-titre").textContent = ferme ? "Bilan" : "En direct";
+      $("en-maj").textContent = ferme ? "Contrôle fermé" : "En direct · " + heure(r.maj);
+      $("en-direct").innerHTML = tableauDeBord(b, r, ferme);
+      // Absents: listed on demand (closed control)
+      $("en-absents")?.addEventListener("toggle", async ev => {
+        const ul = ev.target.querySelector("ul");
+        if (!ev.target.open || ul.dataset.charge) return;
+        try {
+          const a = await bapi.entreesAbsents(b.id);
+          ul.dataset.charge = "1";
+          ul.innerHTML = a.map(x => '<li><button type="button" class="en-fil-ligne" data-participant="' + esc(x.id) + '"><span><b>' + esc(x.prenom + " " + x.nom) + "</b> · " +
+            esc([x.formule, x.tarif, "cde " + x.numero].filter(Boolean).join(" · ")) + "</span></button></li>").join("");
+        } catch (e) { erreur(e); }
+      });
     });
+    clicMain = ev => { const bt = ev.target.closest("#en-absents [data-participant]"); if (bt) ficheBillet(b, bt.dataset.participant); };
   }
-  function tableauDeBord(b, r) {
-    const actifs = r.benevoles.filter(v => Date.now() - Date.parse(v.vu_le) < ACTIF_MS).length;
-    const ligne = (nom, e, v) => '<li class="en-mrow"><span>' + esc(nom) + "</span><b>" + e + " / " + v + '</b><span class="en-jauge"><i style="width:' + pourcent(e, v) + '%"></i></span></li>';
+  function tableauDeBord(b, r, ferme) {
+    const actifs = r.benevoles.filter(v => Date.now() - Date.parse(v.vu_le) < ACTIF_MS).length, absents = r.vendus - r.entres;
+    const ligne = (nom, e, v) => '<li class="en-mrow"><span>' + esc(nom) + "</span><b>" + e + " / " + v + (ferme ? " · " + pourcent(e, v) + " %" : "") +
+      '</b><span class="en-jauge"><i style="width:' + pourcent(e, v) + '%"></i></span></li>';
     const bloc = (titre, liste) => (liste.length ? '<section class="en-carte"><h2 class="en-h2">' + titre + '</h2><ul class="en-mrows">' + liste.map(x => ligne(x.nom, x.entres, x.vendus)).join("") + "</ul></section>" : "");
-    return '<section class="en-carte"><p class="en-total"><span class="en-kpi" id="en-entres">' + r.entres + "</span> / " + pluriel(r.vendus, "billet entré", "billets entrés") + " · " + pourcent(r.entres, r.vendus) + " %</p>" +
-      '<div class="en-jauge en-grande" role="progressbar" aria-label="Billets entrés" aria-valuemin="0" aria-valuemax="' + r.vendus + '" aria-valuenow="' + r.entres + '"><i style="width:' + pourcent(r.entres, r.vendus) + '%"></i></div>' +
-      '<ul class="en-mini"><li><b>' + r.attendus + "</b><span>" + (r.attendus > 1 ? "attendus" : "attendu") + " encore aujourd'hui</span></li>" +
-      '<li><b>' + r.refus + "</b><span>refus (rouge)</span></li>" +
-      '<li><a href="#e/' + esc(b.id) + '/fil"><b>' + r.alertes + "</b><span>" + (r.alertes > 1 ? "alertes" : "alerte") + "</span></a></li>" +
-      '<li><b>' + actifs + "</b><span>" + (actifs > 1 ? "téléphones actifs" : "téléphone actif") + "</span></li></ul></section>" +
-      quarts(r) + jours(r) + bloc("Par formule", r.formules) + bloc("Par tarif", r.tarifs) + bloc("Options", r.options) +
+    const jauge = '<div class="en-jauge en-grande" role="progressbar" aria-label="Billets entrés" aria-valuemin="0" aria-valuemax="' + r.vendus + '" aria-valuenow="' + r.entres + '"><i style="width:' + pourcent(r.entres, r.vendus) + '%"></i></div>';
+    const alertes = '<li><a href="#e/' + esc(b.id) + '/fil"><b>' + r.alertes + "</b><span>" + (r.alertes > 1 ? "alertes" : "alerte") + "</span></a></li>";
+    const tete = ferme
+      ? '<section class="en-carte"><p class="en-total"><span class="en-kpi" id="en-taux">' + pourcent(r.entres, r.vendus) + " %</span> des billets entrés · " + r.entres + " / " + r.vendus + "</p>" + jauge +
+        '<ul class="en-mini"><li><b>' + absents + "</b><span>" + (absents > 1 ? "absents" : "absent") + "</span></li>" +
+        '<li><b>' + r.refus + "</b><span>refus (rouge)</span></li>" + alertes +
+        '<li><b>' + r.laisses + "</b><span>" + (r.laisses > 1 ? "laissés entrer" : "laissé entrer") + " (orange)</span></li></ul>" +
+        (absents ? '<details class="en-absents" id="en-absents"><summary>Voir les ' + pluriel(absents, "absent", "absents") + '</summary><ul class="en-fil"></ul></details>' : "") + "</section>"
+      : (moment(b) === "passe" ? '<p class="en-carte en-fin">L\'événement est terminé : fermez le contrôle des entrées dans l\'onglet <a href="#e/' + esc(b.id) + '/equipe">Équipe</a> pour obtenir le bilan et marquer les absents.</p>' : "") +
+        '<section class="en-carte"><p class="en-total"><span class="en-kpi" id="en-entres">' + r.entres + "</span> / " + pluriel(r.vendus, "billet entré", "billets entrés") + " · " + pourcent(r.entres, r.vendus) + " %</p>" + jauge +
+        '<ul class="en-mini"><li><b>' + r.attendus + "</b><span>" + (r.attendus > 1 ? "attendus" : "attendu") + " encore aujourd'hui</span></li>" +
+        '<li><b>' + r.refus + "</b><span>refus (rouge)</span></li>" + alertes +
+        '<li><b>' + actifs + "</b><span>" + (actifs > 1 ? "téléphones actifs" : "téléphone actif") + "</span></li></ul></section>";
+    return tete + (ferme ? jours(r, true) + quarts(r, true) : quarts(r) + jours(r)) + bloc("Par formule", r.formules) + bloc("Par tarif", r.tarifs) + bloc("Options", r.options) +
       '<section class="en-carte"><h2 class="en-h2">Par bénévole</h2>' + (r.benevoles.length ? '<ul class="en-liste">' + r.benevoles.map(v => {
         const on = Date.now() - Date.parse(v.vu_le) < ACTIF_MS;
-        return '<li class="en-ligne"><div><b>' + esc(v.prenom) + "</b><small>" + pluriel(v.entrees, "entrée", "entrées") + (v.refus ? " · " + v.refus + " refus" : "") + " · vu " + depuis(v.vu_le) + "</small></div>" +
-          '<span class="en-tag ' + (on ? "g" : "n") + '">' + (on ? "Actif" : "Sans nouvelles") + "</span></li>";
-      }).join("") + "</ul>" : '<p class="en-aide">Personne n\'a encore rejoint l\'équipe.</p>') + "</section>";
+        return '<li class="en-ligne"><div><b>' + esc(v.prenom) + "</b><small>" + pluriel(v.entrees, "entrée", "entrées") + (v.refus ? " · " + v.refus + " refus" : "") + (ferme ? "" : " · vu " + depuis(v.vu_le)) + "</small></div>" +
+          (ferme ? "" : '<span class="en-tag ' + (on ? "g" : "n") + '">' + (on ? "Actif" : "Sans nouvelles") + "</span>") + "</li>";
+      }).join("") + "</ul>" : '<p class="en-aide">Personne n\'a rejoint l\'équipe.</p>') + "</section>";
   }
   // Arrivals by day, when there is more than one
-  function jours(r) {
-    if (r.jours.length < 2) return "";
+  function jours(r, toujours = false) {
+    if (r.jours.length < (toujours ? 1 : 2)) return "";
     const max = Math.max(...r.jours.map(j => j.n));
     return '<section class="en-carte"><h2 class="en-h2">Jour d\'arrivée</h2><ul class="en-mrows">' + r.jours.map(j =>
       '<li class="en-mrow"><span>' + esc(majuscule(jourFmt.format(new Date(j.jour + "T12:00:00Z")))) + "</span><b>" + j.n + '</b><span class="en-jauge"><i style="width:' + pourcent(j.n, max) + '%"></i></span></li>').join("") + "</ul></section>";
   }
   // Arrivals by quarter hour, for today (or the last day with entries), from the first quarter to the last one (or now)
-  function quarts(r) {
+  function quarts(r, ferme = false) {
     if (!r.quarts.length) return '<section class="en-carte"><h2 class="en-h2">Arrivées par quart d\'heure</h2><p class="en-aide">Aucune entrée pour l\'instant.</p></section>';
     const aujourdhuiJ = jourParis(Date.now()), jour = r.quarts.some(x => x.q.startsWith(aujourdhuiJ)) ? aujourdhuiJ : r.quarts[r.quarts.length - 1].q.slice(0, 10);
     const du = r.quarts.filter(x => x.q.startsWith(jour)), m = new Map(du.map(x => [x.q.slice(11), x.n]));
     const enMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), enTexte = n => String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
     const maintenant = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map(x => [x.type, x.value]));
-    const actuel = jour === aujourdhuiJ ? Math.floor((+maintenant.hour * 60 + +maintenant.minute) / 15) * 15 : null;
+    const actuel = jour === aujourdhuiJ && !ferme ? Math.floor((+maintenant.hour * 60 + +maintenant.minute) / 15) * 15 : null;
     const debut = enMin(du[0].q.slice(11)), fin = Math.max(enMin(du[du.length - 1].q.slice(11)), actuel ?? 0);
     const cols = [];
     for (let t = debut; t <= fin; t += 15) cols.push([enTexte(t), m.get(enTexte(t)) || 0]);
@@ -729,7 +751,7 @@
     };
     q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(chercher, 250); });
     $("en-o-chercher").addEventListener("submit", ev => { ev.preventDefault(); clearTimeout(t); chercher(); });
-    $("en-main").addEventListener("click", ev => { const bt = ev.target.closest("[data-participant]"); if (bt) ficheBillet(b, bt.dataset.participant, chercher); });
+    clicMain = ev => { const bt = ev.target.closest("[data-participant]"); if (bt) ficheBillet(b, bt.dataset.participant, chercher); };
     await enDirect(() => bapi.entreesFil(b.id), r => {
       const al = $("en-alertes");
       al.hidden = !r.alertes.length;
@@ -788,7 +810,10 @@
           (moment(b) === "a_venir" ? " Le code marchera à partir de la veille de l'événement." : "") + "</p>" +
           '<p class="ba-actions"><button type="button" class="btn btn-ghost" id="en-changer">Changer le code</button><button type="button" class="btn btn-primary" id="en-copier">Copier le lien</button></p></section>' +
           '<section class="en-carte"><p>Vous pouvez aussi scanner les billets avec ce téléphone, comme un bénévole de l\'équipe.</p>' +
-          '<p class="ba-actions"><button type="button" class="btn btn-primary" id="en-scanner-aussi">Scanner aussi</button></p></section>') +
+          '<p class="ba-actions"><button type="button" class="btn btn-primary" id="en-scanner-aussi">Scanner aussi</button></p></section>' +
+          '<section class="en-carte"><p>Une fois l\'événement terminé, fermez le contrôle : le code ne marchera plus, les téléphones des bénévoles effaceront la liste des billets, ' +
+          "et ceux qui ne sont pas venus seront marqués « Absent ».</p>" +
+          '<p class="ba-actions"><button type="button" class="btn btn-danger" id="en-fermer">Fermer le contrôle</button></p></section>') +
         '<h2 id="en-benevoles-titre">Bénévoles' + (actifs.length ? " (" + actifs.length + ")" : "") + "</h2>" +
         (eq.benevoles.length ? '<ul class="en-liste" aria-labelledby="en-benevoles-titre">' + actifs.concat(retires).map(v => '<li class="en-ligne' + (v.retire_le ? " en-retire" : "") + '"><div><b>' + esc(v.prenom) + "</b><small>" +
           (v.retire_le ? "Retiré de l'équipe" : "Vu " + depuis(v.vu_le)) + "</small></div>" +
@@ -799,6 +824,10 @@
         try { eq = await action(); dessiner(); } catch (e) { erreur(e); bouton.disabled = false; }
       });
       faire($("en-ouvrir"), () => bapi.entreesOuvrir(id));
+      $("en-fermer")?.addEventListener("click", async () => {
+        if (!confirm("Fermer le contrôle des entrées ? Les bénévoles ne pourront plus scanner ; les billets non entrés seront marqués « Absent ».")) return;
+        try { eq = await bapi.entreesFermer(id); info("Contrôle fermé : le bilan est dans l'onglet En direct"); dessiner(); } catch (e) { erreur(e); }
+      });
       $("en-changer") && $("en-changer").addEventListener("click", async () => {
         if (!confirm("Changer le code ? Les bénévoles déjà dans l'équipe continuent ; l'ancien code et l'ancien lien ne permettront plus de la rejoindre.")) return;
         try { eq = await bapi.entreesNouveauCode(id); dessiner(); info("Nouveau code : " + eq.controle.code); } catch (e) { erreur(e); }
@@ -860,6 +889,7 @@
   // Installable app that opens without network (published site only, not from a file)
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => {});
   addEventListener("hashchange", route);
+  $("en-main").addEventListener("click", ev => clicMain?.(ev));
   bapi.onAuth(email => {
     if (email === moi) return;
     moi = email; evenements = null;

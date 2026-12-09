@@ -721,6 +721,33 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       S.benevoles.push(v);
       return { jeton: v.jeton, benevole: { id: v.id, prenom: v.prenom }, billetterie: evtBenevole(b) };
     },
+    // ——— Clôture et bilan, comme billet/sql/22_billet_entrees_cloture.sql ———
+    async entreesFermer(billetterie) {
+      log("entreesFermer", billetterie); adminEvenement(billetterie);
+      const k = S.controles.find(x => x.billetterie_id === billetterie && !x.ferme_le);
+      if (!k) throw new Error("Le contrôle des entrées n'est pas ouvert.");
+      Object.assign(k, { ferme_le: new Date().toISOString(), ferme_par: moi() });
+      return equipe(billetterie);
+    },
+    async entreesAbsents(billetterie) {
+      log("entreesAbsents", billetterie); adminEvenement(billetterie);
+      return S.participants.filter(p => ["valide", "hors_ligne"].includes(p.etat) && !p.controle_le && S.commandes.find(c => c.id === p.commande_id)?.billetterie_id === billetterie)
+        .sort((a, b) => (a.nom + " " + a.prenom).localeCompare(b.nom + " " + b.prenom)).map(p => billetVu(p.id));
+    },
+    // Comme billet_admin_participants
+    async adminParticipants(billetterie) {
+      log("adminParticipants", billetterie);
+      if (!billetterie || !peutGerer(billetterie)) refuse();
+      const k = S.controles.find(x => x.billetterie_id === billetterie), ferme = !!k?.ferme_le;
+      return JSON.parse(JSON.stringify({ controle: k ? { ouvert: !k.ferme_le, ferme_le: k.ferme_le || null } : null,
+        participants: S.participants.filter(p => ["valide", "hors_ligne", "annule", "rembourse"].includes(p.etat) && S.commandes.find(c => c.id === p.commande_id)?.billetterie_id === billetterie)
+          .sort((a, b) => (a.nom + " " + a.prenom).localeCompare(b.nom + " " + b.prenom)).map(p => {
+            const c = S.commandes.find(x => x.id === p.commande_id), tt = S.tarifs.find(x => x.id === p.tarif_id);
+            return { id: p.id, prenom: p.prenom, nom: p.nom, tarif: tt?.nom, formule: S.formules.find(f => f.id === tt?.formule_id)?.nom || null, numero: c.numero,
+              payeur: c.payeur_prenom + " " + c.payeur_nom, etat: p.etat, entre_le: p.controle_le || null, entre_par: p.controle_par || null,
+              absent: ferme && ["valide", "hors_ligne"].includes(p.etat) && !p.controle_le };
+          }) }));
+    },
   };
   // Comme billet.est_alerte et billet.passage_fil
   function estAlerte(x) { return !x.annule_le && (!!x.doublon || x.resultat === "laisse" || ["autre_jour", "inconnu", "autre_evenement"].includes(x.raison)); }
