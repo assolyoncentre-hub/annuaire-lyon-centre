@@ -7,6 +7,7 @@ const data = require("./data");
 
 const PAGE = "file://" + path.resolve(__dirname, "..", "index.html");
 const ADMIN = "file://" + path.resolve(__dirname, "..", "admin.html");
+const ENTREES = "file://" + path.resolve(__dirname, "..", "entrees", "index.html");
 const GESTION = { "admin@example.org": "toutes", "gestion@example.org": "toutes", "concert@example.org": ["b1"] };
 
 const test = base.extend({
@@ -27,6 +28,16 @@ const test = base.extend({
       await page.addInitScript(installBilletFakeApi, { data: d, user, gestion });
       await page.goto(ADMIN + hash);
       await expect(page.locator("#ba-chargement")).toHaveCount(0);
+      return page;
+    });
+  },
+  // ouvrirEntrees(suite, { user, google, gestion, data }) : application Entrées (suite : « ?code=…#rejoindre », « #evenements »…)
+  ouvrirEntrees: async ({ page }, use) => {
+    await page.route(/^https?:\/\//, route => route.abort());
+    await use(async (suite = "", { user = null, google = "orga@example.org", gestion = GESTION, data: d = data } = {}) => {
+      await page.addInitScript(installBilletFakeApi, { data: d, user, gestion, google });
+      await page.goto(ENTREES + suite);
+      await expect(page.locator("#en-chargement")).toHaveCount(0);
       return page;
     });
   },

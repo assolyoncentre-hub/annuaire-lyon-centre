@@ -1,0 +1,43 @@
+/* [module billet] Application « Entrées » (contrôle des entrées) : styles propres, après billet.css (variables, .btn, .field, toasts). */
+.en { min-height: 100dvh; }
+.en .wrap { max-width: 560px; }
+.en-barre { position: sticky; top: 0; z-index: 5; background: var(--brand); color: #fff; padding-top: env(safe-area-inset-top); }
+.en-barre .wrap { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.en-retour { display: grid; place-items: center; width: 40px; height: 40px; margin-left: -8px; border-radius: 50%; color: #fff; font-size: 22px; text-decoration: none; }
+.en-retour:hover, .en-retour:focus-visible { background: rgba(255, 255, 255, .16); outline: none; }
+.en-retour[hidden] { display: none; }
+.en-titres { flex: 1; min-width: 0; }
+.en-titres p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.en-app { font: 700 20px/1.1 Phudu, Montserrat, sans-serif; text-transform: uppercase; letter-spacing: .02em; }
+.en-sous { font: 500 13px/1.3 Montserrat, sans-serif; color: #d7e8f6; }
+.en-sous:empty { display: none; }
+.en-deconnexion { padding: 8px 10px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 8px; background: transparent; color: #fff; font: 600 13px/1 Montserrat, sans-serif; cursor: pointer; }
+.en-deconnexion:hover, .en-deconnexion:focus-visible { background: rgba(255, 255, 255, .16); outline: 2px solid #fff; outline-offset: 1px; }
+#en-main { padding-top: 24px; padding-bottom: 40px; }
+.en-h1 { margin: 2px 0 14px; font: 600 28px/1.1 Phudu, Montserrat, sans-serif; color: var(--text); }
+.en-lab { margin: 0; font: 600 13px/1.3 Montserrat, sans-serif; color: var(--muted); }
+.en-aide { margin: 10px 0; font-size: 14px; color: var(--muted); }
+.en-carte { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin: 0 0 16px; }
+.en-carte p { margin: 0 0 10px; }
+.en-form .ba-actions { margin: 8px 0 0; }
+.en-accueil { padding-top: 24px; }
+.en-google { min-height: 44px; margin: 20px 0 6px; }
+.en-benevole { margin: 48px 0 0; text-align: center; font: 600 15px/1.3 Montserrat, sans-serif; }
+/* Lists: events, volunteers */
+.en-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.en-ligne { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; color: inherit; text-decoration: none; }
+a.en-ligne:hover { border-color: var(--brand); }
+a.en-ligne:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.en-ligne.en-on { border: 2px solid var(--brand); background: #eef5fb; }
+.en-ligne b { display: block; }
+.en-ligne small { display: block; color: var(--muted); font-size: 13px; }
+.en-ligne .btn { min-height: 36px; padding: 6px 12px; }
+.en-retire { opacity: .6; }
+.en-tag { flex: none; border-radius: 99px; padding: 3px 9px; font: 600 12px/1.3 Montserrat, sans-serif; white-space: nowrap; }
+.en-tag.g { background: #dff3e7; color: #0d6b38; }
+.en-tag.n { background: #eef1f4; color: #4a5866; }
+/* Team code */
+.en-code-carte { text-align: center; }
+.en-qr { display: block; width: 180px; height: 180px; margin: 0 auto 12px; }
+.en-code { margin: 2px 0 6px !important; font: 700 40px/1 Phudu, Montserrat, sans-serif; letter-spacing: .08em; }
+.en-pret .en-ligne { margin: 0 0 12px; }

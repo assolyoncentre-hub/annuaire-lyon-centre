@@ -4,9 +4,16 @@
 const KEY = "billet-dev:donnees-v3";
 let saved = null, moi = null;
 try { saved = JSON.parse(localStorage.getItem(KEY)); moi = localStorage.getItem("annuaire-dev:session"); } catch { /* stockage indisponible */ }
-fake.exports({ data: saved || data.exports, user: moi, gestion: moi ? { [moi.toLowerCase()]: "toutes" } : {} });
+// Application Entrées : faux bouton Google (moi, sinon admin@example.org), connexion gardée dans ce navigateur
+const CLE_ENTREES = "entrees-dev:session";
+let organisateur = null;
+try { organisateur = localStorage.getItem(CLE_ENTREES); } catch { /* stockage indisponible */ }
+const google = (moi || "admin@example.org").toLowerCase();
+fake.exports({ data: saved || data.exports, user: moi || organisateur, gestion: { [google]: "toutes" }, google });
+window.__billetApi.onAuth(e => { try { if (e) localStorage.setItem(CLE_ENTREES, e); else localStorage.removeItem(CLE_ENTREES); } catch { /* stockage indisponible */ } });
 const garder = () => { try { localStorage.setItem(KEY, JSON.stringify(window.__billetS)); } catch { /* stockage indisponible */ } };
-for (const nom of ["adminEnregistrer", "adminSupprimer", "adminElementEnregistrer", "adminElementSupprimer", "adminOrdonner", "commander", "verifierPaiement"]) {
+for (const nom of ["adminEnregistrer", "adminSupprimer", "adminElementEnregistrer", "adminElementSupprimer", "adminOrdonner", "commander", "verifierPaiement",
+  "adminAdministrateurs", "entreesOuvrir", "entreesNouveauCode", "entreesRetirer", "entreesRejoindre", "entreesBenevole"]) {
   const fn = window.__billetApi[nom];
   window.__billetApi[nom] = async (...args) => { const r = await fn(...args); garder(); return r; };
 }

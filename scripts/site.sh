@@ -14,9 +14,13 @@ done
 mkdir -p "$dest/billet"
 cp "$src"/billet/*.html "$src"/billet/*.js "$src"/billet/*.css "$dest/billet/"
 rm -f "$dest/billet/fake-api.js"
+# [module billet] Application « Entrées » (contrôle des entrées) : billet/entrees/ publiée à …/entrees/, chemins corrigés
+mkdir -p "$dest/entrees"
+cp "$src"/billet/entrees/* "$dest/entrees/"
+perl -pi -e 's#"\.\./\.\./#"__RACINE__/#g; s#"\.\./(billet\.css|api\.js|qrcode-generator\.js)#"../billet/$1#g; s#"__RACINE__/#"../#g' "$dest/entrees/index.html" "$dest/entrees/manifest.webmanifest"
 # Numéro de version dans les liens des scripts : le navigateur recharge les fichiers à chaque déploiement
 # (perl plutôt que sed -i, dont la syntaxe diffère entre Linux et macOS : le script tourne aussi sur un Mac)
-perl -pi -e "s/__VERSION__/$version/g" "$dest"/*.html "$dest"/billet/*.html
+perl -pi -e "s/__VERSION__/$version/g" "$dest"/*.html "$dest"/billet/*.html "$dest"/entrees/*.html
 
 if [ "$demo" = demo ]; then
   {
@@ -45,4 +49,7 @@ if [ "$demo" = demo ]; then
     perl -pi -e "s|<script src=\"api.js|<script src=\"demo.js?v=$version\"></script>\n<script src=\"api.js|" "$dest/billet/$page.html"
     grep -q 'src="demo.js' "$dest/billet/$page.html"
   done
+  # [module billet] Application Entrées : même faux serveur
+  perl -pi -e "s|<script src=\"../billet/api.js|<script src=\"../billet/demo.js?v=$version\"></script>\n<script src=\"../billet/api.js|" "$dest/entrees/index.html"
+  grep -q 'billet/demo.js' "$dest/entrees/index.html"
 fi

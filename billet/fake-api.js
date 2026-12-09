@@ -3,7 +3,8 @@
 // window.__billetS contient les données (modifiables par les tests), window.__billetCalls la liste des appels.
 // user : e-mail de la personne connectée (ou null) ; gestion : { e-mail: "toutes" | [ids des billetteries] }, comme les
 // lignes de billet.gestionnaires (les administrateurs de l'annuaire n'ont pas de droit d'office)
-module.exports = function installBilletFakeApi({ data, user = null, gestion = {} }) {
+// google : adresse que le faux bouton « Continuer avec Google » de l'application Entrées connecte (null : pas de bouton)
+module.exports = function installBilletFakeApi({ data, user = null, gestion = {}, google = null }) {
   const S = JSON.parse(JSON.stringify(data));
   window.__billetS = S;
   window.__billetCalls = [];
@@ -18,6 +19,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
     return ["valide", "hors_ligne"].includes(p.etat) || (p.etat === "en_attente" && c.etat === "en_attente" && t(c.expire_le) > now());
   }).length;
   const moi = () => (user ? String(user).toLowerCase() : null);
+  const authCbs = [];
   // Comme billet_mon_droit et billet.peut_gerer
   const monDroit = () => { const g = gestion[moi()]; return g === "toutes" ? "toutes" : g?.length ? "gestionnaire" : null; };
   const peutGerer = id => { const g = gestion[moi()]; return g === "toutes" || (Array.isArray(g) && !!id && g.includes(id)); };
@@ -31,7 +33,8 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
     "vignette_url", "banniere_url", "message_remerciement", "don_propose", "don_suggere_centimes", "etat"];
   const TEXTE = new Set(["type_campagne", "presentation", "sous_theme", "description", "lieu_nom", "lieu_adresse", "lieu_code_postal", "lieu_ville", "lieu_pays", "contact_telephone", "vignette_url", "banniere_url", "message_remerciement"]);
   let n = S.billetteries.length + 1;
-  for (const k of ["formules", "dates", "tarifs", "options", "questions", "codes_promo", "commandes", "participants", "options_choisies", "reponses", "reponses_payeur", "paiements", "stripe_payees"]) S[k] ||= [];
+  for (const k of ["formules", "dates", "tarifs", "options", "questions", "codes_promo", "commandes", "participants", "options_choisies", "reponses", "reponses_payeur", "paiements", "stripe_payees",
+    "administrateurs", "controles", "benevoles", "essais_code"]) S[k] ||= [];
   // Comme billet.nouveau_code_court (migration 17) : 8 caractères sans ambiguïté ; code_qr comme en base (36 hexadécimaux)
   const codeCourt = () => Array.from({ length: 8 }, () => "23456789ABCDEFGHJKMNPQRSTUVWXYZ"[Math.floor(Math.random() * 31)]).join("");
   const codeQr = () => Array.from({ length: 36 }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");
@@ -471,5 +474,99 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
           code_qr: ["valide", "hors_ligne"].includes(x.etat) ? x.code_qr : null, code_court: ["valide", "hors_ligne"].includes(x.etat) ? x.code_court : null })),
       }));
     },
+
+    // ——— Contrôle des entrées (application Entrées), comme billet/sql/18_billet_entrees_equipe.sql ———
+    // Comme billet_admin_administrateurs : lecture (emails vide) ou remplacement de la liste
+    async adminAdministrateurs(billetterie, emails = null) {
+      log("adminAdministrateurs", { billetterie, emails });
+      if (!billetterie || !peutGerer(billetterie)) refuse();
+      if (emails) {
+        if (emails.length > 30) throw new Error("Pas plus de 30 administrateurs par événement.");
+        const propres = emails.map(e => String(e).trim().toLowerCase());
+        const faux = propres.find(e => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+        if (faux != null) throw new Error("Adresse invalide : " + faux);
+        S.administrateurs = S.administrateurs.filter(a => a.billetterie_id !== billetterie || propres.includes(a.email));
+        for (const e of new Set(propres)) if (!S.administrateurs.some(a => a.billetterie_id === billetterie && a.email === e)) S.administrateurs.push({ billetterie_id: billetterie, email: e, ajoute_par: moi() });
+      }
+      return S.administrateurs.filter(a => a.billetterie_id === billetterie).map(a => a.email).sort();
+    },
+    // Connexion de l'organisateur (Google) ; null : personne
+    async entreesSession() { return moi(); },
+    async googleButton(el, onError) {
+      if (!google) { onError("Connexion Google indisponible."); return; }
+      el.innerHTML = '<button type="button" class="btn btn-ghost en-google-faux">Continuer avec Google (version de test)</button>';
+      el.firstChild.addEventListener("click", () => { user = google; authCbs.forEach(cb => cb(moi())); });
+    },
+    onAuth(cb) { authCbs.push(cb); },
+    async deconnecter() { user = null; authCbs.forEach(cb => cb(null)); },
+    // Comme billet_entrees_moi
+    async entreesMoi() {
+      log("entreesMoi");
+      if (!moi()) return null;
+      return { email: moi(), evenements: S.billetteries.filter(b => b.etat !== "brouillon" && estAdminEvenement(b.id)).sort((a, b) => (t(a.debut) ?? Infinity) - (t(b.debut) ?? Infinity)).map(b => ({
+        id: b.id, nom: b.nom, debut: b.debut || null, fin: b.fin || null, duree: b.duree || "journee", lieu_nom: b.lieu_nom || null, lieu_ville: b.lieu_ville || null,
+        couleur: b.couleur || null, etat: b.etat, billets: fiche(b).billets,
+        controle: (k => (k ? { ouvert: !k.ferme_le, ferme_le: k.ferme_le || null } : null))(S.controles.find(k => k.billetterie_id === b.id)) })) };
+    },
+    async entreesEquipe(billetterie) { log("entreesEquipe", billetterie); adminEvenement(billetterie); return equipe(billetterie); },
+    async entreesOuvrir(billetterie) {
+      log("entreesOuvrir", billetterie); adminEvenement(billetterie);
+      const k = S.controles.find(x => x.billetterie_id === billetterie);
+      if (!k) S.controles.push({ billetterie_id: billetterie, code: codeEquipe(), ouvert_le: new Date().toISOString(), ouvert_par: moi(), ferme_le: null });
+      else if (k.ferme_le) Object.assign(k, { code: codeEquipe(), ouvert_le: new Date().toISOString(), ouvert_par: moi(), ferme_le: null, ferme_par: null });
+      return equipe(billetterie);
+    },
+    async entreesNouveauCode(billetterie) {
+      log("entreesNouveauCode", billetterie); adminEvenement(billetterie);
+      const k = S.controles.find(x => x.billetterie_id === billetterie && !x.ferme_le);
+      if (!k) throw new Error("Le contrôle des entrées n'est pas ouvert.");
+      k.code = codeEquipe();
+      return equipe(billetterie);
+    },
+    async entreesRetirer(billetterie, benevole) {
+      log("entreesRetirer", { billetterie, benevole }); adminEvenement(billetterie);
+      const v = S.benevoles.find(x => x.id === benevole && x.billetterie_id === billetterie && !x.retire_le);
+      if (v) Object.assign(v, { retire_le: new Date().toISOString(), retire_par: moi() });
+      return equipe(billetterie);
+    },
+    // Comme billet_entrees_rejoindre : { jeton, benevole, billetterie } ou { erreur }
+    async entreesRejoindre(code, prenom) {
+      log("entreesRejoindre", { code, prenom });
+      if (S.essais_code.filter(e => e > now() - 10 * 6e4).length >= 60) return { erreur: "Trop d'essais : réessayez dans quelques minutes." };
+      const p = String(prenom || "").trim();
+      if (!p || p.length > 40) return { erreur: "Indiquez votre prénom." };
+      const k = S.controles.find(x => x.code === String(code || "").replace(/\s/g, "") && !x.ferme_le);
+      const b = k && S.billetteries.find(x => x.id === k.billetterie_id);
+      if (b && !dansLesDates(b)) return { erreur: "Ce code ne marche que de la veille de l'événement au lendemain de sa fin." };
+      if (!b) { S.essais_code.push(now()); return { erreur: "Code inconnu, ou contrôle des entrées fermé." }; }
+      const v = { id: "v" + (S.benevoles.length + 1), billetterie_id: b.id, prenom: p, jeton: hex(48), rejoint_le: new Date().toISOString(), vu_le: new Date().toISOString(), retire_le: null };
+      S.benevoles.push(v);
+      return { jeton: v.jeton, benevole: { id: v.id, prenom: v.prenom }, billetterie: evtBenevole(b) };
+    },
+    // Comme billet_entrees_benevole
+    async entreesBenevole(jeton) {
+      log("entreesBenevole");
+      const v = jeton && String(jeton).length >= 32 ? S.benevoles.find(x => x.jeton === jeton && !x.retire_le) : null;
+      const b = v && S.billetteries.find(x => x.id === v.billetterie_id);
+      if (!b || !S.controles.some(k => k.billetterie_id === b.id && !k.ferme_le) || !dansLesDates(b)) return null;
+      v.vu_le = new Date().toISOString();
+      return { benevole: { id: v.id, prenom: v.prenom }, billetterie: evtBenevole(b) };
+    },
   };
+  // Helpers of the check-in functions (declared after the object: only called later)
+  function estAdminEvenement(b) { return peutGerer(b) || (!!moi() && S.administrateurs.some(a => a.billetterie_id === b && a.email === moi())); }
+  function adminEvenement(b) { if (!estAdminEvenement(b)) throw new Error("Accès réservé aux administrateurs de l'événement."); }
+  function hex(n) { return Array.from({ length: n }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join(""); }
+  function codeEquipe() { let c; do c = String(Math.floor(Math.random() * 1e6)).padStart(6, "0"); while (S.controles.some(k => k.code === c)); return c; }
+  // Paris calendar day of a date, as YYYY-MM-DD
+  function jourParis(d) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(d)); }
+  function decaler(j, n) { const d = new Date(j + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function dansLesDates(b) { if (!b.debut) return true; const a = jourParis(now()); return a >= decaler(jourParis(b.debut), -1) && a <= decaler(jourParis(b.fin || b.debut), 1); }
+  function evtBenevole(b) { return { id: b.id, nom: b.nom, debut: b.debut || null, fin: b.fin || null, duree: b.duree || "journee", couleur: b.couleur || null }; }
+  function equipe(b) {
+    const k = S.controles.find(x => x.billetterie_id === b);
+    return JSON.parse(JSON.stringify({ controle: k ? { code: k.code, ouvert_le: k.ouvert_le, ferme_le: k.ferme_le || null, ouvert: !k.ferme_le } : null,
+      benevoles: S.benevoles.filter(v => v.billetterie_id === b).sort((x, y) => (!!x.retire_le - !!y.retire_le) || t(y.vu_le) - t(x.vu_le))
+        .map(v => ({ id: v.id, prenom: v.prenom, rejoint_le: v.rejoint_le, vu_le: v.vu_le, retire_le: v.retire_le || null })) }));
+  }
 };

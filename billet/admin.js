@@ -148,6 +148,8 @@
 
   async function afficherFiche(id) {
     const b = id ? await bapi.adminLire(id) : { nom: "", slug: "", etat: "brouillon", duree: "journee", lieu_pays: "France", places_restantes_affichees: false, don_propose: false, commandes: 0 };
+    // Administrateurs de l'événement dans l'application Entrées (contrôle des entrées)
+    const admins = id ? await bapi.adminAdministrateurs(id) : [];
     const nouvelle = !id;
     $("ba-sous-titre").textContent = nouvelle ? "Nouvelle billetterie" : b.nom;
     document.title = (nouvelle ? "Nouvelle billetterie" : b.nom) + " – Billetterie";
@@ -192,6 +194,10 @@
       '<fieldset><legend>Contact de l\'organisateur</legend>' +
         '<div class="ba-duo">' + champ("contact_email", 'E-mail <span class="opt">(affiché sur la page)</span>', b.contact_email, 'type="email" autocomplete="off"') +
         champ("contact_telephone", 'Téléphone <span class="opt">(affiché sur la page)</span>', b.contact_telephone, 'type="tel" autocomplete="off"') + "</div>" +
+      "</fieldset>" +
+      '<fieldset><legend>Contrôle des entrées</legend>' +
+        zone("administrateurs", 'Administrateurs de l\'événement <span class="opt">(une adresse Google par ligne)</span>', admins.join("\n"), 'rows="3" autocomplete="off" spellcheck="false" aria-describedby="f-administrateurs-aide"')
+          .replace(/<\/div>$/, '<span class="aide" id="f-administrateurs-aide">Avec ce compte Google, ils ouvrent l\'application <a href="../entrees/" target="_blank" rel="noopener">Entrées</a> pour cet événement : équipe des bénévoles, entrées en direct et bilan. Les gestionnaires de la billetterie y ont toujours accès.</span></div>') +
       "</fieldset>" +
       '<fieldset><legend>Diffusion</legend>' +
         '<div class="field"><label for="f-etat">État</label><select id="f-etat" name="etat">' + Object.entries(ETATS).map(([v, l]) => '<option value="' + v + '"' + (b.etat === v ? " selected" : "") + ">" + l + (v === "prive" ? " (accessible par le lien seulement)" : v === "brouillon" ? " (invisible)" : "") + "</option>").join("") + "</select></div>" +
@@ -260,6 +266,9 @@
         don_propose: f.don_propose.checked, don_suggere_centimes: f.don_propose.checked && nombre(f.don_suggere.value) ? Math.round(nombre(f.don_suggere.value) * 100) : null,
         contact_email: f.contact_email.value, contact_telephone: f.contact_telephone.value, etat: f.etat.value,
       };
+      const administrateurs = [...new Set(f.administrateurs.value.split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(Boolean))];
+      const fausse = administrateurs.find(e => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+      if (fausse) return montrerErreur("Adresse d'administrateur invalide : " + fausse, f.administrateurs);
       for (const k of ["banniere_url", "vignette_url"]) if (champs[k] && !/^(https:\/\/|data:image\/)/.test(champs[k].trim())) return montrerErreur("L'adresse d'une image doit commencer par https://");
       $("ba-enregistrer").disabled = true;
       try {
@@ -270,6 +279,7 @@
           for (const [k, blob] of Object.entries(enAttente)) photos[k] = await bapi.adminImage(r.id, IMAGES[k].nom, blob);
           r = await bapi.adminEnregistrer(r.id, photos);
         }
+        if (nouvelle ? administrateurs.length : administrateurs.join() !== admins.join()) await bapi.adminAdministrateurs(r.id, administrateurs);
         toast(nouvelle ? "Billetterie créée : ajoutez maintenant ses tarifs" : "Modifications enregistrées");
         marquer(false);
         if (nouvelle) location.hash = "b/" + r.id + "/catalogue"; else afficherFiche(r.id);

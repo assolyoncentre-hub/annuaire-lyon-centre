@@ -27,6 +27,12 @@ window.makeBilletApi = function () {
     s.onerror = () => reject(new Error("Chargement de Supabase impossible."));
     document.head.append(s);
   });
+  const charger = src => new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src; s.async = true; s.onload = resolve; s.onerror = () => reject(new Error("Chargement de " + src + " impossible."));
+    document.head.append(s);
+  });
+  const sha256 = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join("");
   const sbRpc = async (name, args) => { const { data, error } = await (await getSb()).rpc(name, args); if (error) throw error; return data; };
   return {
     // Page publique d'un événement (billetterie publique, ou privée avec son jeton) ; null si introuvable
@@ -60,5 +66,35 @@ window.makeBilletApi = function () {
     adminElementEnregistrer: (type, billetterie, id, champs) => sbRpc("billet_admin_" + type + "_enregistrer", { p_billetterie: billetterie, p_id: id || null, p: champs }),
     adminElementSupprimer: (type, billetterie, id) => sbRpc("billet_admin_element_supprimer", { p_billetterie: billetterie, p_type: type, p_id: id }),
     adminOrdonner: (type, billetterie, ids) => sbRpc("billet_admin_ordonner", { p_billetterie: billetterie, p_type: type, p_ids: ids }),
+    // Administrateurs de l'événement (application Entrées) : lecture (emails vide) ou remplacement de la liste
+    adminAdministrateurs: (billetterie, emails = null) => sbRpc("billet_admin_administrateurs", { p_billetterie: billetterie, p_emails: emails }),
+
+    // ——— Application Entrées (contrôle des entrées, …/entrees/) ———
+    // Organisateur : connexion Google (même session que l'annuaire, même site)
+    async entreesSession() { return (await (await getSb()).auth.getSession()).data.session?.user?.email || null; },
+    async googleButton(el, onError) {
+      const { googleClientId } = window.ANNUAIRE_CONFIG;
+      if (!googleClientId) throw new Error("Identifiant Google absent.");
+      const [sb] = await Promise.all([getSb(), window.google?.accounts?.id || charger("https://accounts.google.com/gsi/client")]);
+      const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+      window.google.accounts.id.initialize({
+        client_id: googleClientId, nonce: await sha256(nonce), auto_select: false, cancel_on_tap_outside: true,
+        callback: async ({ credential }) => {
+          const { error } = await sb.auth.signInWithIdToken({ provider: "google", token: credential, nonce });
+          if (error) onError(error.message);
+        },
+      });
+      window.google.accounts.id.renderButton(el, { theme: "outline", size: "large", shape: "rectangular", text: "continue_with", logo_alignment: "left", locale: "fr", width: 280 });
+    },
+    async onAuth(cb) { (await getSb()).auth.onAuthStateChange((_e, s) => cb(s?.user?.email || null)); },
+    async deconnecter() { await (await getSb()).auth.signOut(); },
+    entreesMoi: () => sbRpc("billet_entrees_moi"),
+    entreesEquipe: billetterie => sbRpc("billet_entrees_equipe", { p_billetterie: billetterie }),
+    entreesOuvrir: billetterie => sbRpc("billet_entrees_ouvrir", { p_billetterie: billetterie }),
+    entreesNouveauCode: billetterie => sbRpc("billet_entrees_nouveau_code", { p_billetterie: billetterie }),
+    entreesRetirer: (billetterie, benevole) => sbRpc("billet_entrees_retirer", { p_billetterie: billetterie, p_benevole: benevole }),
+    // Bénévole (sans compte, sans la bibliothèque Supabase) : rejoindre avec le code d'équipe, puis son jeton
+    entreesRejoindre: (code, prenom) => rpc("billet_entrees_rejoindre", { p_code: code, p_prenom: prenom }),
+    entreesBenevole: jeton => rpc("billet_entrees_benevole", { p_jeton: jeton }),
   };
 };

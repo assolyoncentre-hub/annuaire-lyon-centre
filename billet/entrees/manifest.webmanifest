@@ -1,0 +1,15 @@
+{
+  "name": "Entrées – Église Lyon Centre",
+  "short_name": "Entrées",
+  "description": "Contrôle des entrées de la billetterie de la paroisse",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7fb",
+  "theme_color": "#0060aa",
+  "icons": [
+    { "src": "../../apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}

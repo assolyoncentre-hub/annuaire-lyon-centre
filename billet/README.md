@@ -37,7 +37,7 @@ Tout le module est identifiable et peut être retiré sans toucher au reste de l
 | Fichier | Crochet |
 | --- | --- |
 | `playwright.config.js` | `testMatch` : ajoute `billet/tests/**/*.spec.js` |
-| `scripts/site.sh` | copie `billet/` dans le site publié ; en version de test, assemble `billet/demo.js` |
+| `scripts/site.sh` | copie `billet/` dans le site publié et `billet/entrees/` à `…/entrees/` ; en version de test, assemble `billet/demo.js` (aussi chargé par l'application Entrées) |
 | `CLAUDE.md` | paragraphe « Billetterie de la paroisse » |
 | `index.html` | onglet « Billetterie » (`#sw-billet`), vue `#billet-view` et son cadre, style `.billet-cadre`, script `billet/onglet.js` |
 | `app.js` | droit `canBillet` (`api.droitBillet`), adresse `#billet` dans `route()`, couleur `PAGES.billet` |
@@ -67,6 +67,21 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 15. `15_billet_sous_theme.sql` → `billet_sous_theme` (colonne facultative `sous_theme` de `billet.billetteries`, 200 caractères, enregistrée par `billet_admin_enregistrer`, renvoyée par `billet_evenement` ; affichée sous le thème, plus petite ; Conférence Lyon Centre 2027 : thème « Fragile », sous-thème « ce qui nous rend humains ») — exécutée le 9 décembre 2026.
 16. `16_billet_question_cible.sql` → `billet_question_cible` (à qui une question complémentaire est posée : colonne `questions.cible` (`payeur`, `participants` par défaut, `tous`), table `reponses_payeur` (réponses du payeur, une par commande), contrôle commun `billet.reponse_valable` ; `billet_admin_question_enregistrer`, `billet_admin_element_supprimer`, `billet_evenement` et `billet_commander` reprises en base avec ces ajouts) — exécutée le 9 décembre 2026.
 17. `17_billet_code_court.sql` → `billet_code_court` (contrôle des entrées, lot 1 : code court de 8 caractères par billet, colonne `participants.code_court`, fonction `billet.nouveau_code_court` ; `billet_commande` renvoie en plus `code_qr` et `code_court` des billets payés ou ajoutés à la main, affichés sur la page de la commande : un billet par participant, avec son QR (dessiné par `qrcode-generator.js`, bibliothèque MIT recopiée telle quelle) et son code court, bouton « Imprimer ») — à exécuter.
+18. `18_billet_entrees_equipe.sql` → `billet_entrees_equipe` (contrôle des entrées, lot 2 : tables `administrateurs` (administrateurs de chaque événement, adresses Google), `controles` (code d'équipe à 6 chiffres par billetterie), `benevoles` (prénom et jeton secret du téléphone), `essais_code` (frein aux codes tapés au hasard : 60 faux codes en 10 minutes bloquent les essais) ; fonctions `billet_admin_administrateurs`, `billet_entrees_moi`, `billet_entrees_equipe`, `billet_entrees_ouvrir`, `billet_entrees_nouveau_code`, `billet_entrees_retirer`, `billet_entrees_rejoindre` et `billet_entrees_benevole` (ces deux dernières sans connexion)) — à exécuter.
+
+### Application « Entrées » (contrôle des entrées)
+
+Code dans `entrees/` (page, script, styles, manifeste de l'application installable), publié à `…/entrees/` par
+`scripts/site.sh`, qui corrige ses chemins `../`. Parcours validé : artefact « Check-in : parcours ».
+- Organisateur : « Continuer avec Google » (même session que l'annuaire) ; il voit les événements dont il est
+  administrateur (bloc « Contrôle des entrées » des paramètres de la billetterie, une adresse par ligne ; les
+  gestionnaires voient les leurs), ouvre le contrôle (`#e/<id>`) : code d'équipe, QR et lien `…/entrees/?code=…#rejoindre`,
+  « Changer le code » (les bénévoles déjà là continuent), liste des bénévoles et « Retirer ».
+- Bénévole : code et prénom (`#rejoindre`), sans compte ; le jeton est gardé dans le téléphone (`localStorage`,
+  `entrees:benevole`) ; le code ne marche que de la veille du premier jour au lendemain du dernier.
+- Version de test : `…/dev/entrees/`, faux bouton Google (compte connecté à la version de test de l'annuaire, sinon
+  `admin@example.org`) ; un code d'équipe ne marche qu'aux dates de l'événement : mettre la date d'une billetterie à
+  aujourd'hui dans le back-office pour essayer.
 
 ### Dates et formules
 
