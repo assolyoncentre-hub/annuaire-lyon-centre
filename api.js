@@ -190,15 +190,9 @@ window.makeApi = function () {
     // Import Enoria : comptes cochés [{ email, motif }] vérifiés, avec la date de l'export ; dernier import
     importEnoria: (exportDu, lignes, comptes) => sbRpc("admin_import_enoria", { p_export_du: exportDu, p_lignes: lignes, p_comptes: comptes }),
     dernierImportEnoria: () => sbRpc("admin_dernier_import_enoria"),
-    // Billetteries HelloAsso (lecture seule, droit « billetteries ») : la fonction « billetteries » garde les clés API.
-    // Sans slug : liste des billetteries et leurs chiffres ; avec : détail, tarifs et participants
-    async billetteries(slug) {
-      const s = (await (await getSb()).auth.getSession()).data.session;
-      const r = await fetch(supabaseUrl + "/functions/v1/billetteries", { method: "POST", headers: { ...headers, Authorization: "Bearer " + (s?.access_token || "") }, body: JSON.stringify(slug ? { slug } : {}) });
-      const data = await r.json().catch(() => null);
-      if (!r.ok) throw Object.assign(new Error(data?.erreur || "HelloAsso est injoignable (HTTP " + r.status + ")."), { nonConfigure: !!data?.nonConfigure, status: r.status });
-      return data;
-    },
+    // Billetteries CLC (droit « billetteries ») : données HelloAsso importées dans la base (schéma helloasso).
+    // Sans slug : liste des billetteries et leurs chiffres ; avec : détail et une ligne par billet ou don
+    billetteries: slug => slug ? sbRpc("billetteries_detail", { p_slug: slug }) : sbRpc("billetteries_liste"),
     adminHistorique: email => sbRpc("admin_historique", { p_email: email }), // historique d'un compte (2 ans)
   };
 };

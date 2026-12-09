@@ -282,7 +282,7 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 .admin-tools[hidden] { display: none; }
 /* Onglet Billetteries : tableau de bord des événements HelloAsso (billetteries.js) ; reprend les cartes et sections de l'onglet Enoria */
 .bi-attente { margin: 0; padding: 0; min-height: 37px; display: flex; align-items: center; color: var(--muted); font-size: 14px; } /* sur la ligne des puces, à leur hauteur */
-/* Lecture de HelloAsso : sections fantômes (skeleton), comme les bulles de l'entraide */
+/* Chargement des billetteries : sections fantômes (skeleton), comme les bulles de l'entraide */
 .bi-squelette { display: grid; gap: 16px; }
 .bi-sk { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--border) 0 40%, var(--bg) 50%, var(--border) 60% 100%) 0 0 / 300% 100%; animation: entr-sq 1.4s ease-in-out infinite; }
 .bi-sk.w60 { width: 60px; height: 14px; } .bi-sk.w120 { width: 120px; height: 16px; } .bi-sk.w160 { width: 160px; } .bi-sk.w200 { width: 200px; height: 16px; }
@@ -290,8 +290,6 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 .bi-squelette .en-carte { min-height: 84px; }
 .bi-sk-graphe { padding: 0 18px 18px; } .bi-sk-graphe .bi-sk { height: 220px; border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { .bi-sk { animation: none; } }
-.bi-etapes { margin: 4px 0; padding-left: 22px; max-width: 60ch; text-align: left; color: var(--text); font-size: 14px; display: grid; gap: 6px; }
-.bi-etapes code { font-size: 13px; background: var(--bg); padding: 1px 5px; border-radius: 4px; }
 .bi-liste .bi-l:first-child { border-top: 0; }
 .bi-l { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; width: 100%; margin: 0; padding: 14px 18px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 @media (hover: hover) { .bi-l:hover { background: var(--tint); } }

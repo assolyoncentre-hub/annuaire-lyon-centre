@@ -176,17 +176,6 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   expect(new Set((await calls(page, "billetteries")).map(c => c.arg))).toEqual(new Set([null, "diner-paroissial", "pelerinage-fourviere", "kermesse"]));
 });
 
-test("billetteries : clés API pas encore enregistrées", async ({ open, page }) => {
-  await open({ user: BIL, hash: "#admin/contacts" });
-  await page.evaluate(() => { window.__S.billetteriesNonConfigure = true; });
-  await page.locator("#sw-bil").click();
-  await expect(page.locator(".en-depot h2")).toHaveText("Connecter HelloAsso");
-  await expect(page.locator(".bi-etapes")).toContainText("HELLOASSO_CLIENT_SECRET");
-  await page.evaluate(() => { window.__S.billetteriesNonConfigure = false; });
-  await page.locator('[data-bi="actualiser"]').click();
-  await expect(page.locator("#bi-chaine")).toBeVisible();
-});
-
 test("billetteries : réservées au droit « billetteries », même pour un administrateur", async ({ open, page }) => {
   await open({ user: ADMIN, hash: "#billetteries" });
   await expect(page.locator("#sw-admin")).toBeVisible();
