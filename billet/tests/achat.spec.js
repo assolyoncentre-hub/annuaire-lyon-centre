@@ -193,6 +193,16 @@ test("retour de Stripe : paiement confirmé, billets validés @mobile", async ({
   await expect(page).toHaveURL(new RegExp("\\?c=" + JETON + "$"));
   const etats = await page.evaluate(() => window.__billetS.participants.filter(p => p.commande_id === "cx").map(p => p.etat));
   expect(etats).toEqual(["valide", "valide"]);
+  // Paid: one ticket per participant, with its QR (its code_qr) and its short code
+  await expect(page.locator("#bt-tickets-titre")).toHaveText("Vos 2 billets");
+  const billets = page.locator(".bt-ticket");
+  await expect(billets).toHaveCount(2);
+  await expect(billets.first()).toContainText("Jeanne Martin");
+  const codes = await page.evaluate(() => window.__billetS.participants.filter(p => p.commande_id === "cx").map(p => p.code_court));
+  expect(codes.every(c => /^[2-9A-HJKMNP-Z]{8}$/.test(c))).toBe(true);
+  await expect(billets.first().locator(".bt-ticket-code")).toHaveText("Code " + codes[0].slice(0, 4) + " " + codes[0].slice(4));
+  await expect(billets.first().getByRole("img", { name: "QR code du billet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Imprimer" })).toBeVisible();
   expect(await audit(page)).toEqual([]);
 });
 
@@ -200,6 +210,7 @@ test("paiement abandonné : la commande attend, le bouton relance le paiement", 
   const { data } = require("./helpers");
   await ouvrir("?c=" + JETON, { data: avecCommande(data) });
   await expect(page.locator("#bt-confirmation h2")).toHaveText("Commande en attente de paiement");
+  await expect(page.locator(".bt-ticket")).toHaveCount(0); // no QR before payment
   await page.route("https://checkout.stripe.com/**", r => r.fulfill({ contentType: "text/html", body: "<title>Stripe</title>" }));
   await aDroite(page.getByRole("button", { name: "Payer 24 € par carte" }));
   await page.getByRole("button", { name: "Payer 24 € par carte" }).click();

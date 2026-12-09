@@ -658,6 +658,7 @@
       (c.etat === "validee" && c.billetterie.message_remerciement ? '<p class="bt-description">' + esc(c.billetterie.message_remerciement) + "</p>" : "") +
       (alerte ? '<p class="ba-erreur" id="bt-alerte" role="alert">' + esc(alerte) + "</p>" : "") +
       (c.etat === "en_attente" ? '<p class="ba-actions"><button type="button" class="btn btn-primary" id="bt-payer">Payer ' + esc(euros(c.total_centimes)) + " par carte</button></p>" : "") + "</section>" +
+      billetsQr(c) +
       '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre">Récapitulatif</h2><ul>' +
       c.participants.map(p => "<li><span>" + esc((p.formule ? p.formule + " · " : "") + p.tarif) + " · " + esc(p.prenom + " " + p.nom) + (p.options.length ? '<span class="bt-tarif-desc">+ ' + p.options.map(esc).join(", ") + "</span>" : "") +
         "</span><span>" + esc(euros(p.montant_centimes)) + "</span></li>").join("") +
@@ -666,7 +667,33 @@
       (c.reduction_centimes ? '<p class="bt-tarif-desc">Dont réduction : ' + esc(euros(c.reduction_centimes)) + "</p>" : "") + "</section>" +
       '<p><a href="./?e=' + encodeURIComponent(c.billetterie.slug) + '">Retour à l\'événement</a></p>';
     $("bt-payer")?.addEventListener("click", async ev2 => { ev2.target.disabled = true; await payer(jc); });
+    $("bt-imprimer")?.addEventListener("click", () => window.print());
     window.scrollTo(0, 0);
+  }
+
+  // Tickets of the order (paid or added by hand): QR to scan at the entrance, short code to type if it can't be read
+  function billetsQr(c) {
+    const ps = c.participants.filter(p => p.code_qr);
+    if (!ps.length) return "";
+    const b = c.billetterie, quand = b.debut ? jourFmt.format(new Date(b.debut)) : "", ou = [b.lieu_nom, b.lieu_ville].filter(Boolean).join(", ");
+    return '<section class="bt-tickets" aria-labelledby="bt-tickets-titre"><div class="bt-tickets-tete"><h2 id="bt-tickets-titre">' + (ps.length > 1 ? "Vos " + ps.length + " billets" : "Votre billet") + "</h2>" +
+      '<button type="button" class="btn btn-ghost" id="bt-imprimer">Imprimer</button></div>' +
+      '<p class="bt-tarif-desc">Présentez ' + (ps.length > 1 ? "chaque billet" : "ce billet") + " à l'entrée, sur votre téléphone ou imprimé.</p>" +
+      ps.map(p => '<article class="bt-ticket" aria-label="' + esc("Billet de " + p.prenom + " " + p.nom) + '"><div class="bt-ticket-infos">' +
+        '<p class="bt-ticket-evt">' + esc(b.nom) + "</p>" + (quand || ou ? '<p class="bt-tarif-desc">' + esc([quand, ou].filter(Boolean).join(" · ")) + "</p>" : "") +
+        '<p class="bt-ticket-nom">' + esc(p.prenom + " " + p.nom) + "</p><p>" + esc((p.formule ? p.formule + " · " : "") + p.tarif) + "</p>" +
+        (p.options.length ? '<p class="bt-tarif-desc">+ ' + p.options.map(esc).join(", ") + "</p>" : "") + "</div>" +
+        '<div class="bt-ticket-qr">' + qrSvg(p.code_qr) + '<p class="bt-ticket-code"><span>Code</span> ' + esc(p.code_court.slice(0, 4) + " " + p.code_court.slice(4)) + "</p></div></article>").join("") +
+      "</section>";
+  }
+  function qrSvg(texte) {
+    const qr = window.qrcode(0, "M");
+    qr.addData(texte);
+    qr.make();
+    const n = qr.getModuleCount(), m = 4;
+    let d = "";
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) d += "M" + (k + m) + " " + (r + m) + "h1v1h-1z";
+    return '<svg class="bt-qr" viewBox="0 0 ' + (n + 2 * m) + " " + (n + 2 * m) + '" role="img" aria-label="QR code du billet" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
   }
 
   // Retour de la page Stripe : on demande la confirmation (Stripe peut mettre quelques secondes à la donner)

@@ -32,6 +32,10 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
   const TEXTE = new Set(["type_campagne", "presentation", "sous_theme", "description", "lieu_nom", "lieu_adresse", "lieu_code_postal", "lieu_ville", "lieu_pays", "contact_telephone", "vignette_url", "banniere_url", "message_remerciement"]);
   let n = S.billetteries.length + 1;
   for (const k of ["formules", "dates", "tarifs", "options", "questions", "codes_promo", "commandes", "participants", "options_choisies", "reponses", "reponses_payeur", "paiements", "stripe_payees"]) S[k] ||= [];
+  // Comme billet.nouveau_code_court (migration 17) : 8 caractères sans ambiguïté ; code_qr comme en base (36 hexadécimaux)
+  const codeCourt = () => Array.from({ length: 8 }, () => "23456789ABCDEFGHJKMNPQRSTUVWXYZ"[Math.floor(Math.random() * 31)]).join("");
+  const codeQr = () => Array.from({ length: 36 }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");
+  S.participants.forEach(p => { p.code_qr ||= codeQr(); p.code_court ||= codeCourt(); });
   let nElement = 1;
   // Étape 2 (comme billet/sql/04_billet_fonctions_catalogue.sql). Liens tarifs / options gardés dans l'élément (tarif_ids, option_ids).
   // Comme billet.visible, billet.etat_vente, billet.options_prises et billet.code_valable
@@ -395,7 +399,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
         const r = k && (!(k.tarif_ids || []).length || k.tarif_ids.includes(t.id))
           ? Math.min(initial, k.reduction_type === "pourcent" ? Math.round(initial * k.valeur / 100) : k.valeur) : 0;
         const pid = id + "-p" + (i + 1);
-        nouveaux.push({ id: pid, commande_id: id, tarif_id: t.id, prenom: xp, nom: xn, montant_initial_centimes: initial, montant_centimes: initial - r, etat: "en_attente", code_qr: Math.random().toString(16).slice(2) });
+        nouveaux.push({ id: pid, commande_id: id, tarif_id: t.id, prenom: xp, nom: xn, montant_initial_centimes: initial, montant_centimes: initial - r, etat: "en_attente", code_qr: codeQr(), code_court: codeCourt() });
         total += initial - r; reduc += r;
         const opts = [...new Set([...(Array.isArray(x.options) ? x.options : []), ...S.options.filter(o => o.obligatoire && (o.tarif_ids || []).includes(t.id)).map(o => o.id)])];
         for (const oid of opts) {
@@ -463,7 +467,8 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
         participants: S.participants.filter(x => x.commande_id === c.id).sort((a, d) => ordre(a.tarif_id) - ordre(d.tarif_id)).map(x => ({
           prenom: x.prenom, nom: x.nom, tarif: S.tarifs.find(e => e.id === x.tarif_id)?.nom,
           formule: S.formules.find(f => f.id === S.tarifs.find(e => e.id === x.tarif_id)?.formule_id)?.nom || null, montant_centimes: x.montant_centimes, etat: x.etat,
-          options: S.options_choisies.filter(oc => oc.participant_id === x.id).map(oc => S.options.find(o => o.id === oc.option_id)?.nom) })),
+          options: S.options_choisies.filter(oc => oc.participant_id === x.id).map(oc => S.options.find(o => o.id === oc.option_id)?.nom),
+          code_qr: ["valide", "hors_ligne"].includes(x.etat) ? x.code_qr : null, code_court: ["valide", "hors_ligne"].includes(x.etat) ? x.code_court : null })),
       }));
     },
   };
