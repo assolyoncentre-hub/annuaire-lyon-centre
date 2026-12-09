@@ -8,7 +8,7 @@ test("onglet Billetterie : visible avec le droit, le back-office dans un cadre @
   await expect(page.locator("#sw-billet")).toHaveAttribute("aria-current", "page");
   await expect(page.locator("#h1")).toHaveText("Billetterie");
   const cadre = page.locator("#billet-cadre");
-  await expect(cadre).toHaveAttribute("src", "billet/admin.html");
+  await expect(cadre).toHaveAttribute("src", /^billet\/admin\.html\?v=/);
   expect((await cadre.boundingBox()).height).toBeGreaterThanOrEqual(480);
   // Plus de lien vers le back-office dans l'Administration
   await page.goto(page.url().replace(/#.*$/, "#admin"));

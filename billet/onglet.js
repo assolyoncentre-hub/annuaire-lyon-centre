@@ -10,7 +10,8 @@
     cadre.style.height = Math.max(480, window.innerHeight - haut) + "px";
   };
   window.billetOnglet = () => {
-    if (!cadre.getAttribute("src")) cadre.src = "billet/admin.html";
+    // Adresse avec la version du site (data-src) : le cadre ne garde pas une ancienne version en cache après une mise en prod
+    if (!cadre.getAttribute("src")) cadre.src = cadre.dataset.src || "billet/admin.html";
     ajuster();
   };
   addEventListener("resize", ajuster);
