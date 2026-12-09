@@ -29,7 +29,7 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await expect(page.locator("#bt-valider")).toBeInViewport();
   await expect(page.locator("#bt-valider")).toHaveText("Suivant");
   await expect(page.locator("#bt-recap-titre")).toBeHidden();
-  await expect(page.getByLabel("Ajouter un don")).toBeHidden();
+  await expect(page.getByRole("radio", { name: "5 €" })).toBeHidden();
   // Ticket 1 takes the payer's names by default, until they are typed by hand
   await expect(page.getByLabel("Je participe")).toBeChecked();
   await expect(page.locator("#bt-p0-prenom")).toHaveValue("Jeanne");
@@ -66,6 +66,9 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await expect(page.locator("#bt-recap-titre")).toBeFocused();
   await expect(page.locator("#bt-p0-prenom")).toBeHidden();
   await expect(page.locator("#bt-recap-lignes li")).toHaveCount(3);
+  // Each line: participant first (in bold), then the tarif
+  await expect(page.locator("#bt-recap-lignes li").nth(1)).toContainText(/^Paul Martin · Adulte/);
+  await expect(page.locator("#bt-recap-lignes li").nth(1).locator("strong")).toHaveText("Paul Martin");
   await expect(page.locator("#bt-valider")).toHaveText("Valider et payer");
   await aDroite(page.locator("#bt-valider"));
   // Précédent: back to the details, still filled in
@@ -73,8 +76,19 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await expect(page.locator("#bt-p1-prenom")).toHaveValue("Paul");
   await expect(page.locator("#bt-valider")).toHaveText("Suivant");
   await page.getByRole("button", { name: "Suivant" }).click();
-  await page.getByLabel("Ajouter un don").check();
-  await expect(page.getByLabel("Montant du don (€)")).toHaveValue("5");
+  // Donation: cards, none by default; free amount in its own field
+  const dons = page.getByRole("radio");
+  await expect(dons).toHaveCount(6);
+  await expect(page.getByRole("radio", { name: "Je ne souhaite pas soutenir la paroisse" })).toBeChecked();
+  await expect(page.getByLabel("Montant du don (€)")).toBeHidden();
+  await page.getByRole("radio", { name: "20 €" }).check();
+  await expect(page.locator("#bt-total")).toHaveText("55 €");
+  await page.getByRole("radio", { name: "Montant libre" }).check();
+  await expect(page.getByLabel("Montant du don (€)")).toBeFocused();
+  await expect(page.locator("#bt-total")).toHaveText("35 €");
+  await page.getByRole("button", { name: "Valider et payer" }).click();
+  await expect(page.locator("#bt-erreur")).toHaveText("Indiquez un montant de don entre 1 € et 10 000 €, ou choisissez une autre option.");
+  await page.getByLabel("Montant du don (€)").fill("5");
   await expect(page.locator("#bt-total")).toHaveText("40 €");
   expect(await audit(page)).toEqual([]);
 
@@ -234,4 +248,26 @@ test("questions posées au payeur, aux participants, ou aux deux : chacune dans 
   expect(p.payeur.reponses).toEqual({ qp: "Amis", qt: "Lyon" });
   expect(p.participants[0].reponses).toEqual({});
   expect(p.participants[1].reponses).toEqual({ qt: "Bron" });
+});
+
+test("bande des boutons : en bas de l'écran même sur une page courte, à la largeur du contenu @mobile", async ({ ouvrir, page }) => {
+  await ouvrir("?e=concert-de-noel");
+  await quantite(page, "Adulte", 1);
+  await page.getByRole("button", { name: "Réserver" }).click();
+  await payeur(page);
+  await page.getByRole("button", { name: "Suivant" }).click();
+  for (const etape of ["Valider et payer", "Suivant"]) {
+    await expect(page.locator("#bt-valider")).toHaveText(etape);
+    const [barre, main, hauteur] = await page.evaluate(() => [document.querySelector(".bt-barre").getBoundingClientRect().toJSON(),
+      document.querySelector("#bt-main").getBoundingClientRect().toJSON(), innerHeight]);
+    const pad = await page.locator("#bt-main").evaluate(e => parseFloat(getComputedStyle(e).paddingLeft));
+    expect(Math.round(barre.bottom)).toBe(hauteur);
+    expect(Math.round(barre.left)).toBe(Math.round(main.left + pad));
+    expect(Math.round(barre.right)).toBe(Math.round(main.right - pad));
+    if (etape === "Valider et payer") await page.getByRole("button", { name: "← Précédent" }).click();
+  }
+  // The last field is not hidden behind the band once scrolled to the bottom
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const [dernier, barre] = await page.evaluate(() => [document.querySelector("#bt-form fieldset:last-of-type").getBoundingClientRect().bottom, document.querySelector(".bt-barre").getBoundingClientRect().top]);
+  expect(dernier).toBeLessThanOrEqual(barre);
 });

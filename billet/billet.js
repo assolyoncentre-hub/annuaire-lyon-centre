@@ -444,8 +444,11 @@
         '<span class="aide" id="bt-code-etat" role="status"></span></div></fieldset>' : "") +
       '</div><div class="bt-pas" id="bt-etape-recap" hidden>' +
       '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre" tabindex="-1">Récapitulatif</h2><ul id="bt-recap-lignes"></ul><p class="bt-total"><span>Total</span><strong id="bt-total"></strong></p></section>' +
-      (ev.don_propose ? '<fieldset><legend>Soutenir la paroisse</legend><div class="field"><label class="check"><input type="checkbox" id="bt-don-oui"> Ajouter un don à ma commande</label></div>' +
-        champ("bt-don", "Montant du don (€)", 'type="number" min="1" step="1" inputmode="decimal"', ev.don_suggere_centimes ? String(ev.don_suggere_centimes / 100) : "", "l-nombre") + "</fieldset>" : "") +
+      // Donation: one choice among cards (none by default), free amount in its own field
+      (ev.don_propose ? '<fieldset class="bt-dons"><legend>Soutenir la paroisse</legend><div class="bt-dons-choix">' +
+        [["0", "Je ne souhaite pas soutenir la paroisse"], ["500", "5 €"], ["2000", "20 €"], ["5000", "50 €"], ["10000", "100 €"], ["libre", "Montant libre"]].map(([v, l], k) =>
+          '<label class="bt-don-choix' + (k ? "" : " bt-don-aucun") + '"><input type="radio" name="bt-don-choix" value="' + v + '"' + (k ? "" : " checked") + "><span>" + l + "</span></label>").join("") + "</div>" +
+        champ("bt-don", "Montant du don (€)", 'type="number" min="1" max="10000" step="1" inputmode="decimal"', "", "l-nombre") + "</fieldset>" : "") +
       "</div>" +
       '<p class="ba-erreur" id="bt-erreur" role="alert" hidden></p>' +
       '<div class="ba-actions bt-barre"><button type="button" class="btn btn-ghost" id="bt-precedent" hidden>← Précédent</button><span class="esp"></span>' +
@@ -464,7 +467,11 @@
     ["bt-payeur-prenom", "bt-payeur-nom"].forEach(id => $(id).addEventListener("input", recopier));
     // Ticket 1 follows the payer until its names are typed by hand
     ["bt-p0-prenom", "bt-p0-nom"].forEach(id => $(id).addEventListener("input", () => { $("bt-moi").checked = false; }));
-    if ($("bt-don-oui")) { const d = () => { $("bt-don").closest(".field").hidden = !$("bt-don-oui").checked; }; $("bt-don-oui").addEventListener("change", d); d(); }
+    if ($("bt-don")) {
+      const d = () => { const libre = donChoisi() === "libre"; $("bt-don").closest(".field").hidden = !libre; return libre; };
+      f.querySelectorAll("input[name=bt-don-choix]").forEach(x => x.addEventListener("change", () => { if (d()) $("bt-don").focus(); }));
+      d();
+    }
     $("bt-code-appliquer")?.addEventListener("click", appliquerCode);
     $("bt-code")?.addEventListener("keydown", ev2 => { if (ev2.key === "Enter") { ev2.preventDefault(); appliquerCode(); } });
     f.addEventListener("input", () => { majQuestions(); recap(); });
@@ -500,7 +507,7 @@
       return { tarif_id: t.id, prenom: $("bt-p" + i + "-prenom").value.trim(), nom: $("bt-p" + i + "-nom").value.trim(),
         ...(t.type === "libre" ? { montant_centimes: versCentimes($("bt-p" + i + "-montant").value) } : {}), options, reponses };
     });
-    const don = $("bt-don-oui")?.checked ? versCentimes($("bt-don").value) : null;
+    const choix = donChoisi(), don = choix === "libre" ? versCentimes($("bt-don").value) : Number(choix) || null;
     const reponsesPayeur = {};
     f.querySelectorAll(".bt-payeur [data-question]").forEach(d => { const el = d.querySelector("input, select, textarea"); if (el.value.trim()) reponsesPayeur[d.dataset.question] = el.value.trim(); });
     return { payeur: { prenom: $("bt-payeur-prenom").value.trim(), nom: $("bt-payeur-nom").value.trim(), email: $("bt-payeur-email").value.trim(), reponses: reponsesPayeur },
@@ -516,7 +523,9 @@
       const opts = optionsDe(t).filter(o => o.obligatoire || p.options.includes(o.id));
       const montant = base - r + opts.reduce((a, o) => a + o.prix_centimes, 0);
       total += montant;
-      lignes.push('<li><span>' + esc(nomComplet(t)) + (p.prenom || p.nom ? " · " + esc([p.prenom, p.nom].filter(Boolean).join(" ")) : "") +
+      // Participant first (first name, last name, in bold), then formule and tarif
+      const qui = [p.prenom, p.nom].filter(Boolean).join(" ");
+      lignes.push('<li><span>' + (qui ? '<strong class="bt-recap-qui">' + esc(qui) + "</strong> · " : "") + esc(nomComplet(t)) +
         (opts.length ? '<span class="bt-tarif-desc">+ ' + opts.map(nomOption).join(", ") + "</span>" : "") +
         (r ? '<span class="bt-tarif-desc">Code ' + esc(code.code) + " : −" + esc(euros(r)) + "</span>" : "") + "</span><span>" + esc(euros(montant)) + "</span></li>");
     });
@@ -525,6 +534,8 @@
     $("bt-total").textContent = euros(total);
     $("bt-valider").textContent = !etapeRecap ? "Suivant" : total ? "Valider et payer" : "Valider l'inscription";
   }
+
+  const donChoisi = () => document.querySelector("input[name=bt-don-choix]:checked")?.value || "0";
 
   // Shows the details step or the summary step
   function etapeCommande(recapitulatif) {
@@ -554,7 +565,7 @@
     }
     // Details step: once everything is filled in, on to the summary
     if (!etapeRecap) return etapeCommande(true);
-    if ($("bt-don-oui")?.checked && !(c.don_centimes > 0)) return montrer("Indiquez le montant du don, ou décochez-le.", $("bt-don"));
+    if (donChoisi() === "libre" && !(c.don_centimes > 0 && c.don_centimes <= 1000000)) return montrer("Indiquez un montant de don entre 1 € et 10 000 €, ou choisissez une autre option.", $("bt-don"));
     $("bt-valider").disabled = true;
     try {
       const r = await bapi.commander(slug, jeton, c);
