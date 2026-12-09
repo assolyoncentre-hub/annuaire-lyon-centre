@@ -416,7 +416,7 @@
         return '<fieldset class="bt-billet" data-i="' + i + '"><legend>Billet ' + (i + 1) + " · " + esc(nomComplet(t)) + "</legend>" +
           '<div class="ba-duo">' + champ("bt-p" + i + "-prenom", "Prénom du participant", 'autocomplete="off" maxlength="80" required') +
           champ("bt-p" + i + "-nom", "Nom du participant", 'autocomplete="off" maxlength="80" required') + "</div>" +
-          (i === 0 ? '<div class="field"><label class="check"><input type="checkbox" id="bt-moi"> Je participe (reprendre mes prénom et nom)</label></div>' : "") +
+          (i === 0 ? '<div class="field"><label class="check"><input type="checkbox" id="bt-moi" checked> Je participe (reprendre mes prénom et nom)</label></div>' : "") +
           (t.type === "libre" ? champ("bt-p" + i + "-montant", "Montant de votre choix (€)" + (t.minimum_centimes ? ' <span class="opt">(au moins ' + esc(euros(t.minimum_centimes)) + ")</span>" : ""),
             'type="number" min="' + (t.minimum_centimes || 0) / 100 + '" step="0.01" inputmode="decimal" required', t.minimum_centimes ? String(t.minimum_centimes / 100) : "", "l-nombre") : "") +
           (opts.length ? '<fieldset class="ba-cases"><legend>Options</legend>' + opts.map(o =>
@@ -444,6 +444,8 @@
     const recopier = () => { if ($("bt-moi")?.checked) { $("bt-p0-prenom").value = $("bt-payeur-prenom").value; $("bt-p0-nom").value = $("bt-payeur-nom").value; } };
     $("bt-moi").addEventListener("change", recopier);
     ["bt-payeur-prenom", "bt-payeur-nom"].forEach(id => $(id).addEventListener("input", recopier));
+    // Ticket 1 follows the payer until its names are typed by hand
+    ["bt-p0-prenom", "bt-p0-nom"].forEach(id => $(id).addEventListener("input", () => { $("bt-moi").checked = false; }));
     if ($("bt-don-oui")) { const d = () => { $("bt-don").closest(".field").hidden = !$("bt-don-oui").checked; }; $("bt-don-oui").addEventListener("change", d); d(); }
     $("bt-code-appliquer")?.addEventListener("click", appliquerCode);
     $("bt-code")?.addEventListener("keydown", ev2 => { if (ev2.key === "Enter") { ev2.preventDefault(); appliquerCode(); } });

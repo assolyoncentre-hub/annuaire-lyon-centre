@@ -25,8 +25,16 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await page.getByRole("button", { name: "Réserver" }).click();
 
   await payeur(page);
-  await page.getByLabel("Je participe").check();
+  // Ticket 1 takes the payer's names by default, until they are typed by hand
+  await expect(page.getByLabel("Je participe")).toBeChecked();
   await expect(page.locator("#bt-p0-prenom")).toHaveValue("Jeanne");
+  await page.locator("#bt-p0-nom").fill("Autre");
+  await expect(page.getByLabel("Je participe")).not.toBeChecked();
+  await page.locator("#bt-payeur-prenom").fill("Jeanne-Marie");
+  await expect(page.locator("#bt-p0-prenom")).toHaveValue("Jeanne");
+  await page.locator("#bt-payeur-prenom").fill("Jeanne");
+  await page.getByLabel("Je participe").check();
+  await expect(page.locator("#bt-p0-nom")).not.toHaveValue("Autre");
   // La question sur les allergies ne porte que sur l'option « Vin chaud »
   const billet1 = page.locator('.bt-billet[data-i="0"]');
   await expect(billet1.getByLabel("Allergies ou régime particulier")).toBeHidden();
@@ -72,6 +80,7 @@ test("inscription gratuite (billetterie privée) : confirmée tout de suite", as
   await quantite(page, "Servant", 1);
   await page.getByRole("button", { name: "Réserver" }).click();
   await payeur(page);
+  await page.locator("#bt-p0-prenom").fill("");
   await page.getByRole("button", { name: "Valider l'inscription" }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Ce champ est obligatoire : « Prénom du participant ».");
   await expect(page.locator("#bt-p0-prenom")).toBeFocused();
