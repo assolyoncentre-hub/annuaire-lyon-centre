@@ -311,7 +311,9 @@ $("m-form").addEventListener("submit", async e => {
 let profilOuvert = false, profilSeq = 0, profilPrenom = ""; // Mon profil : page affichée, chargement en cours, mon prénom (une fois lu)
 // « Annuler » du profil : page du site d'où l'on vient (null : arrivée directe sur #profil), dernière page hors profil
 let profilRetour = null, vueAvant = null;
-let canBillet = false; // [module billet] onglet « Billetteries » : droit billet_mon_droit (billet.gestionnaires)
+let canBillet = false; // [module billet] onglet « Billetterie » : droit billet_mon_droit (billet.gestionnaires)
+// [module billet] Bouton « Tableau de bord » du back-office (cadre de l'onglet Billetterie) : droit « billetteries » seulement
+window.tableauDeBordBillet = () => canBilletteries;
 let isAdmin = false, canLeaders = false, canEntraide = false, canBilletteries = false, isReferent = false, session = null, adminTab = "services", adminTerms = [], messages = [], acces = [], contactFilter = new Set();
 let authStarted = null, authLoaded = false, lastViewAdmin = null;
 // Création du compte : adresse vérifiée mais sans fiche (profil à remplir), puis écran de bienvenue (prénom) ;
@@ -407,7 +409,7 @@ function route() {
   $("serv-view").hidden = !showServ;
   $("bil-view").hidden = !bil;
   $("admin-view").hidden = !admin;
-  $("h1").textContent = otpNouveau && !session && $("otp-email-form").hidden ? "Créer un compte" : home ? "Bienvenue" : profil ? "Mon profil" : entrHash ? "Entraide" : serv ? "Annuaire des leaders" : bilHash ? "Billetteries" : billetHash ? "Billetteries" : admin ? (session ? "Administration" : "Connexion") : "Annuaire des propositions"; // [module billet]
+  $("h1").textContent = otpNouveau && !session && $("otp-email-form").hidden ? "Créer un compte" : home ? "Bienvenue" : profil ? "Mon profil" : entrHash ? "Entraide" : serv ? "Annuaire des leaders" : bilHash || billetHash ? "Billetterie" : admin ? (session ? "Administration" : "Connexion") : "Annuaire des propositions"; // [module billet]
   // En haut à droite : « Connexion », ou le prénom de la personne connectée (menu avec « Se déconnecter »)
   const label = session ? firstName() : "Connexion";
   $("admin-label").textContent = label;
@@ -419,13 +421,12 @@ function route() {
   // Administration seulement pour un administrateur connecté ; barre masquée s'il ne reste qu'un onglet (l'écran de
   // connexion a alors son lien « Retour à l'annuaire »)
   $("sw-serv").hidden = !canLeaders;
-  $("sw-bil").hidden = !canBilletteries;
   $("sw-billet").hidden = !canBillet; // [module billet]
   $("sw-admin").hidden = !isAdmin;
-  for (const k of ["sw-home", "sw-prop", "sw-serv", "sw-entr", "sw-bil", "sw-billet", "sw-admin"]) $(k).removeAttribute("aria-current"); // [module billet]
+  for (const k of ["sw-home", "sw-prop", "sw-serv", "sw-entr", "sw-billet", "sw-admin"]) $(k).removeAttribute("aria-current"); // [module billet]
   $("sw-entr").hidden = !!session && !canEntraide;
   $("switch").hidden = $("switch").querySelectorAll("a:not([hidden])").length < 2;
-  const cur = profilHash ? null : home ? "sw-home" : entrHash ? "sw-entr" : serv ? "sw-serv" : bilHash ? (canBilletteries ? "sw-bil" : null) : billetHash ? (canBillet ? "sw-billet" : null) : adminHash ? (isAdmin ? "sw-admin" : null) : "sw-prop"; // [module billet]
+  const cur = profilHash ? null : home ? "sw-home" : entrHash ? "sw-entr" : serv ? "sw-serv" : (bilHash || billetHash) ? (canBillet ? "sw-billet" : null) : adminHash ? (isAdmin ? "sw-admin" : null) : "sw-prop"; // [module billet]
   if (cur) $(cur).setAttribute("aria-current", "page");
   $("login-title").textContent = otpNouveau && $("otp-email-form").hidden ? "Créer un compte" : "Connexion ou création d'un compte";
   if (admin || serv || bilHash || billetHash) ensureAuth(); // [module billet]
@@ -444,7 +445,7 @@ function route() {
   const email = session?.user?.email || "";
   $("denied-email").textContent = email;
   // Titres de la page : couleur de son affiche sur l'accueil (le bandeau du haut reste bleu)
-  const page = home ? null : entrMod ? "mod" : entrHash ? "entr" : serv ? "lead" : bilHash ? "bil" : billetHash ? "billet" : adminHash ? "admin" : admin ? null : "prop"; // [module billet]
+  const page = home ? null : entrMod ? "mod" : entrHash ? "entr" : serv ? "lead" : bilHash || billetHash ? "billet" : adminHash ? "admin" : admin ? null : "prop"; // [module billet]
   document.body.style.setProperty("--page", page ? PAGES[page].c2 : "");
   if (home) renderHome();
   if (admin) renderAdmin();
@@ -488,7 +489,7 @@ const PAGES = {
   lead: { href: "#leaders", titre: "Leaders", sous: "Qui fait quoi", nom: "Annuaire des leaders", c1: "#9b7bea", c2: "#4b2a9c" },
   mod: { href: "#entraide/moderation", titre: "Modération", sous: "Relire, publier", nom: "Modération de l'entraide", c1: "#ffb347", c2: "#a65b00" },
   bil: { href: "#billetteries", titre: "Billetteries", sous: "Conférences", nom: "Billetteries", c1: "#ef6fa6", c2: "#a01d5c" },
-  billet: { href: "#billet", titre: "Billetteries", sous: "Événements", nom: "Billetterie de la paroisse", c1: "#f2a600", c2: "#8a5a00" }, // [module billet]
+  billet: { href: "#billet", titre: "Billetterie", sous: "Événements", nom: "Billetterie de la paroisse", c1: "#f2a600", c2: "#8a5a00" }, // [module billet]
   admin: { href: "#admin", titre: "Admin", sous: "Réglages", nom: "Administration", c1: "#4aa3ff", c2: "#004a8f" },
 };
 // Porte en ogive (proportions des affiches de l'Église : 1,24 fois plus haute que large)

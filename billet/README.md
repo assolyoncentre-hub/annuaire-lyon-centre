@@ -122,6 +122,7 @@ formule, la liste simple des tarifs reste.
 1. Base : appliquer `sql/desinstaller.sql` comme migration `billet_desinstaller` (**efface toutes les données** de la
    billetterie ; irréversible).
 2. Fonctions Edge `billet-*` et secrets `BILLET_*` : les supprimer dans Supabase (quand elles existeront).
+   L'onglet CLC lit aussi les billetteries « Conférence Lyon Centre » du schéma `billet` (migration `billetteries_clc_nouvelle_billetterie`) : ses fonctions ne renvoient plus rien une fois le schéma supprimé, sans autre retrait nécessaire.
 3. Code : supprimer le dossier `billet/`, puis retirer les lignes marquées `[module billet]` listées par le `grep` ci-dessus.
 4. `npm test`.
 

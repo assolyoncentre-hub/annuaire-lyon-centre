@@ -46,11 +46,8 @@ Suivre la publication : `gh run watch` (ou l'onglet Actions du dépôt).
 
 Se connecter une fois avec le compte qui a accès au projet « Annuaire Lyon Centre » : `supabase login`.
 
-```bash
-supabase functions deploy billetteries --project-ref xhjmmzounimrfshlihhx --no-verify-jwt
-```
-
-`--no-verify-jwt` est indispensable : la fonction vérifie elle-même la session (sans l'option, la vérification JWT serait réactivée).
+L'onglet CLC ne passe plus par une fonction Edge : les billetteries CLC 2025 et 2026 ont été importées une fois depuis HelloAsso
+dans le schéma `helloasso` de la base (commandes, participants, dons, paiements, avec la réponse complète de HelloAsso),
+lu par les fonctions `billetteries_liste` / `billetteries_detail`.
 Une fonction Edge n'a qu'une version, celle de la prod : la déployer touche aussi le site en production.
-Les secrets (`HELLOASSO_CLIENT_ID`, `HELLOASSO_CLIENT_SECRET`…) se saisissent dans Supabase → Edge Functions → Secrets, jamais dans le dépôt.
 La source de `envoyer-message` n'est pas dans le dépôt : `supabase functions download envoyer-message --project-ref xhjmmzounimrfshlihhx` avant de la modifier.

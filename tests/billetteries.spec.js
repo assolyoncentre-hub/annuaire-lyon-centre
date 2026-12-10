@@ -1,4 +1,4 @@
-// Page « Billetteries » (#billetteries, droit « billetteries ») : tableau de bord des événements HelloAsso, en lecture seule
+// Tableau de bord des Conférences Lyon Centre (#billetteries, droit « billetteries », ouvert depuis l'onglet Billetterie), en lecture seule
 // (fonction « billetteries », imitée par le faux serveur avec les données de tests/data.js).
 const { test, expect, ADMIN, calls } = require("./helpers");
 const BIL = { ...ADMIN, billetteries: true }; // administrateur avec le droit « billetteries »
@@ -13,10 +13,10 @@ const audit = async page => {
 test("billetteries : sélection des conférences, indicateurs, pop-in des cartes et export @mobile", async ({ open, page }) => {
   await open({ user: BIL, hash: "#admin/billetteries" }); // ancienne adresse, dans l'Administration
   await expect(page).toHaveURL(/#billetteries$/);
-  await expect(page.locator("#sw-bil")).toHaveAttribute("aria-current", "page");
-  await expect(page.locator("#h1")).toHaveText("Billetteries");
-  // Onglet entre Leaders et Administration ; plus dans le menu de l'Administration
-  expect(await page.locator("#switch a:not([hidden])").evaluateAll(l => l.map(a => a.id))).toEqual(["sw-prop", "sw-serv", "sw-bil", "sw-admin"]);
+  await expect(page.locator("#h1")).toHaveText("Billetterie");
+  // Plus d'onglet CLC : le tableau de bord s'ouvre depuis l'onglet Billetterie (bouton « Tableau de bord »), avec un retour
+  expect(await page.locator("#switch a:not([hidden])").evaluateAll(l => l.map(a => a.id))).toEqual(["sw-prop", "sw-serv", "sw-admin"]);
+  await expect(page.locator("#bil-view .bi-retour")).toHaveAttribute("href", "#billet");
   await expect(page.locator("#tab-billetteries")).toHaveCount(0);
   const carte = l => page.locator(".en-carte", { hasText: l }).locator(".n");
   // Sélection multiple : les conférences Lyon Centre seulement (la plus récente en tête), toutes cochées au départ
@@ -31,12 +31,12 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   await expect(page.locator(".bi-conf")).toHaveCount(3);
   await expect(page.locator(".bi-conf-t b")).toHaveText(["2027", "2027", "2026"]); // juste l'année
   await expect(chaine("Dîner").locator(".en-carte.conf")).toHaveCSS("border-top-color", "rgb(244, 114, 48)"); // contour à la couleur de la conférence
-  await expect(maillon("Dîner", "Billets HelloAsso")).toHaveText("5");
+  await expect(maillon("Dîner", "Billets")).toHaveText("5");
   // Payants (plein tarif) + avec réduction (tarif Enfant, moins cher) + invitations = total
   await expect(maillon("Dîner", "Payants")).toHaveText("3");
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Avec réduction" })).toContainText("1Avec réduction");
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Invitations" })).toContainText("1Invitations · 20 %");
-  await expect(maillon("Inspire", "Billets HelloAsso")).toHaveText("2");
+  await expect(maillon("Inspire", "Billets")).toHaveText("2");
   await expect(chaine("Pass week-end").locator(".en-carte", { hasText: "Invitations" }).locator(".l")).toHaveText("Invitations"); // 0 % : pas affiché
   // Interrupteur Billets / Recettes : les mêmes parts en euros (options comprises), l'égalité tient toujours
   const vue = page.getByRole("switch", { name: "Afficher le revenu plutôt que le nombre de billets" });
@@ -44,7 +44,7 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   await expect(vue).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#bi-chaine h2")).toHaveText("Billetterie");
   // En revenu, les dons s'ajoutent : le total est le « collecté » de HelloAsso (45 + 5 + 20 = 70 €) ; pas de carte Invitations (toujours 0 €)
-  await expect(maillon("Dîner", "Recettes HelloAsso")).toHaveText(/^70\s€$/);
+  await expect(maillon("Dîner", "Recettes")).toHaveText(/^70\s€$/);
   await expect(maillon("Dîner", "Dons")).toHaveText(/^20\s€$/);
   await chaine("Dîner").locator(".en-carte", { hasText: "Dons" }).click();
   const popDons = page.getByRole("dialog", { name: "Dons" });
@@ -59,7 +59,7 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   await expect(maillon("Dîner", "Avec réduction")).toHaveText(/^5\s€$/);
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Invitations" })).toHaveCount(0);
   await vue.click();
-  await expect(maillon("Dîner", "Billets HelloAsso")).toHaveText("5");
+  await expect(maillon("Dîner", "Billets")).toHaveText("5");
   await expect(chaine("Dîner").locator(".en-carte", { hasText: "Dons" })).toHaveCount(0); // les dons : en revenu seulement
   await expect(page.locator(".bi-chaine .bi-ecart")).toHaveCount(0); // pas de variation avec l'édition précédente
   // Un clic sur une carte ouvre le tableau des billets qu'elle compte : participant, payeur, tarif, prix payé, commande
@@ -168,7 +168,7 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   await puce("Dîner des intervenants").click();
   await expect(puce("Dîner des intervenants")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".bi-conf")).toHaveCount(1);
-  await expect(maillon("Dîner", "Billets HelloAsso")).toHaveText("5");
+  await expect(maillon("Dîner", "Billets")).toHaveText("5");
   await expect(page.locator("#bi-rythme path")).toHaveCount(1);
   await expect(page.locator("#bi-fidelite")).toHaveCount(0); // fidélité : seulement à partir de deux conférences cochées
 
@@ -176,21 +176,9 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   expect(new Set((await calls(page, "billetteries")).map(c => c.arg))).toEqual(new Set([null, "diner-paroissial", "pelerinage-fourviere", "kermesse"]));
 });
 
-test("billetteries : clés API pas encore enregistrées", async ({ open, page }) => {
-  await open({ user: BIL, hash: "#admin/contacts" });
-  await page.evaluate(() => { window.__S.billetteriesNonConfigure = true; });
-  await page.locator("#sw-bil").click();
-  await expect(page.locator(".en-depot h2")).toHaveText("Connecter HelloAsso");
-  await expect(page.locator(".bi-etapes")).toContainText("HELLOASSO_CLIENT_SECRET");
-  await page.evaluate(() => { window.__S.billetteriesNonConfigure = false; });
-  await page.locator('[data-bi="actualiser"]').click();
-  await expect(page.locator("#bi-chaine")).toBeVisible();
-});
-
 test("billetteries : réservées au droit « billetteries », même pour un administrateur", async ({ open, page }) => {
   await open({ user: ADMIN, hash: "#billetteries" });
   await expect(page.locator("#sw-admin")).toBeVisible();
-  await expect(page.locator("#sw-bil")).toBeHidden();
   await expect(page.locator("#admin-denied")).toContainText("n'a pas accès aux billetteries.");
   await expect(page.locator("#bil-view")).toBeHidden();
   expect(await calls(page, "billetteries")).toEqual([]);
@@ -200,7 +188,6 @@ test("billetteries : réservées au droit « billetteries », même pour un admi
 
 test("billetteries : un leader sans le droit n'a pas l'onglet", async ({ open, page }) => {
   await open({ user: { email: "damien@example.org" }, hash: "#billetteries" });
-  await expect(page.locator("#sw-bil")).toBeHidden();
   await expect(page.locator("#admin-denied")).toContainText("n'a pas accès aux billetteries.");
   expect(await calls(page, "billetteries")).toEqual([]);
 });
@@ -211,7 +198,7 @@ test("billetteries : le droit reste quand un administrateur modifie la fiche", a
   expect(await page.evaluate(() => window.__S.acces.find(a => a.email === "damien@example.org")?.billetteries)).toBe(true);
 });
 
-test("billetteries : sections fantômes pendant la lecture de HelloAsso, message sur la ligne des puces", async ({ open, page }) => {
+test("billetteries : sections fantômes pendant le chargement, message sur la ligne des puces", async ({ open, page }) => {
   // Lecture du détail des conférences retenue jusqu'à la fin du test
   await page.addInitScript(() => { const t = setInterval(() => { const a = window.__api; if (!a) return; const f = a.billetteries; a.billetteries = s => s ? new Promise(() => {}) : f(s); clearInterval(t); }, 1); });
   await open({ user: BIL, hash: "#billetteries" });
@@ -232,7 +219,7 @@ test("billetteries : avec réduction, un tableau par code de réduction @mobile"
       { id: 191, type: "billet", etat: "paye", tarif: "Adulte", prenom: "Inès", nom: "Lambert", montant: 1000, payeur, commande: 9090, jours: -3, code: "JEUNES" },
       { id: 192, type: "billet", etat: "paye", tarif: "Adulte", prenom: "Jules", nom: "Petit", montant: 1200, payeur: { prenom: "Jules", nom: "Petit", email: "jules@example.org" }, commande: 9091, jours: -2, code: "FIDELE" });
   });
-  await page.locator("#sw-bil").click();
+  await page.evaluate(() => { location.hash = "#billetteries"; });
   await page.locator('.bi-conf[data-bi-conf="diner-paroissial"] .en-carte', { hasText: "Avec réduction" }).click();
   const pop = page.getByRole("dialog", { name: "Avec réduction" });
   // Du code le plus utilisé au moins utilisé, puis les billets sans code ; chaque tableau a son total

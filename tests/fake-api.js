@@ -470,12 +470,10 @@ module.exports = function installFakeApi({ data, user, acces, desactives, billet
       (S.importsEnoria ||= []).push({ le: new Date().toISOString(), par: session.user.email.toLowerCase(), export_du: exportDu, lignes, verifies: nb });
       return nb;
     },
-    // Comme la fonction « billetteries » (HelloAsso, lecture seule, droit « billetteries ») : liste des billetteries avec leurs
-    // chiffres, ou détail d'une billetterie (slug) avec ses tarifs et une ligne par billet ou don.
-    // S.billetteriesNonConfigure : clés API pas encore enregistrées
+    // Comme billetteries_liste / billetteries_detail (données HelloAsso importées, droit « billetteries ») : liste des
+    // billetteries avec leurs chiffres, ou détail d'une billetterie (slug) avec une ligne par billet ou don.
     async billetteries(slug) {
       if (!bilMoi()) throw new Error("Accès réservé."); log("billetteries", slug || null);
-      if (S.billetteriesNonConfigure) throw Object.assign(new Error("Les clés API HelloAsso ne sont pas encore enregistrées."), { nonConfigure: true });
       const jour = j => j == null ? null : new Date(Date.now() + j * 86400000).toISOString();
       const lignes = b => (b.lignes || []).map(l => ({ options: [], champs: [], code: null, ...clone(l), le: jour(l.jours), jours: undefined }));
       const chiffres = ls => {

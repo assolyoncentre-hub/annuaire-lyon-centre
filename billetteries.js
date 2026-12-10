@@ -1,11 +1,10 @@
-// Page « Billetteries » (#billetteries, droit « billetteries ») : tableau de bord des événements vendus sur HelloAsso.
-// Les chiffres viennent de la fonction « billetteries » (api.billetteries), qui garde les clés API HelloAsso et ne fait
-// que lire : rien n'est modifié chez HelloAsso, rien n'est conservé ici. Montants en centimes.
+// Page « Billetteries » (#billetteries, droit « billetteries ») : tableau de bord des Conférences Lyon Centre.
+// Les données viennent de la base (api.billetteries : fonctions billetteries_liste / billetteries_detail), où les
+// billetteries CLC 2025 et 2026 ont été importées une fois depuis HelloAsso (schéma helloasso). Montants en centimes.
+// Les billetteries de la nouvelle billetterie (schéma billet) sont lues en direct par les mêmes fonctions.
 
 let bil;                   // liste : { organisation, billetteries, lu_le } (undefined : pas encore demandée, null : en cours)
-let bilErreur = null;      // { message, nonConfigure }
-const BIL_SECRETS = "https://supabase.com/dashboard/project/xhjmmzounimrfshlihhx/functions/secrets";
-const BIL_CLES = "https://admin.helloasso.com/association-lyon-centre/integrations";
+let bilErreur = null;      // { message }
 
 const bilEuros = c => ((c || 0) / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: (c || 0) % 100 ? 2 : 0 });
 const bilPluriel = (n, un, plus) => n + " " + (n > 1 ? plus : un);
@@ -14,29 +13,20 @@ function bilCharger() {
   api.billetteries().then(d => { bil = d; }, e => { bil = undefined; bilEchec(e); }).finally(bilAfficher);
   bilAfficher();
 }
-function bilEchec(e) { bilErreur = { message: e.message || String(e), nonConfigure: !!e.nonConfigure }; }
+function bilEchec(e) { bilErreur = { message: e.message || String(e) }; }
 function bilAfficher() { if (!$("bil-view").hidden) renderBilletteries(); }
 
 function renderBilletteries() {
   const el = $("bil-list");
   el.classList.add("no-drag");
-  if (bilErreur?.nonConfigure) {
-    el.innerHTML = '<div class="en"><div class="en-depot"><span class="en-ico">' + EN_BOUCLIER + "</span><h2>Connecter HelloAsso</h2>" +
-      "<p>" + esc(bilErreur.message) + " Elles restent sur le serveur : elles ne passent jamais par cette page ni par le code du site.</p>" +
-      '<ol class="bi-etapes"><li>Dans HelloAsso, <a href="' + BIL_CLES + '" target="_blank" rel="noopener">Mon compte → Intégrations et API</a> : copiez l\'identifiant (Client ID) et la clé secrète (Client Secret).</li>' +
-      '<li>Dans Supabase, <a href="' + BIL_SECRETS + '" target="_blank" rel="noopener">Edge Functions → Secrets</a> : ajoutez <code>HELLOASSO_CLIENT_ID</code> et <code>HELLOASSO_CLIENT_SECRET</code> avec ces valeurs.</li>' +
-      "<li>Revenez ici et cliquez sur « Réessayer ».</li></ol>" +
-      '<button type="button" class="btn btn-primary btn-sm" data-bi="actualiser">Réessayer</button></div></div>';
-    return;
-  }
   const erreur = bilErreur ? '<p class="en-erreur" role="alert">' + esc(bilErreur.message) + ' <button type="button" class="link-btn" data-bi="actualiser">Réessayer</button></p>' : "";
   if (bil === undefined && !bilErreur) return bilCharger();
-  if (!bil) { el.innerHTML = '<div class="en">' + (erreur || '<div class="bi-choix"><p class="bi-attente" role="status">Lecture des billetteries sur HelloAsso…</p></div>' + bilSquelette()) + "</div>"; return; }
+  if (!bil) { el.innerHTML = '<div class="en">' + (erreur || '<div class="bi-choix"><p class="bi-attente" role="status">Chargement des billetteries…</p></div>' + bilSquelette()) + "</div>"; return; }
 
   bilRenderIndicateurs(el, erreur);
 }
 
-// Pendant la lecture de HelloAsso : sections fantômes (skeleton) de la forme des indicateurs et du graphique
+// Pendant le chargement : sections fantômes (skeleton) de la forme des indicateurs et du graphique
 function bilSquelette() {
   const carte = '<li><div class="en-carte"><span class="bi-sk n"></span><span class="bi-sk lb"></span></div></li>';
   const conf = '<div class="bi-conf"><div class="bi-conf-t"><span class="bi-sk w60"></span></div><ol class="bi-chaine">' + carte.repeat(4) + "</ol></div>";
@@ -68,7 +58,7 @@ function bilChargerDonnees(slugs) {
 
 function bilRenderIndicateurs(el, erreur) {
   const toutes = bilOrdre();
-  if (!toutes.length) { el.innerHTML = '<div class="en">' + erreur + '<div class="empty">Aucune conférence sur HelloAsso.</div></div>'; return; }
+  if (!toutes.length) { el.innerHTML = '<div class="en">' + erreur + '<div class="empty">Aucune conférence importée.</div></div>'; return; }
   bilSel ||= new Set(toutes.map(b => b.slug));
   for (const k of [...bilSel]) if (!toutes.some(b => b.slug === k)) bilSel.delete(k);
   if (!bilSel.size) bilSel.add(toutes[0].slug);
@@ -114,7 +104,7 @@ function bilRenderIndicateurs(el, erreur) {
 const bilNb = n => n.toLocaleString("fr-FR");
 const bilPart = (n, sur) => sur ? Math.round(n * 100 / sur) + " %" : "–";
 
-// La chaîne : billets HelloAsso = payants + avec réduction + invitations, par conférence cochée ; en billets ou en recettes
+// La chaîne : billets = payants + avec réduction + invitations, par conférence cochée ; en billets ou en recettes
 function bilChaine(stats) {
   const recettes = bilVue === "recettes", val = n => recettes ? bilEuros(n) : bilNb(n);
   // Chaque carte ouvre le tableau des billets qu'elle compte
@@ -124,8 +114,8 @@ function bilChaine(stats) {
   const chaine = s => {
     const v = recettes ? s.euros : s, total = recettes ? s.euros.total : s.billets.length;
     return '<div class="bi-conf" data-bi-conf="' + esc(s.b.slug) + '"><div class="bi-conf-t"><span class="bi-pt-c" style="--c:' + bilCouleur(s.b.slug) + '"></span><b title="' + esc(bilCourt(s.b.titre)) + '">' + esc(bilAnnee(s.b.titre)) + "</b></div>" +
-      '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : ' + (recettes ? "recettes" : "billets") + ' HelloAsso, dont payants, dont avec réduction, ' + (recettes ? "dont dons" : "dont invitations") + '">' +
-      maillon(s.b.slug, "total", total, recettes ? "Recettes HelloAsso" : "Billets HelloAsso", "", "conf", bilCouleur(s.b.slug)) +
+      '<ol class="bi-chaine" aria-label="' + esc(bilCourt(s.b.titre)) + ' : ' + (recettes ? "recettes" : "billets") + ', dont payants, dont avec réduction, ' + (recettes ? "dont dons" : "dont invitations") + '">' +
+      maillon(s.b.slug, "total", total, recettes ? "Recettes" : "Billets", "", "conf", bilCouleur(s.b.slug)) +
       maillon(s.b.slug, "payants", v.payants, "Payants", v.payants ? bilPart(v.payants, total) : "") +
       maillon(s.b.slug, "reductions", v.reductions, "Avec réduction", "") +
       // Les invitations ne rapportent rien : en revenu, la carte des dons les remplace
@@ -138,7 +128,7 @@ function bilChaine(stats) {
   return '<section class="en-sec" id="bi-chaine"><div class="en-sec-t"><div><h2>' + "Billetterie" + "</h2></div>" + bascule + "</div>" +
     stats.map(chaine).join("") +
     // Explications en pied de section, sous un séparateur
-    '<p class="bi-pied">' + (recettes ? "Montants payés pour les billets (options comprises) et les dons, sans les annulés : le total est le montant collecté annoncé par HelloAsso. " : "Billets payés ou inscrits à la main, sans les annulés. ") +
+    '<p class="bi-pied">' + (recettes ? "Montants payés pour les billets (options comprises) et les dons, sans les annulés : pour 2025 et 2026, le total est le montant collecté annoncé par HelloAsso. " : "Billets payés ou inscrits à la main, sans les annulés. ") +
     "Payant : au plein tarif ; avec réduction : code promo ou tarif moins cher" + (recettes ? "." : " ; invitation : billet à 0 €.") + "</p></section>";
 }
 

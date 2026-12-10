@@ -66,8 +66,11 @@
     $("ba-sous-titre").textContent = "Événements de la paroisse";
     document.title = "Gérer la billetterie – Église Lyon Centre";
     liste = await bapi.adminListe();
-    $("ba-main").innerHTML = '<div class="ba-barre"><h2>Billetteries (' + liste.length + ")</h2>" +
-      (droit === "toutes" || liste.peutCreer !== false ? '<a class="btn btn-primary" href="#nouvelle" id="ba-nouvelle">Nouvelle billetterie</a>' : "") + "</div>" +
+    // Tableau de bord des Conférences Lyon Centre (page de l'annuaire) : seulement pour le droit « billetteries » de l'annuaire
+    let tdb = false; try { tdb = !!window.parent.tableauDeBordBillet?.(); } catch { /* cadre d'un autre site */ }
+    $("ba-main").innerHTML = '<div class="ba-barre"><h2>Billetteries (' + liste.length + ")</h2><div class=\"ba-actions\">" +
+      (tdb ? '<a class="btn btn-ghost" href="../#billetteries" target="_top" id="ba-tdb">Tableau de bord</a>' : "") +
+      (droit === "toutes" || liste.peutCreer !== false ? '<a class="btn btn-primary" href="#nouvelle" id="ba-nouvelle">Nouvelle billetterie</a>' : "") + "</div></div>" +
       (liste.length ? '<ul class="ba-liste" id="ba-liste">' + liste.map(b =>
         '<li><span class="ba-titre"><a class="ba-lien" href="#b/' + esc(b.id) + '">' + esc(b.nom) + "</a>" +
         '<span class="ba-meta">' + esc(b.debut ? dateFmt.format(new Date(b.debut)) : "Sans date") + " · " + (b.billets > 1 ? b.billets + " billets" : b.billets + " billet") + "</span></span>" +
