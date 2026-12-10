@@ -59,6 +59,9 @@ test("back-office : participants avec leur entrée, « Absent » après la ferme
   d.controles[0].ferme_le = h(-0.1);
   await ouvrirAdmin("#b/b5/participants", { data: d });
   await expect(page.getByRole("link", { name: "Participants" })).toHaveAttribute("aria-current", "page");
+  // Check-in tab: the Entrées app on this event, in a new tab
+  await expect(page.getByRole("link", { name: "Check-in (nouvel onglet)" })).toHaveAttribute("href", "../entrees/#e/b5");
+  await expect(page.locator("#ba-checkin")).toHaveAttribute("target", "_blank");
   await expect(page.locator("main")).toContainText("Contrôle des entrées fermé le");
   await expect(page.getByRole("button", { name: "Enregistrer" })).toHaveCount(0);
   const lignes = page.locator("#ba-p-corps tr");

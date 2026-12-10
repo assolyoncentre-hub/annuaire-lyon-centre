@@ -304,7 +304,9 @@
       (onglet ? '<nav class="ba-onglets" aria-label="Étapes de la billetterie"><a href="#b/' + esc(b.id) + '"' + (onglet === "fiche" ? ' aria-current="page"' : "") + ">1. La billetterie</a>" +
         '<a href="#b/' + esc(b.id) + '/catalogue"' + (onglet === "catalogue" ? ' aria-current="page"' : "") + ">2. Dates, tarifs et options</a>" +
         '<a href="#b/' + esc(b.id) + '/limites"' + (onglet === "limites" ? ' aria-current="page"' : "") + ">3. Jauges et limites</a>" +
-        '<a href="#b/' + esc(b.id) + '/participants"' + (onglet === "participants" ? ' aria-current="page"' : "") + ">Participants</a></nav>" : "");
+        '<a href="#b/' + esc(b.id) + '/participants"' + (onglet === "participants" ? ' aria-current="page"' : "") + ">Participants</a>" +
+        // Check-in: the Entrées app, in a new tab, already on this event
+        (b.id ? '<a href="../entrees/#e/' + esc(b.id) + '" target="_blank" rel="noopener" id="ba-checkin" aria-label="Check-in (nouvel onglet)">Check-in ' + billetIcones.svg("external-link") + "</a>" : "") + "</nav>" : "");
   }
   function montrerErreur(msg, champ) {
     const p = $("ba-erreur"); p.textContent = msg; p.hidden = false;
