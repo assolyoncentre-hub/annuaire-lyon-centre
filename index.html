@@ -280,8 +280,9 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 .tab[aria-selected="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
 .admin-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0 16px; }
 .admin-tools[hidden] { display: none; }
-.bi-retour { display: inline-block; margin: 0 0 12px; color: var(--muted); font: 600 14px/1.4 Montserrat, sans-serif; text-decoration: none; }
-.bi-retour:hover { color: var(--text); text-decoration: underline; }
+/* Retour au back-office : même bouton que « ← Toutes les billetteries » du back-office */
+.bi-retour { display: inline-flex; align-items: center; min-height: 40px; margin: 0 0 12px; padding: 10px 16px; background: var(--surface); color: var(--text); border: 1.5px solid var(--border); border-radius: 6px; font: 600 14px/1 Montserrat, sans-serif; text-decoration: none; }
+.bi-retour:hover { opacity: .85; }
 /* Onglet Billetteries : tableau de bord des événements HelloAsso (billetteries.js) ; reprend les cartes et sections de l'onglet Enoria */
 .bi-attente { margin: 0; padding: 0; min-height: 37px; display: flex; align-items: center; color: var(--muted); font-size: 14px; } /* sur la ligne des puces, à leur hauteur */
 /* Chargement des billetteries : sections fantômes (skeleton), comme les bulles de l'entraide */
@@ -1380,7 +1381,7 @@ label.check .verifie { margin-left: -4px; }
 <div id="billet-view" class="view" hidden><iframe id="billet-cadre" class="billet-cadre" data-src="billet/admin.html?v=__VERSION__" title="Gestion de la billetterie de la paroisse"></iframe></div>
 <!-- Tableau de bord des Conférences Lyon Centre (billetteries.js) : droit « billetteries », ouvert depuis l'onglet Billetterie -->
 <div id="bil-view" class="view" hidden>
-<main class="wrap"><a class="bi-retour" href="#billet">← Billetteries</a><div id="bil-list" class="list en-vue"></div></main>
+<main class="wrap"><a class="bi-retour" href="#billet">← Toutes les billetteries</a><div id="bil-list" class="list en-vue"></div></main>
 </div>
 <div id="admin-view" class="view" hidden>
   <main class="wrap">
