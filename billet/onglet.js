@@ -9,9 +9,20 @@
     const haut = cadre.getBoundingClientRect().top + window.scrollY;
     cadre.style.height = Math.max(480, window.innerHeight - haut) + "px";
   };
+  // Adresse propre : #billet, #billet/nouvelle, #billet/<slug>[/catalogue|/limites|/participants]. Le cadre l'ouvre
+  // (#s/<slug>… dans le back-office, qui retrouve l'événement), et la met à jour à chaque page (billetAdresse)
+  let chemin = null;
+  const interieur = c => (c === "nouvelle" ? "#nouvelle" : c ? "#s/" + c : "#");
+  window.billetAdresse = c => {
+    chemin = c;
+    const voulu = "#billet" + (c ? "/" + c : "");
+    if (!document.getElementById("billet-view").hidden && location.hash !== voulu) history.replaceState(null, "", voulu);
+  };
   window.billetOnglet = () => {
+    const c = decodeURIComponent(location.hash.slice(8));
     // Adresse avec la version du site (data-src) : le cadre ne garde pas une ancienne version en cache après une mise en prod
-    if (!cadre.getAttribute("src")) cadre.src = cadre.dataset.src || "billet/admin.html";
+    if (!cadre.getAttribute("src")) { chemin = c; cadre.src = (cadre.dataset.src || "billet/admin.html") + (c ? interieur(c) : ""); }
+    else if (c !== chemin) { chemin = c; try { cadre.contentWindow.location.hash = interieur(c); } catch { /* cadre pas encore prêt */ } }
     ajuster();
   };
   addEventListener("resize", ajuster);

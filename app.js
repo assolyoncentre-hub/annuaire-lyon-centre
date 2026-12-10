@@ -393,7 +393,7 @@ function route() {
   const entr = (entrHash && !entrMod && canEntraide) || (entrMod && isReferent);
   // Billetteries (#billetteries) : droit « billetteries », indépendant des autres ; sinon connexion ou refus
   const bilHash = h === "#billetteries", bil = bilHash && canBilletteries;
-  const billetHash = h === "#billet", billet = billetHash && canBillet; // [module billet] gestion de la billetterie de la paroisse
+  const billetHash = h === "#billet" || h.startsWith("#billet/"), billet = billetHash && canBillet; // [module billet] gestion de la billetterie de la paroisse
   // Administration : « #admin » (staffs), « #admin/poles », « #admin/contacts », « #admin/messages », « #admin/enoria »
   const adminHash = h === "#admin" || h.startsWith("#admin/");
   if (adminHash) { const t = TAB_OF[h.slice(7)] || "services"; if (t !== adminTab) showTab(t); }

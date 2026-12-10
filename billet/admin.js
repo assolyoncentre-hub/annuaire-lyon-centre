@@ -154,6 +154,7 @@
     // Administrateurs de l'événement dans l'application Entrées (contrôle des entrées)
     const admins = id ? await bapi.adminAdministrateurs(id) : [];
     const nouvelle = !id;
+    ficheCourante = b;
     $("ba-sous-titre").textContent = nouvelle ? "Nouvelle billetterie" : b.nom;
     document.title = (nouvelle ? "Nouvelle billetterie" : b.nom) + " – Billetterie";
     // Barre du haut : Supprimer, puis Annuler et Enregistrer (entete)
@@ -285,7 +286,7 @@
         if (nouvelle ? administrateurs.length : administrateurs.join() !== admins.join()) await bapi.adminAdministrateurs(r.id, administrateurs);
         toast(nouvelle ? "Billetterie créée : ajoutez maintenant ses tarifs" : "Modifications enregistrées");
         marquer(false);
-        if (nouvelle) location.hash = "b/" + r.id + "/catalogue"; else afficherFiche(r.id);
+        if (nouvelle) location.hash = "b/" + r.id + "/catalogue"; else { await afficherFiche(r.id); adresseSite(); }
       } catch (e) { montrerErreur(erreur(e)); }
       finally { if ($("ba-enregistrer") && (modifie || nouvelle)) $("ba-enregistrer").disabled = false; }
     });
@@ -327,7 +328,7 @@
     { type: "question", cle: "questions", titre: "Questions complémentaires", ajout: "Ajouter une question", vide: "Seuls le prénom et le nom sont demandés.", ordre: true },
     { type: "code", cle: "codes", titre: "Codes promo", ajout: "Ajouter un code", vide: "Aucun code promo." },
   ];
-  let cat = null, billetterie = null;
+  let cat = null, billetterie = null, ficheCourante = null;
 
   // Nom d'un tarif précédé de sa formule : « Samedi + Dimanche · Tarif normal »
   const nomTarif = t => { const f = t.formule_id && cat.formules.find(e => e.id === t.formule_id); return (f ? f.nom + " · " : "") + t.nom; };
@@ -809,21 +810,37 @@
     dessiner();
   }
 
+  // The site's address follows the page shown in the frame: #billet, #billet/nouvelle, #billet/<slug>[/catalogue|/limites|/participants]
+  function adresseSite() {
+    const m = location.hash.match(/^#b\/([^/]+)(\/.*)?$/);
+    const b = m && [billetterie, ficheCourante].find(x => x?.id === decodeURIComponent(m[1]));
+    const chemin = location.hash === "#nouvelle" ? "nouvelle" : b?.slug ? b.slug + (m[2] || "") : "";
+    try { window.parent.billetAdresse?.(chemin); } catch { /* cadre d'un autre site */ }
+  }
+
   async function route() {
     const h = location.hash;
     // Quitter un onglet avec des modifications : confirmation, sinon retour à l'onglet (sans le redessiner)
     if (modifie && h !== hashCourant) {
-      if (!window.confirm(QUITTER)) { history.replaceState(null, "", hashCourant || location.pathname + location.search); return; }
+      if (!window.confirm(QUITTER)) { history.replaceState(null, "", hashCourant || location.pathname + location.search); adresseSite(); return; }
       marquer(false);
     }
     hashCourant = h;
     try {
+      // Readable address from the site (#billet/<slug>[/tab]): the event is found by its slug, then shown by its id
+      const s = h.match(/^#s\/([^/]+)(\/(?:catalogue|limites|participants))?$/);
+      if (s) {
+        const b = (await bapi.adminListe()).find(x => x.slug === decodeURIComponent(s[1]));
+        history.replaceState(null, "", b ? "#b/" + b.id + (s[2] || "") : location.pathname + location.search);
+        return route();
+      }
       if (h === "#nouvelle") await afficherFiche(null);
       else if (/^#b\/[^/]+\/catalogue$/.test(h)) await afficherCatalogue(decodeURIComponent(h.slice(3, -10)));
       else if (/^#b\/[^/]+\/limites$/.test(h)) await afficherLimites(decodeURIComponent(h.slice(3, -8)));
       else if (/^#b\/[^/]+\/participants$/.test(h)) await afficherParticipants(decodeURIComponent(h.slice(3, -13)));
       else if (h.startsWith("#b/")) await afficherFiche(decodeURIComponent(h.slice(3)));
       else await afficherListe();
+      adresseSite();
       window.scrollTo(0, 0);
     } catch (e) {
       message("<h2>Impossible d'ouvrir cette page</h2><p>" + esc(erreur(e)) + '</p><p><a href="#">Revenir à la liste</a></p>');
