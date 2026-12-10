@@ -471,6 +471,8 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
           prenom: x.prenom, nom: x.nom, tarif: S.tarifs.find(e => e.id === x.tarif_id)?.nom,
           formule: S.formules.find(f => f.id === S.tarifs.find(e => e.id === x.tarif_id)?.formule_id)?.nom || null, montant_centimes: x.montant_centimes, etat: x.etat,
           options: S.options_choisies.filter(oc => oc.participant_id === x.id).map(oc => S.options.find(o => o.id === oc.option_id)?.nom),
+          options_centimes: S.options_choisies.filter(oc => oc.participant_id === x.id).reduce((a, oc) => a + (oc.montant_centimes || 0), 0),
+          dates: (() => { const f = S.tarifs.find(e => e.id === x.tarif_id)?.formule_id; return f ? datesDe(f).map(d => ({ debut: d.debut, fin: d.fin || null })) : []; })(),
           code_qr: ["valide", "hors_ligne"].includes(x.etat) ? x.code_qr : null, code_court: ["valide", "hors_ligne"].includes(x.etat) ? x.code_court : null })),
       }));
     },

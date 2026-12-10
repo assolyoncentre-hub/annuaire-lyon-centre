@@ -206,6 +206,26 @@ test("retour de Stripe : paiement confirmé, billets validés @mobile", async ({
   expect(await audit(page)).toEqual([]);
 });
 
+test("commande avec formules : prix des options compris, billet daté des jours de sa formule @mobile", async ({ ouvrir, page }) => {
+  const { data } = require("./helpers");
+  const d = JSON.parse(JSON.stringify(data));
+  d.commandes.push({ id: "cy", numero: 1043, billetterie_id: "b5", etat: "validee", jeton: JETON, payeur_prenom: "Jeanne", payeur_nom: "Martin",
+    payeur_email: "jeanne@example.org", total_centimes: 12000, reduction_centimes: 0, don_centimes: 0, expire_le: null });
+  d.participants.push({ id: "py1", commande_id: "cy", tarif_id: "t11", prenom: "Jeanne", nom: "Martin", montant_centimes: 6000, etat: "valide" },
+    { id: "py2", commande_id: "cy", tarif_id: "t12", prenom: "Paul", nom: "Martin", montant_centimes: 4000, etat: "valide" });
+  d.options_choisies = [...(d.options_choisies || []), { participant_id: "py1", option_id: "o3", montant_centimes: 2000 }];
+  await ouvrir("?c=" + JETON, { data: d });
+  // Each line includes its options: the lines add up to the total
+  await expect(page.locator(".bt-recap li")).toHaveText([/Jeanne Martin.*Carré Or.*80\s€$/, /Paul Martin.*40\s€$/]);
+  await expect(page.locator(".bt-recap .bt-total")).toHaveText(/120\s€/);
+  // "Samedi + Dimanche": the ticket shows Saturday to Sunday, not the event's first day (Friday)
+  const f = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
+  const jour = n => { const x = new Date(); x.setDate(x.getDate() + n); return f.format(x).replace(/^1 /, "1er "); };
+  await expect(page.locator(".bt-ticket").first()).toContainText(jour(41));
+  await expect(page.locator(".bt-ticket").first()).toContainText(jour(42));
+  await expect(page.locator(".bt-ticket").first()).not.toContainText(jour(40));
+});
+
 test("paiement abandonné : la commande attend, le bouton relance le paiement", async ({ ouvrir, page }) => {
   const { data } = require("./helpers");
   await ouvrir("?c=" + JETON, { data: avecCommande(data) });
@@ -387,4 +407,9 @@ test("erreurs de saisie en toast : bouton Fermer, disparition après 6 s, champ 
   await expect(toast).toBeHidden();
   await page.locator("#bt-payeur-prenom").fill("Jeanne");
   await expect(page.locator("#bt-payeur-prenom")).not.toHaveAttribute("aria-invalid", "true");
+  // Correcting the field also closes its message, without waiting 6 s
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await expect(toast).toContainText("Ce champ est obligatoire : « Nom ».");
+  await page.locator("#bt-payeur-nom").fill("Martin");
+  await expect(toast).toBeHidden();
 });

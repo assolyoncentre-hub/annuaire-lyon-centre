@@ -1,0 +1,29 @@
+-- [module billet] Migration « billet_commande_options_dates » : page de la commande vue par son acheteur.
+--   billet_commande (reprise de la 17) renvoie en plus, pour chaque participant :
+--     options_centimes : prix payé pour ses options (le récapitulatif affichait le billet sans ses options) ;
+--     dates            : dates de sa formule (début, fin), pour écrire sur le billet les jours où il est valable
+--                        (au lieu du premier jour de l'événement).
+create or replace function public.billet_commande(p_jeton text)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'numero', c.numero,
+    'etat', case when c.etat = 'en_attente' and c.expire_le <= now() then 'expiree' else c.etat end,
+    'total_centimes', c.total_centimes, 'reduction_centimes', c.reduction_centimes, 'don_centimes', c.don_centimes,
+    'expire_le', c.expire_le, 'cree_le', c.cree_le,
+    'payeur', jsonb_build_object('prenom', c.payeur_prenom, 'nom', c.payeur_nom, 'email', c.payeur_email),
+    'billetterie', jsonb_build_object('nom', b.nom, 'slug', b.slug, 'debut', b.debut, 'fin', b.fin, 'duree', b.duree,
+      'lieu_nom', b.lieu_nom, 'lieu_ville', b.lieu_ville, 'couleur', b.couleur, 'message_remerciement', b.message_remerciement),
+    'participants', coalesce((select jsonb_agg(jsonb_build_object(
+        'prenom', p.prenom, 'nom', p.nom, 'tarif', t.nom, 'formule', f.nom, 'montant_centimes', p.montant_centimes, 'etat', p.etat,
+        'options', (select coalesce(jsonb_agg(o.nom order by o.ordre, o.nom), '[]'::jsonb) from billet.options_choisies oc join billet.options o on o.id = oc.option_id where oc.participant_id = p.id),
+        'options_centimes', (select coalesce(sum(oc.montant_centimes), 0) from billet.options_choisies oc where oc.participant_id = p.id),
+        'dates', (select coalesce(jsonb_agg(jsonb_build_object('debut', d.debut, 'fin', d.fin) order by d.debut), '[]'::jsonb)
+          from billet.formules_dates fd join billet.dates d on d.id = fd.date_id where fd.formule_id = t.formule_id),
+        'code_qr', case when p.etat in ('valide', 'hors_ligne') then p.code_qr end,
+        'code_court', case when p.etat in ('valide', 'hors_ligne') then p.code_court end
+      ) order by f.ordre nulls first, t.ordre, p.nom, p.prenom)
+      from billet.participants p join billet.tarifs t on t.id = p.tarif_id left join billet.formules f on f.id = t.formule_id
+      where p.commande_id = c.id), '[]'::jsonb))
+  from billet.commandes c join billet.billetteries b on b.id = c.billetterie_id
+  where p_jeton is not null and length(p_jeton) >= 32 and c.jeton = p_jeton;
+$$;

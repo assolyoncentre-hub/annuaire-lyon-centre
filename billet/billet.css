@@ -143,6 +143,9 @@ a { color: var(--brand); }
 .bt-toast-fermer:focus-visible { outline: 2px solid var(--alerte); outline-offset: 1px; }
 @keyframes bt-toast-entree { from { opacity: 0; transform: translate(-50%, -8px); } }
 @media (prefers-reduced-motion: reduce) { .bt-toast { animation: none; } }
+/* Phone: a long title ("Billet 1 · Vendredi + Samedi + Dimanche · Moins de 30 ans") wraps; on the border its 2nd line
+   crossed it, so the titles go inside the card */
+@media (max-width: 640px) { #bt-form fieldset > legend { float: left; width: 100%; padding: 0; margin: 0 0 12px; line-height: 1.3; } #bt-form fieldset > legend + * { clear: both; } }
 #bt-form .field [aria-invalid="true"], #bt-form .field [aria-invalid="true"]:focus { border-color: var(--alerte); box-shadow: 0 0 0 3px rgba(185, 28, 28, .18); }
 @media (max-width: 640px) { .ba-duo, #bt-form .ba-duo { grid-template-columns: 1fr; } .ba-liste li, .ba-form fieldset { padding-left: 16px; padding-right: 16px; } }
 .ba-form fieldset.ba-choix { margin: 0 0 14px; padding: 0; border: 0; background: none; border-radius: 0; }

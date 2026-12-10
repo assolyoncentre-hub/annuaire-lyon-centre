@@ -157,8 +157,10 @@
     erreur.partir();
   }
   // A field marked invalid loses its red outline as soon as it is changed
-  document.addEventListener("input", e => e.target.removeAttribute?.("aria-invalid"));
-  document.addEventListener("change", e => e.target.removeAttribute?.("aria-invalid"));
+  // (and the error toast about it closes)
+  const corrige = e => { if (e.target.getAttribute?.("aria-invalid") === "true") { e.target.removeAttribute("aria-invalid"); erreur(""); } };
+  document.addEventListener("input", corrige);
+  document.addEventListener("change", corrige);
 
   // Liste de tarifs avec, si la vente est ouverte, le nombre de billets à choisir (valeurs : quantites[id])
   function listeTarifs(tarifs, choix, valeurs, f = null) {
@@ -661,7 +663,7 @@
       billetsQr(c) +
       '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre">Récapitulatif</h2><ul>' +
       c.participants.map(p => "<li><span>" + esc((p.formule ? p.formule + " · " : "") + p.tarif) + " · " + esc(p.prenom + " " + p.nom) + (p.options.length ? '<span class="bt-tarif-desc">+ ' + p.options.map(esc).join(", ") + "</span>" : "") +
-        "</span><span>" + esc(euros(p.montant_centimes)) + "</span></li>").join("") +
+        "</span><span>" + esc(euros(p.montant_centimes + (p.options_centimes || 0))) + "</span></li>").join("") +
       (c.don_centimes ? "<li><span>Don à la paroisse</span><span>" + esc(euros(c.don_centimes)) + "</span></li>" : "") +
       '</ul><p class="bt-total"><span>Total</span><strong>' + esc(euros(c.total_centimes)) + "</strong></p>" +
       (c.reduction_centimes ? '<p class="bt-tarif-desc">Dont réduction : ' + esc(euros(c.reduction_centimes)) + "</p>" : "") + "</section>" +
@@ -675,12 +677,19 @@
   function billetsQr(c) {
     const ps = c.participants.filter(p => p.code_qr);
     if (!ps.length) return "";
-    const b = c.billetterie, quand = b.debut ? jourFmt.format(new Date(b.debut)) : "", ou = [b.lieu_nom, b.lieu_ville].filter(Boolean).join(", ");
+    const b = c.billetterie, ou = [b.lieu_nom, b.lieu_ville].filter(Boolean).join(", ");
+    // The days the ticket is valid: its formula's dates, otherwise the event's ("samedi 22 mai 2027", "22 mai → 23 mai 2027")
+    const quandDe = p => {
+      const ds = p.dates || [], debut = ds.length ? ds[0].debut : b.debut, fin = ds.length ? ds[ds.length - 1].fin || ds[ds.length - 1].debut : b.fin;
+      if (!debut) return "";
+      const jour = x => new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeZone: TZ }).format(new Date(x));
+      return !fin || jour(debut) === jour(fin) ? jourFmt.format(new Date(debut)) : dates({ debut, fin });
+    };
     return '<section class="bt-tickets" aria-labelledby="bt-tickets-titre"><div class="bt-tickets-tete"><h2 id="bt-tickets-titre">' + (ps.length > 1 ? "Vos " + ps.length + " billets" : "Votre billet") + "</h2>" +
       '<button type="button" class="btn btn-ghost" id="bt-imprimer">Imprimer</button></div>' +
       '<p class="bt-tarif-desc">Présentez ' + (ps.length > 1 ? "chaque billet" : "ce billet") + " à l'entrée, sur votre téléphone ou imprimé.</p>" +
       ps.map(p => '<article class="bt-ticket" aria-label="' + esc("Billet de " + p.prenom + " " + p.nom) + '"><div class="bt-ticket-infos">' +
-        '<p class="bt-ticket-evt">' + esc(b.nom) + "</p>" + (quand || ou ? '<p class="bt-tarif-desc">' + esc([quand, ou].filter(Boolean).join(" · ")) + "</p>" : "") +
+        '<p class="bt-ticket-evt">' + esc(b.nom) + "</p>" + (quandDe(p) || ou ? '<p class="bt-tarif-desc">' + esc([quandDe(p), ou].filter(Boolean).join(" · ")) + "</p>" : "") +
         '<p class="bt-ticket-nom">' + esc(p.prenom + " " + p.nom) + "</p><p>" + esc((p.formule ? p.formule + " · " : "") + p.tarif) + "</p>" +
         (p.options.length ? '<p class="bt-tarif-desc">+ ' + p.options.map(esc).join(", ") + "</p>" : "") + "</div>" +
         '<div class="bt-ticket-qr">' + qrSvg(p.code_qr) + '<p class="bt-ticket-code"><span>Code</span> ' + esc(p.code_court.slice(0, 4) + " " + p.code_court.slice(4)) + "</p></div></article>").join("") +
