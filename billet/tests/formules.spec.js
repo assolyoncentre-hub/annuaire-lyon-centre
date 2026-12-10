@@ -114,11 +114,12 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   await expect(page.locator("#bt-panier-total")).toHaveText("155 €");
   expect(await audit(page)).toEqual([]);
 
-  // Formulaire : un bloc par billet, Carré Or déjà coché là où il a été choisi
+  // Formulaire : un bloc par billet, Carré Or rappelé (sans case à cocher) là où il a été choisi
   await page.getByRole("button", { name: "Commander" }).click();
   await expect(page.locator(".bt-billet > legend")).toHaveText(["Billet 1 · Samedi + Dimanche · Tarif normal", "Billet 2 · Samedi + Dimanche · Tarif normal", "Billet 3 · Vendredi seul · PMR"]);
-  await expect(page.locator('.bt-billet[data-i="0"]').getByLabel(/Carré Or/)).toBeChecked();
-  await expect(page.locator('.bt-billet[data-i="1"]').getByLabel(/Carré Or/)).not.toBeChecked();
+  await expect(page.locator('.bt-billet[data-i="0"] .bt-options-choisies')).toContainText("Carré Or");
+  await expect(page.locator(".bt-billet").getByRole("checkbox", { name: /Carré Or/ })).toHaveCount(0);
+  await expect(page.locator('.bt-billet[data-i="1"]')).not.toContainText("Carré Or");
   await expect(page.locator("#bt-total")).toHaveText("155 €");
   // Retour au choix : le panier est gardé
   await page.getByRole("button", { name: "← Modifier le choix des billets" }).click();

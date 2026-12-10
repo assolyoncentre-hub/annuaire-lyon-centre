@@ -419,7 +419,14 @@
           (i === 0 ? '<div class="field"><label class="check"><input type="checkbox" id="bt-moi"> Je participe (reprendre mes prénom et nom)</label></div>' : "") +
           (t.type === "libre" ? champ("bt-p" + i + "-montant", "Montant de votre choix (€)" + (t.minimum_centimes ? ' <span class="opt">(au moins ' + esc(euros(t.minimum_centimes)) + ")</span>" : ""),
             'type="number" min="' + (t.minimum_centimes || 0) / 100 + '" step="0.01" inputmode="decimal" required', t.minimum_centimes ? String(t.minimum_centimes / 100) : "", "l-nombre") : "") +
-          (opts.length ? '<fieldset class="ba-cases"><legend>Options</legend>' + opts.map(o =>
+          // Avec formules, les options sont déjà choisies à l'étape précédente : rappel sans case à cocher (cases cachées pour la commande)
+          (parFormules() ? (() => {
+            const choisies = opts.filter(o => o.obligatoire || pre.includes(o.id));
+            return choisies.length ? '<fieldset class="ba-cases bt-options-choisies"><legend>Options</legend>' + choisies.map(o =>
+              '<div class="check"><input type="checkbox" hidden name="opt-' + i + '" value="' + esc(o.id) + '" checked' + (o.obligatoire ? " disabled" : "") + "> " +
+              nomOption(o) + " · " + (o.type === "gratuit" ? "gratuite" : esc(euros(o.prix_centimes))) + (o.obligatoire ? " (incluse)" : "") +
+              (o.description ? '<span class="bt-tarif-desc">' + esc(o.description) + "</span>" : "") + "</div>").join("") + "</fieldset>" : "";
+          })() : opts.length ? '<fieldset class="ba-cases"><legend>Options</legend>' + opts.map(o =>
             '<label class="check"><input type="checkbox" name="opt-' + i + '" value="' + esc(o.id) + '"' + (o.obligatoire ? " checked disabled" : o.complet ? " disabled" : pre.includes(o.id) ? " checked" : "") + "> " +
             nomOption(o) + " · " + (o.type === "gratuit" ? "gratuite" : esc(euros(o.prix_centimes))) + (o.obligatoire ? " (incluse)" : o.complet ? " (épuisée)" : "") +
             (o.description ? '<span class="bt-tarif-desc">' + esc(o.description) + "</span>" : "") + "</label>").join("") + "</fieldset>" : "") +
