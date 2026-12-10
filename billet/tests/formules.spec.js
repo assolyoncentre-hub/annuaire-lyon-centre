@@ -98,6 +98,8 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   const lignes = page.locator("#bt-panier li");
   await expect(lignes).toHaveCount(3);
   await expect(lignes).toHaveText(["Tarif normal × 1+ Carré OrRetirer80 €", "Tarif normal × 1Retirer60 €", "Tarif moins de 30 ans × 1Retirer40 €"]);
+  // Two "Tarif normal × 1" lines: their buttons are told apart by the option
+  await expect(page.getByRole("button", { name: "Retirer Samedi + Dimanche · Tarif normal × 1 + Carré Or" })).toHaveCount(1);
   await expect(page.locator("#bt-panier-total")).toHaveText("180 €");
 
   // Une autre formule dans le même panier, sans Carré Or ; on peut retirer une ligne

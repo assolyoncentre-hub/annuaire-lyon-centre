@@ -390,7 +390,7 @@
       total += unitaire * l.n;
       const n = "\u00a0×\u00a0" + l.n;
       return '<li><span class="bt-cmd-nom">' + esc(t.nom + n) + (os.length ? '<span class="bt-tarif-desc">+ ' + os.map(o => esc(o.nom)).join(", ") + "</span>" : "") +
-        (l.i != null ? '<button type="button" class="bt-retirer" data-i="' + l.i + '" aria-label="Retirer ' + esc(nomComplet(t) + n) + '">Retirer</button>' : "") + "</span>" +
+        (l.i != null ? '<button type="button" class="bt-retirer" data-i="' + l.i + '" aria-label="Retirer ' + esc(nomComplet(t) + n + (os.length ? " + " + os.map(o => o.nom).join(", ") : "")) + '">Retirer</button>' : "") + "</span>" +
         '<span class="bt-cmd-prix">' + esc(t.type === "libre" ? "dès " + euros(unitaire * l.n) : euros(unitaire * l.n)) + "</span></li>";
     };
     const groupes = formules().map(f => ({ f, ls: lignes.filter(l => (ev.tarifs.find(x => x.id === l.tarif_id)?.formule_id || "") === f.id) })).filter(g => g.ls.length);
