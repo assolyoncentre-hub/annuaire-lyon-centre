@@ -67,6 +67,8 @@ a { color: var(--brand); }
 .ba-retour:hover { text-decoration: underline; }
 /* Dans l'onglet « Billetterie » de l'annuaire (cadre) : pas de bandeau, celui de l'annuaire est au-dessus */
 .ba-integre .hero { display: none; }
+/* Contenu ferré à gauche, aligné sur le titre et les onglets de l'annuaire (.wrap de 1120 px centrée de la page autour) */
+.ba-integre #ba-main { margin-left: max(0px, calc((100% - 1120px) / 2)); }
 .ba-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; }
 .ba-barre h2 { margin: 0; }
 .ba-actions { display: flex; flex-wrap: wrap; gap: 8px; }
