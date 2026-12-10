@@ -28,7 +28,7 @@ function donnees() {
   return d;
 }
 
-test("en direct : billets entrés, attendus, refus, alertes, formules, options et bénévoles, mis à jour tout seuls @mobile", async ({ ouvrirEntrees, page }) => {
+test("en direct : billets entrés, attendus, refus, alertes, jours et options, mis à jour tout seuls @mobile", async ({ ouvrirEntrees, page }) => {
   await ouvrirEntrees("#e/b5", { data: donnees(), user: "orga@example.org" });
   await expect(page.getByRole("heading", { name: "En direct", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "En direct" })).toHaveAttribute("aria-current", "page");
@@ -39,17 +39,9 @@ test("en direct : billets entrés, attendus, refus, alertes, formules, options e
   await expect(mini.nth(1)).toHaveText("2refus (rouge)");
   await expect(mini.nth(2)).toHaveText("4alertes");
   await expect(mini.nth(3)).toHaveText("1téléphone actif");
-  await expect(page.getByRole("img", { name: /^Arrivées par quart d'heure, .* : pic de \d entrées? à / })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Jour d'arrivée" })).toBeVisible();
-  const formules = page.locator("section", { has: page.getByRole("heading", { name: "Par formule" }) });
-  await expect(formules.locator(".en-mrow").first()).toContainText("Samedi + Dimanche3 / 4");
-  await expect(formules).toContainText("Vendredi seul0 / 1");
+  for (const titre of ["Arrivées par quart d'heure", "Par formule", "Par tarif", "Par bénévole"]) await expect(page.getByRole("heading", { name: titre })).toHaveCount(0);
   await expect(page.locator("section", { has: page.getByRole("heading", { name: "Options" }) })).toContainText("Carré Or1 / 1");
-  const benevoles = page.locator("section", { has: page.getByRole("heading", { name: "Par bénévole" }) }).locator(".en-ligne");
-  await expect(benevoles.first()).toContainText("Marie");
-  await expect(benevoles.first()).toContainText("2 entrées · 2 refus");
-  await expect(benevoles.first()).toContainText("Actif");
-  await expect(benevoles.nth(1)).toContainText("Sans nouvelles");
   expect(await audit(page)).toEqual([]);
   // A door lets Hugo in: the dashboard follows without reloading
   await page.evaluate(() => Object.assign(window.__billetS.participants.find(x => x.id === "pf"), { controle_le: new Date().toISOString(), controle_par: "Marie" }));

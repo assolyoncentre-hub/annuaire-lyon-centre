@@ -620,7 +620,7 @@
     return direct(b);
   }
 
-  // ——— En direct: entered / sold, arrivals, by formule, tarif and option, volunteers ———
+  // ——— En direct: entered / sold, arrivals by day, options ———
   async function direct(b) {
     const premier = await bapi.entreesDirect(b.id);
     // Never opened: nothing to follow yet, the team comes first
@@ -664,12 +664,7 @@
         '<ul class="en-mini"><li><b>' + r.attendus + "</b><span>" + (r.attendus > 1 ? "attendus" : "attendu") + " encore aujourd'hui</span></li>" +
         '<li><b>' + r.refus + "</b><span>refus (rouge)</span></li>" + alertes +
         '<li><b>' + actifs + "</b><span>" + (actifs > 1 ? "téléphones actifs" : "téléphone actif") + "</span></li></ul></section>";
-    return tete + (ferme ? jours(r, true) + quarts(r, true) : quarts(r) + jours(r)) + bloc("Par formule", r.formules) + bloc("Par tarif", r.tarifs) + bloc("Options", r.options) +
-      '<section class="en-carte"><h2 class="en-h2">Par bénévole</h2>' + (r.benevoles.length ? '<ul class="en-liste">' + r.benevoles.map(v => {
-        const on = Date.now() - Date.parse(v.vu_le) < ACTIF_MS;
-        return '<li class="en-ligne"><div><b>' + esc(v.prenom) + "</b><small>" + pluriel(v.entrees, "entrée", "entrées") + (v.refus ? " · " + v.refus + " refus" : "") + (ferme ? "" : " · vu " + depuis(v.vu_le)) + "</small></div>" +
-          (ferme ? "" : '<span class="en-tag ' + (on ? "g" : "n") + '">' + (on ? "Actif" : "Sans nouvelles") + "</span>") + "</li>";
-      }).join("") + "</ul>" : '<p class="en-aide">Personne n\'a rejoint l\'équipe.</p>') + "</section>";
+    return tete + jours(r, ferme) + bloc("Options", r.options);
   }
   // Arrivals by day, when there is more than one
   function jours(r, toujours = false) {
@@ -677,25 +672,6 @@
     const max = Math.max(...r.jours.map(j => j.n));
     return '<section class="en-carte"><h2 class="en-h2">Jour d\'arrivée</h2><ul class="en-mrows">' + r.jours.map(j =>
       '<li class="en-mrow"><span>' + esc(majuscule(jourFmt.format(new Date(j.jour + "T12:00:00Z")))) + "</span><b>" + j.n + '</b><span class="en-jauge"><i style="width:' + pourcent(j.n, max) + '%"></i></span></li>').join("") + "</ul></section>";
-  }
-  // Arrivals by quarter hour, for today (or the last day with entries), from the first quarter to the last one (or now)
-  function quarts(r, ferme = false) {
-    if (!r.quarts.length) return '<section class="en-carte"><h2 class="en-h2">Arrivées par quart d\'heure</h2><p class="en-aide">Aucune entrée pour l\'instant.</p></section>';
-    const aujourdhuiJ = jourParis(Date.now()), jour = r.quarts.some(x => x.q.startsWith(aujourdhuiJ)) ? aujourdhuiJ : r.quarts[r.quarts.length - 1].q.slice(0, 10);
-    const du = r.quarts.filter(x => x.q.startsWith(jour)), m = new Map(du.map(x => [x.q.slice(11), x.n]));
-    const enMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), enTexte = n => String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
-    const maintenant = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map(x => [x.type, x.value]));
-    const actuel = jour === aujourdhuiJ && !ferme ? Math.floor((+maintenant.hour * 60 + +maintenant.minute) / 15) * 15 : null;
-    const debut = enMin(du[0].q.slice(11)), fin = Math.max(enMin(du[du.length - 1].q.slice(11)), actuel ?? 0);
-    const cols = [];
-    for (let t = debut; t <= fin; t += 15) cols.push([enTexte(t), m.get(enTexte(t)) || 0]);
-    const max = Math.max(...cols.map(c => c[1])), pic = cols.find(c => c[1] === max);
-    const lib = t => t.replace(":", " h ").replace(/ h 00$/, " h");
-    const resume = "Arrivées par quart d'heure, " + jourFmt.format(new Date(jour + "T12:00:00Z")) + " : pic de " + pluriel(max, "entrée", "entrées") + " à " + lib(pic[0]);
-    return '<section class="en-carte"><h2 class="en-h2">Arrivées par quart d\'heure</h2><p class="en-aide">' + esc(majuscule(jourFmt.format(new Date(jour + "T12:00:00Z")))) + "</p>" +
-      '<div class="en-cols" role="img" aria-label="' + esc(resume) + '">' + cols.map(([t, n]) =>
-        "<i" + (actuel != null && enMin(t) === actuel ? ' class="en-now"' : "") + ' style="height:' + Math.max(2, pourcent(n, max)) + '%" title="' + esc(lib(t) + " : " + n) + '"></i>').join("") + "</div>" +
-      '<div class="en-axe" aria-hidden="true"><span>' + lib(cols[0][0]) + "</span><span>" + lib(cols[cols.length - 1][0]) + "</span></div></section>";
   }
 
   // ——— Fil: every passage of every door, alerts, search and cancellation ———

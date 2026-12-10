@@ -118,10 +118,6 @@ body.en-noir:has(.en-bandeau:not([hidden])) { --bandeau: 33px; }
 .en-mrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .en-mrow { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 15px; }
 .en-mrow .en-jauge { grid-column: 1 / -1; }
-.en-cols { display: flex; align-items: flex-end; gap: 3px; height: 110px; margin-top: 8px; }
-.en-cols i { flex: 1; max-width: 28px; background: var(--brand); border-radius: 3px 3px 0 0; }
-.en-cols i.en-now { background: #c45a00; }
-.en-axe { display: flex; justify-content: space-between; margin-top: 4px; font: 600 12px/1 Montserrat, sans-serif; color: var(--muted); }
 .en-o-chercher { margin: 0 0 8px; }
 #en-o-resultats { margin-bottom: 16px; }
 #en-o-resultats .en-ligne { width: 100%; text-align: left; font: inherit; cursor: pointer; }

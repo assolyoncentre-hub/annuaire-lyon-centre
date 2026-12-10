@@ -35,7 +35,6 @@ test("fermer le contrôle : bilan, absents, et le téléphone du bénévole quit
   await expect(page.locator(".en-total")).toContainText("des billets entrés · 2 / 4");
   await expect(page.locator(".en-mini li").first()).toHaveText("2absents");
   await expect(page.getByRole("heading", { name: "Jour d'arrivée" })).toBeVisible();
-  await expect(page.locator("section", { has: page.getByRole("heading", { name: "Par tarif" }) })).toContainText("Tarif normal1 / 3 · 33 %");
   await page.getByText("Voir les 2 absents").click();
   const absents = page.locator("#en-absents li");
   await expect(absents).toHaveCount(2);
