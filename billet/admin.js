@@ -171,12 +171,12 @@
       '<fieldset><legend>Dates</legend>' +
         '<fieldset class="ba-choix"><legend class="sr">Durée</legend>' +
         [["sans", "Sans date"], ["journee", "Sur une journée"], ["plusieurs", "Sur plusieurs jours"]].map(([v, l]) => '<label class="check"><input type="radio" name="duree" value="' + v + '"' + (b.duree === v ? " checked" : "") + "> " + l + "</label>").join("") + "</fieldset>" +
-        '<div class="ba-duo" id="ba-dates">' + champ("debut", "Début", versLocal(b.debut), 'type="datetime-local"') + champ("fin", "Fin", versLocal(b.fin), 'type="datetime-local"') + "</div>" +
+        '<div class="ba-duo ba-duo-dates" id="ba-dates">' + champ("debut", "Début", versLocal(b.debut), 'type="datetime-local"') + champ("fin", "Fin", versLocal(b.fin), 'type="datetime-local"') + "</div>" +
       "</fieldset>" +
       '<fieldset><legend>Lieu</legend>' +
         champ("lieu_nom", 'Nom du lieu <span class="opt">(facultatif)</span>', b.lieu_nom, 'maxlength="80"') +
         champ("lieu_adresse", 'Adresse <span class="opt">(facultatif)</span>', b.lieu_adresse, 'autocomplete="off"') +
-        '<div class="ba-duo">' + champ("lieu_code_postal", "Code postal", b.lieu_code_postal, 'inputmode="numeric" autocomplete="off"') + champ("lieu_ville", "Ville", b.lieu_ville, 'autocomplete="off"') + "</div>" +
+        '<div class="ba-duo ba-duo-cp">' + champ("lieu_code_postal", "Code postal", b.lieu_code_postal, 'inputmode="numeric" autocomplete="off"') + champ("lieu_ville", "Ville", b.lieu_ville, 'autocomplete="off"') + "</div>" +
       "</fieldset>" +
       '<fieldset><legend>Présentation</legend>' +
         zone("presentation", 'Thème <span class="opt">(500 caractères)</span>', b.presentation, 'maxlength="500" rows="3"') +
@@ -192,13 +192,13 @@
       "</fieldset>" +
       '<fieldset><legend>Vente</legend>' +
         // Jauge et places restantes : onglet « 3. Jauges et limites »
-        '<div class="ba-duo">' + champ("vente_debut", 'Ouverture de la vente <span class="opt">(vide : dès la publication)</span>', versLocal(b.vente_debut), 'type="datetime-local"') +
+        '<div class="ba-duo ba-duo-dates">' + champ("vente_debut", 'Ouverture de la vente <span class="opt">(vide : dès la publication)</span>', versLocal(b.vente_debut), 'type="datetime-local"') +
         champ("vente_fin", 'Fermeture de la vente <span class="opt">(vide : à la fin de l\'événement)</span>', versLocal(b.vente_fin), 'type="datetime-local"') + "</div>" +
         case_("don_propose", "Proposer un don en plus à la paroisse", b.don_propose) +
         champ("don_suggere", 'Don suggéré <span class="opt">(€)</span>', b.don_suggere_centimes ? b.don_suggere_centimes / 100 : "", 'type="number" min="1" step="1" inputmode="numeric"') +
       "</fieldset>" +
       '<fieldset><legend>Contact de l\'organisateur</legend>' +
-        '<div class="ba-duo">' + champ("contact_email", 'E-mail <span class="opt">(affiché sur la page)</span>', b.contact_email, 'type="email" autocomplete="off"') +
+        '<div class="ba-duo ba-duo-contact">' + champ("contact_email", 'E-mail <span class="opt">(affiché sur la page)</span>', b.contact_email, 'type="email" autocomplete="off"') +
         champ("contact_telephone", 'Téléphone <span class="opt">(affiché sur la page)</span>', b.contact_telephone, 'type="tel" autocomplete="off"') + "</div>" +
       "</fieldset>" +
       '<fieldset><legend>Contrôle des entrées</legend>' +
