@@ -411,6 +411,7 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 #ba-form #f-don_suggere { max-width: 9rem; }
 #ba-form .ba-diffusion { max-width: 48rem; }
 @media (min-width: 641px) {
+  #ba-form .ba-duo-nom { grid-template-columns: minmax(0, 34rem) minmax(0, 18rem); }
   #ba-form .ba-duo-dates { grid-template-columns: repeat(2, minmax(0, 17rem)); }
   #ba-form .ba-duo-cp { grid-template-columns: minmax(0, 8rem) minmax(0, 20rem); }
   #ba-form .ba-duo-contact { grid-template-columns: minmax(0, 26rem) minmax(0, 14rem); }

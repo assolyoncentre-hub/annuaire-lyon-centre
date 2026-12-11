@@ -164,7 +164,8 @@
     $("ba-main").innerHTML = entete(b, nouvelle ? null : "fiche", actions) +
       '<form class="ba-form" id="ba-form" novalidate>' +
       '<fieldset><legend>Informations</legend>' +
-        champ("nom", "Nom de l'événement", b.nom, 'required maxlength="80" autocomplete="off"') +
+        '<div class="ba-duo ba-duo-nom">' + champ("nom", "Nom de l'événement", b.nom, 'required maxlength="80" autocomplete="off"') +
+        '<div class="field"><label for="f-etat">État</label><select id="f-etat" name="etat">' + Object.entries(ETATS).map(([v, l]) => '<option value="' + v + '"' + (b.etat === v ? " selected" : "") + ">" + l + (v === "prive" ? " (accessible par le lien seulement)" : v === "brouillon" ? " (invisible)" : "") + "</option>").join("") + "</select></div></div>" +
         champ("slug", "Adresse web", b.slug, 'required maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" autocomplete="off" aria-describedby="f-slug-aide"', "Minuscules, chiffres et tirets : …/billet/?e=<em>adresse</em>") +
         '<div class="field"><label for="f-type_campagne">Type <span class="opt">(facultatif)</span></label><input id="f-type_campagne" name="type_campagne" list="ba-types" value="' + esc(b.type_campagne || "") + '"><datalist id="ba-types">' + TYPES.map(t => '<option value="' + esc(t) + '">').join("") + "</datalist></div>" +
       "</fieldset>" +
@@ -205,10 +206,8 @@
         zone("administrateurs", 'Administrateurs de l\'événement <span class="opt">(une adresse Google par ligne)</span>', admins.join("\n"), 'rows="3" autocomplete="off" spellcheck="false" aria-describedby="f-administrateurs-aide"')
           .replace(/<\/div>$/, '<span class="aide" id="f-administrateurs-aide">Avec ce compte Google, ils ouvrent l\'application <a href="../entrees/" target="_blank" rel="noopener">Entrées</a> pour cet événement : équipe des bénévoles, entrées en direct et bilan. Les gestionnaires de la billetterie y ont toujours accès.</span></div>') +
       "</fieldset>" +
-      '<fieldset><legend>Diffusion</legend>' +
-        '<div class="field"><label for="f-etat">État</label><select id="f-etat" name="etat">' + Object.entries(ETATS).map(([v, l]) => '<option value="' + v + '"' + (b.etat === v ? " selected" : "") + ">" + l + (v === "prive" ? " (accessible par le lien seulement)" : v === "brouillon" ? " (invisible)" : "") + "</option>").join("") + "</select></div>" +
-        (!nouvelle && b.etat !== "brouillon" && b.etat !== "archive" ? '<div class="field"><label for="ba-lien">Lien ' + (b.etat === "prive" ? "privé" : "public") + '</label><div class="ba-diffusion"><input id="ba-lien" readonly value="' + esc(lienPublic(b)) + '"><button type="button" class="btn btn-ghost" id="ba-copier">Copier</button></div></div>' : "") +
-      "</fieldset>" +
+      // Lien public (ou privé) : seulement une fois la billetterie diffusée ; l'État est tout en haut, à droite du nom
+      (!nouvelle && b.etat !== "brouillon" && b.etat !== "archive" ? '<fieldset><legend>Diffusion</legend><div class="field"><label for="ba-lien">Lien ' + (b.etat === "prive" ? "privé" : "public") + '</label><div class="ba-diffusion"><input id="ba-lien" readonly value="' + esc(lienPublic(b)) + '"><button type="button" class="btn btn-ghost" id="ba-copier">Copier</button></div></div></fieldset>' : "") +
       '<p class="ba-erreur" id="ba-erreur" role="alert" hidden></p>' +
       "</form>";
 
