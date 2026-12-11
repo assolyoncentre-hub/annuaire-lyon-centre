@@ -74,7 +74,7 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 22. `22_billet_entrees_cloture.sql` → `billet_entrees_cloture` (contrôle des entrées, lot 6 : `billet_entrees_fermer` (le code ne marche plus, les téléphones des bénévoles quittent l'équipe et effacent la liste), `billet_entrees_absents` (bilan), `billet_admin_participants` (onglet « Participants » du back-office : colonne « Entré », « Absent » une fois le contrôle fermé, filtres, sans export)) — à exécuter.
 
 23. `23_billet_commande_options_dates.sql` → `billet_commande_options_dates` (page de la commande : `billet_commande` renvoie en plus, par participant, `options_centimes` (prix de ses options, compté dans sa ligne du récapitulatif) et `dates` (dates de sa formule, écrites sur le billet au lieu du premier jour de l'événement)) — appliquée le 10 décembre 2026.
-24. `24_billet_billet_pdf.sql` → `billet_billet_pdf` (billet PDF A4 : colonne facultative `billetteries.infos_pratiques` (2 000 caractères, champ « Informations pratiques » de l'onglet Paramètres), `billet_admin_enregistrer` reprise de la base avec ce seul ajout, `billet_admin_billet` (données du billet d'un participant, pour ceux qui gèrent la billetterie, billet payé ou ajouté à la main)) — à appliquer.
+24. `24_billet_billet_pdf.sql` → `billet_billet_pdf` (billet PDF A4 : colonne facultative `billetteries.infos_pratiques` (2 000 caractères, champ « Informations pratiques » de l'onglet Paramètres), `billet_admin_enregistrer` reprise de la base avec ce seul ajout, `billet_admin_billet` (données du billet d'un participant, pour ceux qui gèrent la billetterie, billet payé ou ajouté à la main)) — appliquée le 11 décembre 2026.
 
 ### Billet PDF
 
