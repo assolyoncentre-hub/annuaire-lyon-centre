@@ -37,7 +37,7 @@ Tout le module est identifiable et peut être retiré sans toucher au reste de l
 | Fichier | Crochet |
 | --- | --- |
 | `playwright.config.js` | `testMatch` : ajoute `billet/tests/**/*.spec.js` |
-| `scripts/site.sh` | copie `billet/` dans le site publié et `billet/entrees/` à `…/entrees/` ; en version de test, assemble `billet/demo.js` (aussi chargé par l'application Entrées) |
+| `scripts/site.sh` | copie `billet/` (et ses polices `billet/polices/`) dans le site publié et `billet/entrees/` à `…/entrees/` ; en version de test, assemble `billet/demo.js` (aussi chargé par l'application Entrées) |
 | `CLAUDE.md` | paragraphe « Billetterie de la paroisse » |
 | `index.html` | onglet « Billetterie » (`#sw-billet`), vue `#billet-view` et son cadre, style `.billet-cadre`, script `billet/onglet.js` |
 | `app.js` | droit `canBillet` (`api.droitBillet`), adresse `#billet` dans `route()`, couleur `PAGES.billet` |
@@ -74,6 +74,16 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 22. `22_billet_entrees_cloture.sql` → `billet_entrees_cloture` (contrôle des entrées, lot 6 : `billet_entrees_fermer` (le code ne marche plus, les téléphones des bénévoles quittent l'équipe et effacent la liste), `billet_entrees_absents` (bilan), `billet_admin_participants` (onglet « Participants » du back-office : colonne « Entré », « Absent » une fois le contrôle fermé, filtres, sans export)) — à exécuter.
 
 23. `23_billet_commande_options_dates.sql` → `billet_commande_options_dates` (page de la commande : `billet_commande` renvoie en plus, par participant, `options_centimes` (prix de ses options, compté dans sa ligne du récapitulatif) et `dates` (dates de sa formule, écrites sur le billet au lieu du premier jour de l'événement)) — appliquée le 10 décembre 2026.
+24. `24_billet_billet_pdf.sql` → `billet_billet_pdf` (billet PDF A4 : colonne facultative `billetteries.infos_pratiques` (2 000 caractères, champ « Informations pratiques » de l'onglet Paramètres), `billet_admin_enregistrer` reprise de la base avec ce seul ajout, `billet_admin_billet` (données du billet d'un participant, pour ceux qui gèrent la billetterie, billet payé ou ajouté à la main)) — à appliquer.
+
+### Billet PDF
+
+Bouton « PDF » de chaque billet valable dans l'onglet « Participants » du back-office : le billet A4 du participant
+(maquette validée : artefact « Billet PDF A4 ») est dessiné dans le navigateur par `billet-pdf.js`, avec jsPDF
+(`jspdf.umd.min.js`, MIT, version 4.2.1 recopiée telle quelle) et les polices du site (`polices/*.js` : Phudu, Montserrat,
+DM Sans, Google Fonts, Licence SIL OFL 1.1, en base64), chargés à la première demande. Bandeau bleu, or dès que le billet
+a une option payante (Carré Or) ; QR et code court du billet ; « Informations pratiques » : blocs séparés par une ligne
+vide, la première ligne d'un bloc est son titre. Plus tard : le même billet joint aux e-mails de confirmation.
 
 **Mode déconnecté** (`billet/entrees/`) : le téléphone garde la liste des billets (empreintes des codes) et la rafraîchit chaque minute ; sans réseau (automatique, ou bouton « Passer en mode déconnecté »), il décide seul, garde les entrées dans une file et les envoie au retour du réseau. Le service worker `entrees/sw.js` garde l'application pour l'ouvrir sans réseau (versionné par `scripts/site.sh`).
 

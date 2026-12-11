@@ -67,15 +67,15 @@ module.exports = {
     { id: "k1", billetterie_id: "b1", code: "CHORALE", reduction_type: "pourcent", valeur: 50, tarif_ids: ["t1"] },
   ],
   commandes: [
-    { id: "c1", billetterie_id: "b1", etat: "validee", code_promo_id: "k1" },
-    { id: "c2", billetterie_id: "b4", etat: "validee" },
+    { id: "c1", numero: 1001, billetterie_id: "b1", etat: "validee", code_promo_id: "k1", payeur_prenom: "Claire", payeur_nom: "Exemple", payeur_email: "claire@example.org", cree_le: jour(-3) },
+    { id: "c2", numero: 1002, billetterie_id: "b4", etat: "validee", payeur_prenom: "Marc", payeur_nom: "Exemple", payeur_email: "marc@example.org", cree_le: jour(-2) },
   ],
   // Codes fixes : les QR de démo restent les mêmes d'un navigateur à l'autre
   participants: [
-    { id: "p1", commande_id: "c1", tarif_id: "t2", etat: "valide", code_qr: "d3e0c0de000000000000000000000000c001", code_court: "DEMQ2AAA" },
-    { id: "p2", commande_id: "c1", tarif_id: "t1", etat: "valide", code_qr: "d3e0c0de000000000000000000000000c002", code_court: "DEMQ2BBB" },
-    { id: "p3", commande_id: "c2", tarif_id: "t6", etat: "valide", code_qr: "d3e0c0de000000000000000000000000c003", code_court: "DEMQ2CCC" },
-    { id: "p4", commande_id: "c2", tarif_id: "t6", etat: "valide", code_qr: "d3e0c0de000000000000000000000000c004", code_court: "DEMQ2DDD" },
+    { id: "p1", prenom: "Léo", nom: "Exemple", commande_id: "c1", tarif_id: "t2", etat: "valide", code_qr: "d3e0c0de000000000000000000000000c001", code_court: "DEMQ2AAA" },
+    { id: "p2", prenom: "Claire", nom: "Exemple", commande_id: "c1", tarif_id: "t1", etat: "valide", code_qr: "d3e0c0de000000000000000000000000c002", code_court: "DEMQ2BBB" },
+    { id: "p3", prenom: "Marc", nom: "Exemple", commande_id: "c2", tarif_id: "t6", etat: "valide", code_qr: "d3e0c0de000000000000000000000000c003", code_court: "DEMQ2CCC" },
+    { id: "p4", prenom: "Anne", nom: "Exemple", commande_id: "c2", tarif_id: "t6", etat: "valide", code_qr: "d3e0c0de000000000000000000000000c004", code_court: "DEMQ2DDD" },
   ],
   options_choisies: [{ participant_id: "p2", option_id: "o1", montant_centimes: 300 }],
   reponses: [],

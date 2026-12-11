@@ -37,7 +37,7 @@
   function erreur(e) {
     const m = String(e?.message || e || "");
     const CONTRAINTES = { billetteries_slug_check: "L'adresse web ne doit contenir que des minuscules, des chiffres et des tirets (3 caractères au moins).",
-      billetteries_nom_check: "Le nom est obligatoire (80 caractères au plus).", billetteries_presentation_check: "Le thème fait 500 caractères au plus.", billetteries_sous_theme_check: "Le sous-thème fait 200 caractères au plus.",
+      billetteries_nom_check: "Le nom est obligatoire (80 caractères au plus).", billetteries_presentation_check: "Le thème fait 500 caractères au plus.", billetteries_sous_theme_check: "Le sous-thème fait 200 caractères au plus.", billetteries_infos_pratiques_check: "Les informations pratiques font 2 000 caractères au plus.",
       billetteries_jauge_check: "La jauge doit être un nombre positif.", billetteries_jauge_dates: "Avec des dates, la jauge totale n'est plus utilisée : ce sont les places des dates qui limitent.", billetteries_couleur_check: "La couleur n'est pas valide.",
       billetteries_don_suggere_centimes_check: "Le don suggéré doit être positif.", '"billetteries_check"': "La fin doit être après le début.",
       tarifs_nom_check: "Le nom est obligatoire (80 caractères au plus).", options_nom_check: "Le nom est obligatoire (80 caractères au plus).",
@@ -183,6 +183,8 @@
         champ("sous_theme", 'Sous-thème <span class="opt">(facultatif, sous le thème, plus petit)</span>', b.sous_theme, 'maxlength="200" autocomplete="off"') +
         zone("description", 'Description détaillée <span class="opt">(facultatif)</span>', b.description, 'rows="6"') +
         zone("message_remerciement", 'Message de remerciement <span class="opt">(après l\'achat)</span>', b.message_remerciement, 'rows="3"') +
+        zone("infos_pratiques", 'Informations pratiques <span class="opt">(facultatif, imprimées sur le billet PDF)</span>', b.infos_pratiques, 'rows="5" maxlength="2000" aria-describedby="f-infos-aide"')
+          .replace(/<\/div>$/, '<span class="aide" id="f-infos-aide">Un bloc par sujet, séparés par une ligne vide ; la première ligne d\'un bloc est son titre (par exemple « Accès », puis les lignes de métro et de tram).</span></div>') +
       "</fieldset>" +
       '<fieldset><legend>Personnalisation</legend>' +
         '<div class="field"><label for="f-couleur">Couleur principale</label><input type="color" class="ba-couleur" id="f-couleur" name="couleur" value="' + esc(b.couleur || "#0060aa") + '"></div>' +
@@ -264,7 +266,7 @@
         nom: f.nom.value, slug: f.slug.value.trim(), type_campagne: f.type_campagne.value, duree,
         debut: duree === "sans" ? null : versIso(f.debut.value), fin: duree === "sans" ? null : versIso(f.fin.value),
         lieu_nom: f.lieu_nom.value, lieu_adresse: f.lieu_adresse.value, lieu_code_postal: f.lieu_code_postal.value, lieu_ville: f.lieu_ville.value,
-        presentation: f.presentation.value, sous_theme: f.sous_theme.value, description: f.description.value, message_remerciement: f.message_remerciement.value,
+        presentation: f.presentation.value, sous_theme: f.sous_theme.value, description: f.description.value, message_remerciement: f.message_remerciement.value, infos_pratiques: f.infos_pratiques.value,
         couleur: f.couleur.value, banniere_url: f.banniere_url.value, vignette_url: f.vignette_url.value,
         vente_debut: versIso(f.vente_debut.value), vente_fin: versIso(f.vente_fin.value),
         don_propose: f.don_propose.checked, don_suggere_centimes: f.don_propose.checked && nombre(f.don_suggere.value) ? Math.round(nombre(f.don_suggere.value) * 100) : null,
@@ -792,7 +794,7 @@
       '<div class="ba-barre ba-p-barre"><div class="field ba-p-cherche"><label for="ba-p-q">Rechercher</label><input type="search" id="ba-p-q" autocomplete="off" placeholder="Nom, payeur ou n° de commande"></div>' +
       '<div class="field"><label for="ba-p-filtre">Afficher</label><select id="ba-p-filtre">' + FILTRES.map(([v, l]) => '<option value="' + v + '">' + l + " (" + n(v) + ")</option>").join("") + "</select></div></div>" +
       '<p class="ba-p-compte" id="ba-p-compte" role="status"></p>' +
-      '<div class="ba-g-cadre" tabindex="0" role="region" aria-label="Participants"><table class="ba-grille ba-participants"><thead><tr><th scope="col">Participant</th><th scope="col">Entré</th><th scope="col">Tarif</th><th scope="col">Commande</th></tr></thead><tbody id="ba-p-corps"></tbody></table></div>';
+      '<div class="ba-g-cadre" tabindex="0" role="region" aria-label="Participants"><table class="ba-grille ba-participants"><thead><tr><th scope="col">Participant</th><th scope="col">Entré</th><th scope="col">Tarif</th><th scope="col">Commande</th><th scope="col">Billet</th></tr></thead><tbody id="ba-p-corps"></tbody></table></div>';
     const plat = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     const entree = p => (["annule", "rembourse"].includes(p.etat) ? '<span class="ba-etat archive">Annulé</span>'
       : p.entre_le ? esc(dateFmt.format(new Date(p.entre_le))) + (p.entre_par ? '<span class="ba-meta">par ' + esc(p.entre_par) + "</span>" : "")
@@ -802,9 +804,19 @@
       const l = r.participants.filter(garde[f]).filter(p => !q || [p.prenom + " " + p.nom, p.nom + " " + p.prenom, p.payeur].some(x => plat(x).includes(q)) || String(p.numero) === q);
       $("ba-p-compte").textContent = l.length > 1 ? l.length + " participants" : l.length + " participant";
       $("ba-p-corps").innerHTML = l.length ? l.map(p => '<tr><th scope="row">' + esc(p.prenom + " " + p.nom) + "</th><td>" + entree(p) + "</td><td>" + esc([p.formule, p.tarif].filter(Boolean).join(" · ")) + "</td>" +
-        "<td>" + esc(p.numero) + '<span class="ba-meta">' + esc(p.payeur) + "</span></td></tr>").join("")
-        : '<tr><td colspan="4">Aucun participant.</td></tr>';
+        "<td>" + esc(p.numero) + '<span class="ba-meta">' + esc(p.payeur) + "</span></td>" +
+        "<td>" + (["valide", "hors_ligne"].includes(p.etat) ? '<button type="button" class="btn btn-ghost ba-pdf" data-pdf="' + esc(p.id) + '" aria-label="' + esc("Billet PDF de " + p.prenom + " " + p.nom) + '">PDF</button>' : '<span class="ba-meta">—</span>') + "</td></tr>").join("")
+        : '<tr><td colspan="5">Aucun participant.</td></tr>';
     };
+    // Billet PDF A4 du participant, généré à la volée (billet-pdf.js)
+    $("ba-p-corps").addEventListener("click", async e => {
+      const bt = e.target.closest("[data-pdf]");
+      if (!bt || bt.disabled) return;
+      bt.disabled = true; bt.textContent = "…";
+      try { await window.billetPdf.telecharger(await bapi.adminBillet(bt.dataset.pdf)); }
+      catch (err) { toast(erreur(err)); }
+      finally { bt.disabled = false; bt.textContent = "PDF"; }
+    });
     $("ba-p-q").addEventListener("input", dessiner);
     $("ba-p-filtre").addEventListener("change", dessiner);
     dessiner();

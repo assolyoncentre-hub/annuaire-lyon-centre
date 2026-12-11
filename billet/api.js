@@ -69,6 +69,8 @@ window.makeBilletApi = function () {
     // Administrateurs de l'événement (application Entrées) : lecture (emails vide) ou remplacement de la liste
     adminAdministrateurs: (billetterie, emails = null) => sbRpc("billet_admin_administrateurs", { p_billetterie: billetterie, p_emails: emails }),
     adminParticipants: billetterie => sbRpc("billet_admin_participants", { p_billetterie: billetterie }),
+    // Billet PDF d'un participant : données pour le dessiner (billet payé ou ajouté à la main)
+    adminBillet: participant => sbRpc("billet_admin_billet", { p_participant: participant }),
 
     // ——— Application Entrées (contrôle des entrées, …/entrees/) ———
     // Organisateur : connexion Google (même session que l'annuaire, même site)
