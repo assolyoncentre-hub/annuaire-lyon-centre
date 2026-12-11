@@ -70,11 +70,12 @@ module.exports = {
     { id: "c1", billetterie_id: "b1", etat: "validee", code_promo_id: "k1" },
     { id: "c2", billetterie_id: "b4", etat: "validee" },
   ],
+  // Codes fixes : les QR de démo restent les mêmes d'un navigateur à l'autre
   participants: [
-    { id: "p1", commande_id: "c1", tarif_id: "t2", etat: "valide" },
-    { id: "p2", commande_id: "c1", tarif_id: "t1", etat: "valide" },
-    { id: "p3", commande_id: "c2", tarif_id: "t6", etat: "valide" },
-    { id: "p4", commande_id: "c2", tarif_id: "t6", etat: "valide" },
+    { id: "p1", commande_id: "c1", tarif_id: "t2", etat: "valide", code_qr: "d3e0c0de000000000000000000000000c001", code_court: "DEMQ2AAA" },
+    { id: "p2", commande_id: "c1", tarif_id: "t1", etat: "valide", code_qr: "d3e0c0de000000000000000000000000c002", code_court: "DEMQ2BBB" },
+    { id: "p3", commande_id: "c2", tarif_id: "t6", etat: "valide", code_qr: "d3e0c0de000000000000000000000000c003", code_court: "DEMQ2CCC" },
+    { id: "p4", commande_id: "c2", tarif_id: "t6", etat: "valide", code_qr: "d3e0c0de000000000000000000000000c004", code_court: "DEMQ2DDD" },
   ],
   options_choisies: [{ participant_id: "p2", option_id: "o1", montant_centimes: 300 }],
   reponses: [],
