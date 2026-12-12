@@ -1,5 +1,5 @@
 // [module billet] Page publique : ?e=<slug> (et &k=<jeton> pour un lien privé) affiche l'événement, ses tarifs et le
-// parcours d'achat (choix des billets, ou formule, tarifs, options et panier quand la billetterie a des formules, participants, options, questions, payeur, puis don, code promo et récapitulatif) ;
+// parcours d'achat (choix des billets, ou formule, tarifs, options et panier quand la billetterie a des formules, participants, options, questions, payeur, puis don, récapitulatif et code promo) ;
 // ?c=<jeton de commande> affiche une commande (lien secret de l'acheteur).
 // Each step has its own address (#billets, #options, #coordonnees, #recapitulatif); the basket is kept in sessionStorage.
 // Les montants affichés ici ne sont qu'une estimation : la base recalcule tout (billet_commander).
@@ -447,7 +447,7 @@
     return '<div class="field' + (l ? " " + l : "") + '" data-question="' + esc(x.id) + '" data-options="' + esc(x.option_ids.join(" ")) + '" data-tarif="' + (x.tarif_ids.length ? "1" : "") + '">' + label + input + "</div>";
   }
 
-  // Étape 2 : participants, payeur, puis don, code promo et récapitulatif
+  // Étape 2 : participants, payeur, puis don, récapitulatif et code promo
   // Basket with an options step: each ticket's options are already chosen
   const optionsFigees = () => parFormules() && !formulesSimples();
 
@@ -481,16 +481,16 @@
           qs.map(x => champQuestion(i, x)).join("") + "</div></fieldset>";
       }).join("") +
       '</div><div class="bt-pas" id="bt-etape-recap" hidden>' +
-      // Donation first (one choice among cards, none by default, free amount in its own field), then the promo code and the summary
+      // Donation first (one choice among cards, none by default, free amount in its own field), then the summary and the promo code below it (no card)
       (ev.don_propose ? '<fieldset class="bt-dons"><legend>Soutenir la paroisse</legend><div class="bt-bloc"><div class="bt-dons-choix">' +
         donsProposes().map(([v, l], k) =>
           '<label class="bt-don-choix' + (k ? "" : " bt-don-aucun") + (Number(v) === ev.don_suggere_centimes ? " bt-don-suggere" : "") + '"><input type="radio" name="bt-don-choix" value="' + v + '"' + (k ? "" : " checked") + ">" +
           "<span>" + l + "</span>" + (Number(v) === ev.don_suggere_centimes ? '<span class="bt-don-badge">Suggéré</span>' : "") + "</label>").join("") + "</div>" +
         champ("bt-don", "Montant du don (€)", 'type="number" min="1" max="10000" step="1" inputmode="decimal"', "", "l-nombre") + "</div></fieldset>" : "") +
-      (ev.codes_promo ? '<fieldset><legend>Code promo</legend><div class="bt-bloc"><div class="field l-code"><label for="bt-code">Code <span class="opt">(facultatif)</span></label>' +
+      '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre" tabindex="-1">Récapitulatif</h2><ul id="bt-recap-lignes"></ul><p class="bt-total"><span>Total</span><strong id="bt-total"></strong></p></section>' +
+      (ev.codes_promo ? '<fieldset class="bt-code-promo"><legend>Code promo</legend><div><div class="field l-code"><label for="bt-code">Code <span class="opt">(facultatif)</span></label>' +
         '<div class="ba-diffusion"><input id="bt-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" value="' + esc(code?.code || "") + '"><button type="button" class="btn btn-ghost" id="bt-code-appliquer">Appliquer</button></div>' +
         '<span class="aide" id="bt-code-etat" role="status"></span></div></div></fieldset>' : "") +
-      '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre" tabindex="-1">Récapitulatif</h2><ul id="bt-recap-lignes"></ul><p class="bt-total"><span>Total</span><strong id="bt-total"></strong></p></section>' +
       "</div>" +
       '<div class="ba-actions bt-barre"><button type="button" class="btn btn-ghost" id="bt-precedent" hidden>← Précédent</button><span class="esp"></span>' +
       '<button type="submit" class="btn btn-primary" id="bt-valider">Suivant</button></div>' +
@@ -561,20 +561,23 @@
   }
   function recap() {
     const c = lire();
-    const lignes = []; let total = 0;
+    const lignes = []; let total = 0, reduction = 0;
     billets().forEach(({ t }, i) => {
       const p = c.participants[i];
       const base = t.type === "fixe" ? t.montant_centimes : t.type === "gratuit" ? 0 : Math.max(p.montant_centimes || 0, 0);
       const r = code && (!code.tarif_ids.length || code.tarif_ids.includes(t.id)) ? Math.min(base, code.reduction_type === "pourcent" ? Math.round(base * code.valeur / 100) : code.valeur) : 0;
       const opts = optionsDe(t).filter(o => o.obligatoire || p.options.includes(o.id));
-      const montant = base - r + opts.reduce((a, o) => a + o.prix_centimes, 0);
-      total += montant;
+      // Each ticket at its full price; the promo code has its own line below
+      const montant = base + opts.reduce((a, o) => a + o.prix_centimes, 0);
+      total += montant - r; reduction += r;
       // Participant first (first name, last name, in bold), then formule and tarif
       const qui = [p.prenom, p.nom].filter(Boolean).join(" ");
       lignes.push('<li><span>' + (qui ? '<strong class="bt-recap-qui">' + esc(qui) + "</strong> : " : "") + esc(nomComplet(t)) +
         (opts.length ? '<span class="bt-tarif-desc">+ ' + opts.map(nomOption).join(", ") + "</span>" : "") +
-        (r ? '<span class="bt-tarif-desc">Code ' + esc(code.code) + " : −" + esc(euros(r)) + "</span>" : "") + "</span><span>" + esc(euros(montant)) + "</span></li>");
+        "</span><span>" + esc(euros(montant)) + "</span></li>");
     });
+    if (code) lignes.push('<li class="bt-recap-code"><span>Code promo ' + esc(code.code) + '<span class="bt-tarif-desc">' + esc(reductionTexte(code)) + "</span></span><span>" +
+      (reduction ? "−" + esc(euros(reduction)) : "0 €") + "</span></li>");
     if (c.don_centimes > 0) { total += c.don_centimes; lignes.push("<li><span>Don à la paroisse</span><span>" + esc(euros(c.don_centimes)) + "</span></li>"); }
     $("bt-recap-lignes").innerHTML = lignes.join("");
     $("bt-total").textContent = euros(total);

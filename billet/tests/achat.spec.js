@@ -62,10 +62,11 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   // Next step: summary, then the donation just below, before paying
   await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page.locator("#bt-recap-titre")).toBeFocused();
-  // Donation cards first, then the promo code, then the summary
+  // Donation cards first, then the summary, then the promo code (no white card)
   const [yDons, yCode, yRecap] = await Promise.all([".bt-dons", "#bt-code", ".bt-recap"].map(sel => page.locator(sel).evaluate(e => e.getBoundingClientRect().top)));
-  expect(yDons).toBeLessThan(yCode);
-  expect(yCode).toBeLessThan(yRecap);
+  expect(yDons).toBeLessThan(yRecap);
+  expect(yRecap).toBeLessThan(yCode);
+  expect(await page.locator(".bt-code-promo > div").evaluate(e => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
   await page.locator("#bt-code").fill("faux");
   await page.getByRole("button", { name: "Appliquer" }).click();
   await expect(page.locator("#bt-code-etat")).toHaveText("Ce code n'est pas valable.");
@@ -76,7 +77,12 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await expect(page.locator("#bt-total")).toHaveText("35 €");
 
   await expect(page.locator("#bt-p0-prenom")).toBeHidden();
-  await expect(page.locator("#bt-recap-lignes li")).toHaveCount(3);
+  // Tickets at their full price, then one line for the promo code: 15 + 12 + 20 − 12
+  await expect(page.locator("#bt-recap-lignes li")).toHaveCount(4);
+  await expect(page.locator("#bt-recap-lignes li").nth(0)).toContainText("15 €");
+  await expect(page.locator("#bt-recap-lignes li").nth(1)).toContainText("12 €");
+  await expect(page.locator("#bt-recap-lignes li").nth(3)).toHaveText(/^Code promo CHORALE.*−50\s%\ssur Adulte.*−12\s€$/);
+  await expect(page.locator("#bt-recap-lignes")).not.toContainText("Code CHORALE :");
   // Each line: participant first (in bold), then the tarif
   await expect(page.locator("#bt-recap-lignes li").nth(1)).toContainText(/^Paul Martin : Adulte/);
   await expect(page.locator("#bt-recap-lignes li").nth(1).locator("strong")).toHaveText("Paul Martin");
