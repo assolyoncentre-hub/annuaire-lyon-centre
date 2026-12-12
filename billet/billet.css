@@ -80,6 +80,15 @@ a { color: var(--brand); }
 .ba-barre-haut { position: sticky; top: 0; z-index: 5; margin: -24px -16px 16px; padding: 12px 16px; background: rgba(244, 247, 251, .96);
   border-bottom: 1px solid var(--border); box-shadow: 0 6px 16px rgba(11, 27, 43, .06); justify-content: flex-start; gap: 8px; }
 .ba-barre-haut .esp { flex: 1; }
+.ba-barre-nom { display: none; }
+.ba-integre .ba-barre-nom { display: block; min-width: 0; margin: 0 8px 0 4px; overflow: hidden; color: var(--text);
+  font: 700 22px/1.2 Phudu, Montserrat, sans-serif; white-space: nowrap; text-overflow: ellipsis; }
+/* Téléphone : le nom occupe la ligne de la flèche ; « Voir la page » (en icône) passe à la ligne avec les boutons */
+@media (max-width: 860px) {
+  .ba-integre .ba-barre-nom { flex: 1 1 calc(100% - 64px); margin-right: 0; font-size: 19px; }
+  .ba-integre #ba-voir { padding-left: 11px; padding-right: 11px; }
+  .ba-integre .ba-voir-texte { display: none; }
+}
 .ba-barre-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 10px 16px; border: 0; border-radius: 6px;
   background: #000; color: #fff; font: 600 14px/1.2 Montserrat, sans-serif; text-decoration: none; cursor: pointer; }
@@ -175,9 +184,10 @@ a { color: var(--brand); }
 [hidden] { display: none !important; }
 
 /* Back-office, étape 2 : onglets de la billetterie, catalogue (tarifs, options, questions, codes promo) */
-.ba-onglets { display: flex; gap: 28px; margin: 0 0 20px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+/* Ligne grise en ombre intérieure (et non en bordure sous laquelle déborde le soulignement) : rien ne dépasse, pas de barre de défilement verticale */
+.ba-onglets { display: flex; gap: 28px; margin: 0 0 20px; box-shadow: inset 0 -1px var(--border); overflow-x: auto; overflow-y: hidden; }
 /* Texte centré à 20 px du haut, comme celui des boutons de 40 px du menu de gauche (11,6 + 16,8 / 2) */
-.ba-onglets a { flex: none; padding: 11.6px 2px 10.4px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--muted);
+.ba-onglets a { flex: none; padding: 11.6px 2px 10.4px; border-bottom: 3px solid transparent; color: var(--muted);
   font: 600 14px/1.2 Montserrat, sans-serif; text-decoration: none; }
 .ba-onglets a[aria-current="page"] { color: var(--text); border-bottom-color: var(--brand); }
 .ba-onglets a:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }

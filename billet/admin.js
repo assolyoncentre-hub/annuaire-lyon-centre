@@ -290,7 +290,7 @@
       finally { if ($("ba-enregistrer") && (modifie || nouvelle)) $("ba-enregistrer").disabled = false; }
     });
   }
-  // Barre du haut et onglets d'une billetterie (étapes 1, 2 et 3), fixe au défilement. À droite, dans tous les onglets :
+  // Barre du haut et onglets d'une billetterie (étapes 1, 2 et 3), fixe au défilement : retour, nom (dans l'annuaire), voir la page. À droite, dans tous les onglets :
   // Annuler puis Enregistrer (bouton principal, le plus à droite), actifs dès qu'une modification attend ; avant eux, actions
   // (fiche : Supprimer). Création : « Créer la billetterie », toujours actif, et Annuler revient à la liste.
   function entete(b, onglet, actions = "") {
@@ -299,7 +299,9 @@
     // Participants (read only): no Cancel / Save
     if (onglet !== "participants") actions += '<button type="button" class="btn btn-ghost" id="ba-annuler"' + (nouvelle ? ' data-toujours="1"' : " disabled") + ">Annuler</button>" +
       '<button type="button" class="btn btn-primary" id="ba-enregistrer"' + (nouvelle ? ' data-toujours="1"' : " disabled") + ">" + (nouvelle ? "Créer la billetterie" : "Enregistrer") + "</button>";
-    return '<div class="ba-barre ba-barre-haut"><a class="btn btn-ghost ba-btn-icone" href="#" aria-label="Toutes les billetteries" title="Toutes les billetteries">' + billetIcones.svg("arrow-left") + "</a>" + (b.id && b.etat !== "brouillon" ? '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lienPublic(b)) + '">' + billetIcones.svg("globe") + "Voir la page</a>" : "") +
+    return '<div class="ba-barre ba-barre-haut"><a class="btn btn-ghost ba-btn-icone" href="#" aria-label="Toutes les billetteries" title="Toutes les billetteries">' + billetIcones.svg("arrow-left") + "</a>" +
+      // Event name, shown only inside the annuaire's Billetterie tab (the back-office banner, which carries it, is hidden there)
+      '<span class="ba-barre-nom">' + esc(nouvelle ? "Nouvelle billetterie" : b.nom) + "</span>" + (b.id && b.etat !== "brouillon" ? '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lienPublic(b)) + '" aria-label="Voir la page" title="Voir la page">' + billetIcones.svg("globe") + '<span class="ba-voir-texte">Voir la page</span></a>' : "") +
       '<span class="ba-barre-actions">' + actions + "</span>" + "</div>" +
       (onglet ? menu(b, onglet) : "");
   }
