@@ -669,7 +669,9 @@
     $("bt-main").innerHTML = '<section class="bt-carte bt-confirmation" id="bt-confirmation"><h2>' + esc(titre) + "</h2><p>" + esc(texte) + "</p>" +
       (c.etat === "validee" && c.billetterie.message_remerciement ? '<p class="bt-description">' + esc(c.billetterie.message_remerciement) + "</p>" : "") +
       (alerte ? '<p class="ba-erreur" id="bt-alerte" role="alert">' + esc(alerte) + "</p>" : "") +
-      (c.etat === "en_attente" ? '<p class="ba-actions"><button type="button" class="btn btn-primary" id="bt-payer">Payer ' + esc(euros(c.total_centimes)) + " par carte</button></p>" : "") + "</section>" +
+      // Pending: pay, or « Vider la commande » (cancelled, seats freed, back to the event's first page)
+      (c.etat === "en_attente" ? '<p class="ba-actions"><button type="button" class="btn btn-ghost" id="bt-vider">Vider la commande</button><span class="esp"></span>' +
+        '<button type="button" class="btn btn-primary" id="bt-payer">Payer ' + esc(euros(c.total_centimes)) + " par carte</button></p>" : "") + "</section>" +
       billetsQr(c) +
       '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre">Récapitulatif</h2><ul>' +
       c.participants.map(p => "<li><span>" + esc((p.formule ? p.formule + " · " : "") + p.tarif) + " · " + esc(p.prenom + " " + p.nom) + (p.options.length ? '<span class="bt-tarif-desc">+ ' + p.options.map(esc).join(", ") + "</span>" : "") +
@@ -679,6 +681,18 @@
       (c.reduction_centimes ? '<p class="bt-tarif-desc">Dont réduction : ' + esc(euros(c.reduction_centimes)) + "</p>" : "") + "</section>" +
       '<p><a href="./?e=' + encodeURIComponent(c.billetterie.slug) + '">Retour à l\'événement</a></p>';
     $("bt-payer")?.addEventListener("click", async ev2 => { ev2.target.disabled = true; await payer(jc); });
+    $("bt-vider")?.addEventListener("click", async ev2 => {
+      ev2.target.disabled = true;
+      try {
+        const r = (await bapi.viderCommande(jc))?.resultat;
+        // Paid in the meantime: the order is confirmed, not emptied
+        if (r?.etat === "validee") return await afficherCommande(jc, true);
+        quantites = {}; code = null; panier = []; saisie = {};
+        // Everything kept for this event in the browser (choice, basket, what was typed) is cleared
+        try { Object.keys(sessionStorage).filter(k => k.startsWith("billet:" + c.billetterie.slug + ":")).forEach(k => sessionStorage.removeItem(k)); } catch { /* private mode */ }
+        location.assign(location.pathname + "?e=" + encodeURIComponent(c.billetterie.slug));
+      } catch (e) { await afficherCommande(jc, false, erreurTexte(e)); }
+    });
     $("bt-imprimer")?.addEventListener("click", () => window.print());
     window.scrollTo(0, 0);
   }

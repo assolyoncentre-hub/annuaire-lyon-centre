@@ -261,6 +261,43 @@ test("paiement abandonné : la commande attend, le bouton relance le paiement", 
   await expect(page).toHaveURL(/checkout\.stripe\.com\/c\/pay\/cs_simule_2$/);
 });
 
+test("« Vider la commande » : la commande en attente est annulée, places libérées, retour à la première page vide @mobile", async ({ ouvrir, page }) => {
+  const { data } = require("./helpers");
+  await ouvrir("?c=" + JETON, { data: avecCommande(data) });
+  // A choice kept in the browser for this event (another visit): cleared too
+  await page.evaluate(() => sessionStorage.setItem("billet:concert-de-noel:", JSON.stringify({ quantites: { t1: 3 } })));
+  // The fake server's state is reset on each page load: what it ends with is kept aside
+  await page.evaluate(() => {
+    const api = window.__billetApi, f = api.viderCommande;
+    api.viderCommande = async j => {
+      const r = await f.call(api, j), S = window.__billetS, c = S.commandes.find(x => x.jeton === j);
+      sessionStorage.setItem("test:fin", JSON.stringify({ commande: c.etat, participants: S.participants.filter(x => x.commande_id === c.id).map(x => x.etat),
+        paiements: S.paiements.filter(x => x.commande_id === c.id).map(x => x.etat) }));
+      return r;
+    };
+  });
+  // Secondary button, on the left; « Payer » stays the main one, on the right
+  const vider = page.getByRole("button", { name: "Vider la commande" });
+  await expect(vider).toHaveClass(/btn-ghost/);
+  expect((await vider.boundingBox()).x).toBeLessThan((await page.locator("#bt-payer").boundingBox()).x);
+  expect(await audit(page)).toEqual([]);
+  await vider.click();
+  await expect(page).toHaveURL(/\?e=concert-de-noel$/);
+  await expect(page.locator("#bt-tarifs")).toBeVisible();
+  expect(JSON.parse(await page.evaluate(() => sessionStorage.getItem("test:fin")))).toEqual({ commande: "annulee", participants: ["annule", "annule"], paiements: ["refuse"] });
+  // The event page starts again from an empty choice (the 3 tickets kept before are gone)
+  expect(JSON.parse(await page.evaluate(() => sessionStorage.getItem("billet:concert-de-noel:")) || "{}").quantites || {}).toEqual({});
+  await expect(page.getByLabel("Nombre de billets « Adulte »")).toHaveText("0");
+});
+
+test("« Vider la commande » d'une commande payée entre-temps : elle est confirmée, pas vidée", async ({ ouvrir, page }) => {
+  const { data } = require("./helpers");
+  await ouvrir("?c=" + JETON, { data: avecCommande(data, { payee: true }) });
+  await page.getByRole("button", { name: "Vider la commande" }).click();
+  await expect(page.locator("#bt-confirmation h2")).toHaveText("Merci, c'est confirmé !");
+  await expect(page).toHaveURL(/\?c=/);
+});
+
 test("réservation expirée : plus de paiement possible", async ({ ouvrir, page }) => {
   const { data } = require("./helpers");
   await ouvrir("?c=" + JETON, { data: avecCommande(data, { expire: -5 }) });

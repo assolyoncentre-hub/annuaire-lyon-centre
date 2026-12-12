@@ -469,6 +469,22 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       }
       return { resultat: { numero: c.numero, etat: c.etat } };
     },
+    // Comme l'action « annuler » de billet-paiement puis billet_commande_annuler : une session « payée » confirme la
+    // commande ; les autres sessions en attente sont fermées ; la commande non payée passe à « annulée »
+    async viderCommande(jeton) {
+      log("viderCommande", jeton);
+      const c = S.commandes.find(x => x.jeton === jeton);
+      if (!c) throw new Error("Commande introuvable.");
+      const r = await this.verifierPaiement(jeton);
+      if (r.resultat) return r;
+      S.paiements.filter(x => x.commande_id === c.id && x.etat === "en_attente").forEach(x => { x.etat = "refuse"; });
+      if (c.etat === "validee") throw new Error("Cette commande est déjà payée.");
+      if (["en_attente", "expiree"].includes(c.etat)) {
+        S.participants.filter(x => x.commande_id === c.id && x.etat === "en_attente").forEach(x => { x.etat = "annule"; });
+        Object.assign(c, { etat: "annulee", expire_le: null });
+      }
+      return { resultat: { numero: c.numero, etat: c.etat } };
+    },
     // Comme billet_commande : la commande vue par son acheteur (lien secret)
     async commande(jeton) {
       log("commande", jeton);

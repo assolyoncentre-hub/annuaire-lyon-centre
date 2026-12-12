@@ -3,6 +3,9 @@
 // l'acheteur n'a pas de compte, il est reconnu par le lien secret de sa commande.
 //   POST { action: "ouvrir", jeton, retour }   → { url } de la page Stripe (le montant vient de la base, jamais de la page)
 //   POST { action: "verifier", jeton }         → { etat } après vérification auprès de Stripe (retour de la page Stripe)
+//   POST { action: "annuler", jeton }          → { resultat: { etat } } : « Vider la commande » (non payée) ; les pages
+//                                                Stripe encore ouvertes sont fermées d'abord, une session déjà payée
+//                                                confirme la commande au lieu de l'annuler
 //   POST de Stripe (en-tête Stripe-Signature)  → webhook : checkout.session.completed / async_payment_succeeded / expired
 // Secrets (Supabase, Edge Functions, Secrets ; jamais dans le code) : BILLET_STRIPE_SECRET_KEY (sk_test_… puis sk_live_…),
 // BILLET_STRIPE_WEBHOOK_SECRET (whsec_…, facultatif : sans lui, la commande est confirmée au retour de la page Stripe).
@@ -92,6 +95,20 @@ async function verifier(jeton: string) {
   return null;
 }
 
+// « Vider la commande » : chaque session Stripe en attente est relue ; payée, elle confirme la commande (qui n'est alors
+// pas annulée) ; encore ouverte, elle est fermée (expire) puis notée abandonnée. La commande est ensuite annulée.
+async function annuler(jeton: string) {
+  const sessions: string[] = await rpc("billet_paiement_sessions", { p_jeton: jeton }) || [];
+  for (const id of sessions) {
+    let s = await stripe("GET", "/checkout/sessions/" + encodeURIComponent(id));
+    if (s.status === "open") s = await stripe("POST", "/checkout/sessions/" + encodeURIComponent(id) + "/expire");
+    const r = await traiter(s);
+    if (r) return r;
+    if (s.status !== "expired") throw Object.assign(new Error("Un paiement est en cours pour cette commande."), { metier: true });
+  }
+  return rpc("billet_commande_annuler", { p_jeton: jeton });
+}
+
 // Signature Stripe : en-tête « t=…,v1=… », HMAC SHA-256 de « t.corps » avec le secret du webhook, 5 minutes au plus
 async function signatureValable(corps: string, entete: string, secret: string) {
   const parts = Object.fromEntries(entete.split(",").map(p => p.split("=", 2))) as Record<string, string>;
@@ -120,6 +137,7 @@ Deno.serve(async req => {
     if (typeof jeton !== "string" || jeton.length < 32) return json({ error: "Commande introuvable." }, 404);
     if (action === "ouvrir") return json(await ouvrir(jeton, String(retour || "")));
     if (action === "verifier") return json({ resultat: await verifier(jeton) });
+    if (action === "annuler") return json({ resultat: await annuler(jeton) });
     return json({ error: "Action inconnue." }, 400);
   } catch (e) {
     const err = e as { message: string; metier?: boolean; cles?: boolean };

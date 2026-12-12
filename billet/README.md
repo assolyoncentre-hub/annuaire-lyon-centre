@@ -25,7 +25,8 @@ Tout le module est identifiable et peut être retiré sans toucher au reste de l
 - **Base** : tables dans le schéma `billet` ; fonctions appelables (RPC) dans `public`, toutes nommées `billet_*` ;
   pas de colonne ajoutée aux tables de l'annuaire (les gestionnaires sont dans `billet.gestionnaires`).
 - **Fonctions Edge** : nommées `billet-*`, source dans `edge/<nom>/index.ts`. Secrets : `BILLET_*`.
-  - `billet-paiement` (verify_jwt désactivé) : paiement Stripe Checkout (`ouvrir`, `verifier`) et webhook Stripe.
+  - `billet-paiement` (verify_jwt désactivé) : paiement Stripe Checkout (`ouvrir`, `verifier`, `annuler` : « Vider la commande », qui ferme d'abord les pages
+    Stripe encore ouvertes) et webhook Stripe.
     Secrets : `BILLET_STRIPE_SECRET_KEY` (clé secrète, `sk_test_…` puis `sk_live_…`), `BILLET_STRIPE_WEBHOOK_SECRET`
     (`whsec_…`, facultatif ; webhook Stripe vers `…/functions/v1/billet-paiement`, événements `checkout.session.completed`,
     `checkout.session.async_payment_succeeded`, `checkout.session.expired`). Sans webhook, la commande est confirmée au
@@ -78,6 +79,7 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 
 24. `24_billet_billet_pdf.sql` → `billet_billet_pdf` (billet PDF A4 : colonne facultative `billetteries.infos_pratiques` (2 000 caractères, champ « Informations pratiques » de l'onglet Paramètres), `billet_admin_enregistrer` reprise de la base avec ce seul ajout, `billet_admin_billet` (données du billet d'un participant, pour ceux qui gèrent la billetterie, billet payé ou ajouté à la main)) — appliquée le 11 décembre 2026.
 25. `25_billet_banniere_video.sql` → `billet_banniere_video` (bannière en vidéo : colonne `billetteries.banniere_video_url`, espace de stockage public `billet-videos` (MP4 ou WebM, 50 Mo au plus, plafond de l'offre gratuite de Supabase ; même règle de dépôt que les photos, `billet_image_autorisee`), `billet_admin_enregistrer` et `billet_evenement` reprises de la base avec ce seul ajout) — appliquée le 12 décembre 2026.
+26. `26_billet_commande_vider.sql` → `billet_commande_vider` (« Vider la commande » sur l'écran « Commande en attente de paiement » : `billet_commande_annuler(jeton)`, réservée à la fonction Edge `billet-paiement` (action `annuler`, à redéployer), qui ferme d'abord les sessions Stripe ouvertes ; la commande non payée passe à « annulée », ses places et son code promo sont libérés) — à appliquer.
 
 ### Billet PDF
 

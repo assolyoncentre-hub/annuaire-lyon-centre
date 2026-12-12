@@ -45,6 +45,8 @@ window.makeBilletApi = function () {
     payer: jeton => edge("billet-paiement", { action: "ouvrir", jeton, retour: location.href }),
     // Au retour de la page Stripe : confirme la commande si Stripe dit qu'elle est payée
     verifierPaiement: jeton => edge("billet-paiement", { action: "verifier", jeton }),
+    // « Vider la commande » (non payée) : pages Stripe ouvertes fermées, puis commande annulée ; { resultat: { etat } }
+    viderCommande: jeton => edge("billet-paiement", { action: "annuler", jeton }),
     // Back-office
     async moi() { const s = (await (await getSb()).auth.getSession()).data.session; return s ? s.user.email : null; },
     monDroit: () => sbRpc("billet_mon_droit"),
