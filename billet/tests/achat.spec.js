@@ -185,6 +185,12 @@ test("tarif « Ne pas demander nom et prénom » : ni nom ni question, options g
   await expect(b1.locator("legend").first()).toHaveText("Billet 1 · Adulte");
   await expect(b1.locator(".bt-sans-nom")).toHaveText("Nous nous chargeons d'offrir cette place. Merci\u00a0!");
   await expect(b1.locator("input[type=text], input:not([type])")).toHaveCount(0);
+  // The sentence is vertically centered in its card (no options here: alone in the card)
+  const b2 = page.locator('.bt-billet[data-i="0"] .bt-bloc');
+  await b1.getByLabel(/Vin chaud/).evaluate(e => e.closest(".ba-cases").setAttribute("hidden", ""));
+  const [bloc, texte] = await Promise.all([b2.boundingBox(), b1.locator(".bt-sans-nom").boundingBox()]);
+  expect(Math.abs((texte.y - bloc.y) - (bloc.y + bloc.height - texte.y - texte.height))).toBeLessThanOrEqual(1);
+  await b1.locator(".ba-cases").evaluate(e => e.removeAttribute("hidden"));
   await b1.getByLabel(/Vin chaud/).check();
   await expect(b1.locator("[data-question]")).toHaveCount(0);
   // The payer's names go to the first ticket that has names (ticket 2)
