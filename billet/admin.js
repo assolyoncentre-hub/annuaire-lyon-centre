@@ -290,8 +290,12 @@
   // et 3) : retour, nom (dans l'annuaire). À droite, dans les onglets qui modifient : Annuler puis Enregistrer (bouton
   // principal, le plus à droite), actifs dès qu'une modification attend ; avant eux, actions (fiche : Supprimer).
   // Création : « Créer la billetterie », toujours actif, et Annuler revient à la liste.
+  // Settings tabs stick right under the bar, whose height changes (phone: two rows): kept in --ba-barre-h
+  const hauteurBarre = new ResizeObserver(([e]) => document.documentElement.style.setProperty("--ba-barre-h", e.target.offsetHeight + "px"));
+  function suivreBarre() { hauteurBarre.disconnect(); const x = document.querySelector(".ba-barre-haut"); if (x) hauteurBarre.observe(x); }
   function entete(b, onglet, actions = "") {
     sauver = null; zoneSuivie = null; marquer(false);
+    requestAnimationFrame(suivreBarre);
     const nouvelle = !b.id;
     // Participants and Diffuser (read only): no Cancel / Save
     if (!["participants", "diffuser"].includes(onglet)) actions += '<button type="button" class="btn btn-ghost" id="ba-annuler"' + (nouvelle ? ' data-toujours="1"' : " disabled") + ">Annuler</button>" +

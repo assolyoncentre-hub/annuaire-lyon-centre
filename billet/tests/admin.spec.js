@@ -270,6 +270,9 @@ test("menu d'une billetterie : Réglages (étapes 1, 2, 3), Participants, Check-
   expect(Math.abs(barre.x + 16 - m.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(barre.x + barre.width - 16 - (onglets.x + onglets.width))).toBeLessThanOrEqual(1);
   expect(barre.y + barre.height).toBeLessThanOrEqual(Math.min(onglets.y, m.y));
+  // Settings tabs stay right under the bar while scrolling
+  await page.mouse.wheel(0, 1500);
+  await expect.poll(async () => Math.round((await page.locator(".ba-onglets").boundingBox()).y)).toBe(Math.round((await page.locator(".ba-barre-haut").boundingBox()).height));
   await expect(page.locator(".ba-menu a[aria-current]")).toHaveText("Réglages");
   await expect(page.locator(".ba-onglets a")).toHaveText(["1. La billetterie", "2. Dates, tarifs et options", "3. Jauges et limites"]);
   await expect(page.locator('.ba-onglets a[aria-current="page"]')).toHaveText("2. Dates, tarifs et options");
