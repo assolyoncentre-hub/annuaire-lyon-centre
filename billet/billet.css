@@ -77,7 +77,7 @@ a { color: var(--brand); }
 .ba-barre h2 { margin: 0; }
 .ba-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Barre du haut d'une billetterie (retour, voir la page, boutons de la fiche) : reste visible au défilement */
-.ba-barre-haut { position: sticky; top: 0; z-index: 5; margin: -24px -16px 16px; padding: 12px 16px; background: rgba(244, 247, 251, .96);
+.ba-barre-haut { position: sticky; top: 0; z-index: 5; margin: -24px -16px 16px; padding: 12px 16px; background: var(--bg);
   border-bottom: 1px solid var(--border); box-shadow: 0 6px 16px rgba(11, 27, 43, .06); justify-content: flex-start; gap: 8px; }
 .ba-barre-haut .esp { flex: 1; }
 .ba-barre-nom { display: none; }
