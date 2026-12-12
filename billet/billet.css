@@ -49,7 +49,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "DM
 h1 { margin: 6px 0 8px; font: 700 clamp(34px, 7vw, 60px)/1 Phudu, Montserrat, sans-serif; text-transform: uppercase; letter-spacing: .01em; overflow-wrap: anywhere; }
 .sub { margin: 0; font-weight: 500; }
 main.wrap { padding-top: 24px; padding-bottom: 48px; }
-h2 { margin: 28px 0 12px; font: 700 13px/1 Montserrat, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--page); }
+h2 { margin: 28px 0 10px; font: 700 13px/1.3 Montserrat, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--page); }
 .bt-carte { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
 /* Thème : grand titre sous la bannière, sans carte, sur chaque étape */
 .bt-theme { margin: 0 0 20px; color: var(--text); font: 700 28px/1.2 Phudu, Montserrat, sans-serif; letter-spacing: 0; text-transform: none; white-space: pre-line; }
@@ -82,7 +82,7 @@ a { color: var(--brand); }
 .ba-integre .hero { display: none; }
 /* Contenu ferré à gauche, aligné sur le titre et les onglets de l'annuaire (.wrap de 1120 px centrée de la page autour) */
 .ba-integre #ba-main { margin-left: max(0px, calc((100% - 1120px) / 2)); }
-.ba-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; }
+.ba-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
 .ba-barre h2 { margin: 0; }
 .ba-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Barre du haut d'une billetterie (retour, voir la page, boutons de la fiche) : reste visible au défilement */
@@ -120,7 +120,10 @@ a { color: var(--brand); }
 .bt-pas[hidden] { display: none; }
 .bt-recap h2:focus { outline: none; }
 .ba-form fieldset { margin: 0; padding: 18px 20px 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
-.ba-form legend { padding: 0 6px; margin-left: -6px; font: 700 13px/1 Montserrat, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); }
+.ba-form legend { padding: 0 6px; margin-left: -6px; font: 700 13px/1.3 Montserrat, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--brand); }
+/* Section titles, everywhere as on the order form: the blue title above its white card, 10px apart (13px × 1.3 + 10px = 27px, from the card border) */
+.ba-form > fieldset:not(.ba-choix):not(.ba-cases):not(.ba-icones) { position: relative; margin-top: 27px; }
+.ba-form > fieldset:not(.ba-choix):not(.ba-cases):not(.ba-icones) > legend { position: absolute; top: -28px; left: -1px; margin: 0; padding: 0; white-space: nowrap; }
 .field { margin: 0 0 14px; }
 .field label, .field .lbl { display: block; margin-bottom: 6px; font: 600 12px/1.2 Montserrat, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .field label .opt, .field .lbl .opt { text-transform: none; letter-spacing: 0; font-weight: 500; }
@@ -201,7 +204,7 @@ a { color: var(--brand); }
 .ba-onglets a[aria-current="page"] { color: var(--text); border-bottom-color: var(--brand); }
 .ba-onglets a:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .ba-section { margin: 0 0 28px; }
-.ba-section .ba-barre { margin-bottom: 12px; }
+.ba-section .ba-barre { margin-bottom: 10px; }
 .ba-vide { margin: 0; }
 button.ba-lien { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
 /* Copier un code promo, juste à côté du code */

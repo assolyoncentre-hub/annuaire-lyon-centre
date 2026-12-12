@@ -476,3 +476,15 @@ test("codes promo : copier le code sans l'ouvrir ; champs des dialogues à la la
   await expect(page.locator("#f-cdebut")).toBeVisible();
   expect(await audit(page)).toEqual([]);
 });
+
+test("titres de section : partout le titre bleu au-dessus de sa carte blanche, à 10 px, comme sur la page d'achat @mobile", async ({ ouvrirAdmin, page }) => {
+  for (const h of ["#b/b1", "#b/b1/diffuser"]) {
+    await ouvrirAdmin(h);
+    const ecarts = await page.locator(".ba-form > fieldset:not(.ba-choix):not(.ba-cases):not(.ba-icones)").evaluateAll(l => l.filter(f => f.offsetParent).map(f => {
+      const t = f.querySelector(":scope > legend"), cs = getComputedStyle(t);
+      return [Math.round(f.getBoundingClientRect().top - t.getBoundingClientRect().bottom), Math.round(t.getBoundingClientRect().left - f.getBoundingClientRect().left), cs.letterSpacing, cs.fontSize];
+    }));
+    expect(ecarts.length).toBeGreaterThan(1);
+    for (const e of ecarts) expect(e).toEqual([10, 0, "1.3px", "13px"]);
+  }
+});
