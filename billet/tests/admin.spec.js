@@ -380,3 +380,50 @@ test("bannière vidéo : à la création, la vidéo est déposée une fois la bi
   const b6 = await page.evaluate(() => window.__billetS.billetteries.find(b => b.id === "b6"));
   expect(b6.banniere_video_url).toMatch(/^blob:/);
 });
+
+test("bannière vidéo : le fichier d'une vidéo retirée ou remplacée est supprimé du stockage, l'enregistrée seulement une fois enregistré", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#b/b1");
+  const WEBM = await videoWebm(page);
+  const supprimees = async () => (await appels(page, "adminVideoSupprimer")).map(c => c.arg.adresse);
+  const envoyees = async () => (await appels(page, "adminVideo")).length;
+  const adresse = () => page.locator("input[name=banniere_video_url]").inputValue();
+  await page.getByLabel("Vidéo", { exact: true }).check();
+  // Sent, then replaced before saving: the first file goes right away
+  await page.locator("#f-banniere_video_url-fichier").setInputFiles(WEBM);
+  await expect.poll(envoyees).toBe(1);
+  const a = await adresse();
+  await page.locator("#f-banniere_video_url-fichier").setInputFiles(WEBM);
+  await expect.poll(envoyees).toBe(2);
+  const b = await adresse();
+  expect(await supprimees()).toEqual([a]);
+  // Sent then removed before saving: deleted right away
+  await page.locator("#ba-video").getByRole("button", { name: "Retirer" }).click();
+  expect(await supprimees()).toEqual([a, b]);
+  // Sent then Cancel: deleted
+  await page.locator("#f-banniere_video_url-fichier").setInputFiles(WEBM);
+  await expect.poll(envoyees).toBe(3);
+  const c = await adresse();
+  await page.getByRole("button", { name: "Annuler" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Modifications annulées");
+  expect(await supprimees()).toEqual([a, b, c]);
+  // Sent and saved: kept
+  await page.getByLabel("Vidéo", { exact: true }).check();
+  await page.locator("#f-banniere_video_url-fichier").setInputFiles(WEBM);
+  await expect.poll(envoyees).toBe(4);
+  const d = await adresse();
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
+  expect(await supprimees()).toEqual([a, b, c]);
+  // The saved video removed: still there after Cancel, deleted once the removal is saved
+  await page.locator("#ba-video").getByRole("button", { name: "Retirer" }).click();
+  await page.getByRole("button", { name: "Annuler" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Modifications annulées");
+  expect(await supprimees()).toEqual([a, b, c]);
+  await expect(page.locator("#f-banniere_video_url-apercu")).toHaveAttribute("src", d);
+  await page.locator("#ba-video").getByRole("button", { name: "Retirer" }).click();
+  await page.getByLabel("Image", { exact: true }).check();
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
+  expect(await supprimees()).toEqual([a, b, c, d]);
+  expect((await page.evaluate(() => window.__billetS.billetteries.find(x => x.id === "b1"))).banniere_video_url).toBeNull();
+});

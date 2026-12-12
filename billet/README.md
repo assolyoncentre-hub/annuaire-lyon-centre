@@ -153,7 +153,9 @@ formule, la liste simple des tarifs reste.
   paraît que dans l'onglet Billetterie de l'annuaire.
 - Bannière (Réglages, bloc Personnalisation) : « Image » (photo recadrée en 3 : 1) ou « Vidéo » (MP4 ou WebM, 50 Mo au
   plus, déposée telle quelle : ni recadrage ni compression dans le navigateur, à préparer avant, par exemple 10 à 30 s
-  en 1800 × 600). Enregistrer avec « Image » retire la vidéo. Sur la page d'achat, la vidéo remplace la photo : en boucle,
+  en 1800 × 600). Enregistrer avec « Image » retire la vidéo. Fichier d'une vidéo retirée ou remplacée effacé de
+  `billet-videos` : tout de suite pour une vidéo envoyée mais pas encore enregistrée (ou en quittant la fiche sans
+  enregistrer) ; une fois le retrait enregistré pour la vidéo en place (« Annuler » la retrouve donc). Sur la page d'achat, la vidéo remplace la photo : en boucle,
   sans le son, lue sur place (iPhone compris), exactement au format de la bannière (recadrée pour la remplir), le thème
   écrit dessus ; sans bouton ; arrêtée sur sa première image si l'appareil demande de réduire les animations. Chaque
   visite télécharge la vidéo : la garder légère (trafic de l'offre gratuite de Supabase : 5 Go par mois). En version de

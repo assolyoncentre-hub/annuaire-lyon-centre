@@ -16,6 +16,8 @@
   // zoneSuivie : ce que l'onglet permet de modifier (formulaire, grille des prix, tableau des limites) ; initial : son état
   // d'origine. Modifié = différent de l'origine : revenir à la main aux valeurs d'origine redésactive les boutons.
   let sauver = null, modifie = false, hashCourant = location.hash, zoneSuivie = null, initial = "";
+  // Leaving the event form without saving (Cancel, another tab): deletes the videos sent but never saved
+  let abandonner = null;
   const etatDe = el => JSON.stringify([...el.querySelectorAll("input, select, textarea")].filter(x => x.type !== "file")
     .map(x => (x.type === "checkbox" || x.type === "radio" ? x.checked : x.value)));
   function suivre(el) { zoneSuivie = el; initial = el ? etatDe(el) : ""; marquer(false); }
@@ -243,8 +245,14 @@
       });
       zoneImg.querySelector(".ba-image-retirer").addEventListener("click", () => { cache.value = ""; delete enAttente[id]; montrer(null); marquer(); choisir.querySelector("input").focus(); });
     });
-    // Banner type (image or video) and video upload: right away for an existing event, after creation otherwise
+    // Banner type (image or video) and video upload: right away for an existing event, after creation otherwise.
+    // Video files leave the storage: one sent but not saved as soon as it is removed or replaced, or the form left;
+    // the saved one once its removal (or replacement) is saved, so Cancel still finds it
     let videoEnAttente = null;
+    const videoEnregistree = b.banniere_video_url || "", videosEnvoyees = new Set();
+    const effacerVideo = adresse => { if (adresse) bapi.adminVideoSupprimer(b.id, adresse).catch(() => { /* fichier laissé dans le stockage */ }); };
+    const oublierVideo = adresse => { if (videosEnvoyees.delete(adresse)) effacerVideo(adresse); };
+    abandonner = () => { videosEnvoyees.forEach(effacerVideo); videosEnvoyees.clear(); };
     const zoneVideo = $("ba-video"), cacheVideo = f.elements.banniere_video_url, apercuVideo = $("f-banniere_video_url-apercu"), choisirVideo = zoneVideo.querySelector(".ba-image-choisir");
     const typeBanniere = () => f.querySelector("input[name=banniere_type]:checked").value;
     const montrerType = () => { const v = typeBanniere() === "video"; zoneVideo.hidden = !v; f.querySelector('[data-image="banniere_url"]').hidden = v; };
@@ -260,13 +268,15 @@
       if (nouvelle) { videoEnAttente = fichier; montrerVideo(URL.createObjectURL(fichier)); return; }
       choisirVideo.classList.add("occupe"); choisirVideo.firstChild.textContent = "Envoi de la vidéo…";
       try {
+        const avant = cacheVideo.value;
         cacheVideo.value = await bapi.adminVideo(b.id, fichier);
+        videosEnvoyees.add(cacheVideo.value); oublierVideo(avant);
         montrerVideo(cacheVideo.value); marquer();
         toast("Vidéo prête : enregistrez pour la publier");
       } catch (e) { montrerVideo(cacheVideo.value); montrerErreur("La vidéo n'a pas pu être envoyée : " + erreur(e)); }
       finally { choisirVideo.classList.remove("occupe"); }
     });
-    zoneVideo.querySelector(".ba-image-retirer").addEventListener("click", () => { cacheVideo.value = ""; videoEnAttente = null; montrerVideo(null); marquer(); choisirVideo.querySelector("input").focus(); });
+    zoneVideo.querySelector(".ba-image-retirer").addEventListener("click", () => { oublierVideo(cacheVideo.value); cacheVideo.value = ""; videoEnAttente = null; montrerVideo(null); marquer(); choisirVideo.querySelector("input").focus(); });
     // Adresse web proposée d'après le nom, tant qu'on ne l'a pas modifiée à la main
     let slugMain = !nouvelle;
     f.slug.addEventListener("input", () => { slugMain = true; });
@@ -319,6 +329,9 @@
         }
         if (videoEnAttente && typeBanniere() === "video") r = await bapi.adminEnregistrer(r.id, { banniere_video_url: await bapi.adminVideo(r.id, videoEnAttente) });
         if (nouvelle ? administrateurs.length : administrateurs.join() !== admins.join()) await bapi.adminAdministrateurs(r.id, administrateurs);
+        // Saved: the previous video, and those sent then dropped, are no longer used
+        if (!nouvelle) { videosEnvoyees.delete(r.banniere_video_url || ""); if (videoEnregistree !== (r.banniere_video_url || "")) effacerVideo(videoEnregistree); abandonner(); }
+        abandonner = null;
         toast(nouvelle ? "Billetterie créée : ajoutez maintenant ses tarifs" : "Modifications enregistrées");
         marquer(false);
         if (nouvelle) location.hash = "b/" + r.id + "/catalogue"; else { await afficherFiche(r.id); adresseSite(); }
@@ -940,6 +953,7 @@
       marquer(false);
     }
     hashCourant = h;
+    if (abandonner) { abandonner(); abandonner = null; }
     try {
       // Readable address from the site (#billet/<slug>[/tab]): the event is found by its slug, then shown by its id
       const s = h.match(/^#s\/([^/]+)(\/(?:catalogue|limites|participants|diffuser))?$/);

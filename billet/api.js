@@ -68,6 +68,14 @@ window.makeBilletApi = function () {
       if (error) throw error;
       return sb.storage.from("billet-videos").getPublicUrl(chemin).data.publicUrl;
     },
+    // Fichier d'une vidéo de bannière retirée : effacé de l'espace « billet-videos » (seulement dans le dossier de la
+    // billetterie ; une adresse d'ailleurs est ignorée)
+    async adminVideoSupprimer(billetterie, adresse) {
+      const chemin = decodeURIComponent(String(adresse || "").split("/object/public/billet-videos/")[1] || "");
+      if (!chemin.startsWith(billetterie + "/")) return;
+      const { error } = await (await getSb()).storage.from("billet-videos").remove([chemin]);
+      if (error) throw error;
+    },
     // Étape 2 : tarifs, options, questions et codes promo d'une billetterie. Chaque écriture renvoie le catalogue.
     // type : "date" | "formule" | "tarif" | "option" | "question" | "code" ; id vide : création ; champs absents : inchangés
     adminCatalogue: billetterie => sbRpc("billet_admin_catalogue", { p_billetterie: billetterie }),
