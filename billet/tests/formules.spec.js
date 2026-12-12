@@ -223,7 +223,8 @@ test("back-office : dates de l'événement, formules et tarifs rattachés @mobil
   await page.getByRole("button", { name: "Ajouter une formule" }).click();
   await page.getByLabel("Nom de la formule").fill("Dimanche seul");
   await page.getByLabel(/Texte explicatif/).fill("Messe et repas partagé.");
-  await page.getByRole("checkbox", { name: /^Dimanche \(/ }).check();
+  // Date name alone, no date range in brackets
+  await page.getByRole("checkbox", { name: "Dimanche", exact: true }).check();
   await page.locator("#ba-dialog").getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.locator("#ba-formules li").last()).toContainText("Dates : Dimanche · 0 tarif");
   // La nouvelle formule a sa colonne dans la grille

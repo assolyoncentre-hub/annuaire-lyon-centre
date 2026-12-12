@@ -727,7 +727,7 @@
       const fo = x || { actif: true };
       corps = champ("nom", "Nom de la formule", fo.nom, 'required maxlength="80" autocomplete="off"') +
         zone("description", 'Texte explicatif <span class="opt">(1 000 caractères)</span>', fo.description, 'maxlength="1000" rows="4"') +
-        (cat.dates.length ? cases("date", "Dates couvertes", cat.dates.map(d => ({ id: d.id, nom: d.nom + " (" + plage(d) + ")" })), fo.date_ids || [],
+        (cat.dates.length ? cases("date", "Dates couvertes", cat.dates.map(d => ({ id: d.id, nom: d.nom })), fo.date_ids || [],
           "Un billet de cette formule prend une place sur chaque date cochée.") : '<p class="aide">Ajoutez d\'abord les dates de l\'événement pour les rattacher à cette formule.</p>') +
         case_("actif", "Proposée à la vente", fo.actif);
     } else if (type === "date") {
