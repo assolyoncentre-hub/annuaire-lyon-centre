@@ -10,10 +10,9 @@ async function audit(page) {
 
 test("événement public : présentation, infos pratiques et tarifs actifs @mobile", async ({ ouvrir, page }) => {
   await ouvrir("?e=concert-de-noel");
-  await expect(page.locator("#bt-nom")).toHaveText("Concert de Noël");
   await expect(page).toHaveTitle(/Concert de Noël/);
-  // Bandeau réduit au nom : ni dates ni « Église Lyon Centre · Billetterie »
-  await expect(page.locator("#bt-hero")).toHaveText("Concert de Noël");
+  // Bandeau : le nom de la paroisse, rien d'autre
+  await expect(page.locator("#bt-hero")).toHaveText("Paroisse Lyon Centre - Ste Blandine");
   await expect(page.getByRole("heading", { level: 1, name: /chorale/ })).toHaveClass("bt-theme");
   await expect(page.locator(".bt-infos")).toContainText("69002 Lyon");
   await expect(page.locator(".bt-infos a")).toHaveAttribute("href", "mailto:billetterie@example.org");
@@ -37,7 +36,7 @@ test("billetterie privée : seulement avec son jeton", async ({ ouvrir, page }) 
   await ouvrir("?e=retraite-des-servants");
   await expect(page.locator("h2")).toHaveText("Événement introuvable");
   await ouvrir("?e=retraite-des-servants&k=jeton-prive-retraite");
-  await expect(page.locator("#bt-nom")).toHaveText("Retraite des servants");
+  await expect(page).toHaveTitle(/Retraite des servants/);
   await expect(page.locator("#bt-tarifs li")).toContainText("Gratuit");
 });
 
@@ -83,7 +82,8 @@ test("le nom est échappé, la couleur n'est reprise que si elle est valide", as
   d.billetteries[0].presentation = "<b>gras</b>";
   d.billetteries[0].couleur = "red;background:url(x)";
   await ouvrir("?e=concert-de-noel", { data: d });
-  await expect(page.locator("#bt-nom")).toHaveText("<img src=x onerror=alert(1)>");
+  await expect(page).toHaveTitle(/<img src=x onerror=alert\(1\)>/);
+  await expect(page.locator("#bt-main img[src=x]")).toHaveCount(0);
   await expect(page.locator(".bt-theme b")).toHaveCount(0);
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#0060aa");
 });

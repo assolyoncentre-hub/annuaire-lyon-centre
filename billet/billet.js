@@ -34,7 +34,6 @@
   function enTete(e, etapeNom = "") {
     document.title = (etapeNom ? etapeNom + " – " : "") + e.nom + " – Billetterie Église Lyon Centre";
     if (/^#[0-9a-f]{6}$/i.test(e.couleur || "")) document.documentElement.style.setProperty("--page", e.couleur);
-    $("bt-nom").textContent = e.nom;
   }
 
   // Places restantes de l'événement (jauge totale) : seulement sans dates ; avec des dates, ce sont elles qui limitent
@@ -572,7 +571,7 @@
       total += montant;
       // Participant first (first name, last name, in bold), then formule and tarif
       const qui = [p.prenom, p.nom].filter(Boolean).join(" ");
-      lignes.push('<li><span>' + (qui ? '<strong class="bt-recap-qui">' + esc(qui) + "</strong> · " : "") + esc(nomComplet(t)) +
+      lignes.push('<li><span>' + (qui ? '<strong class="bt-recap-qui">' + esc(qui) + "</strong> : " : "") + esc(nomComplet(t)) +
         (opts.length ? '<span class="bt-tarif-desc">+ ' + opts.map(nomOption).join(", ") + "</span>" : "") +
         (r ? '<span class="bt-tarif-desc">Code ' + esc(code.code) + " : −" + esc(euros(r)) + "</span>" : "") + "</span><span>" + esc(euros(montant)) + "</span></li>");
     });

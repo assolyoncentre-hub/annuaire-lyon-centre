@@ -78,7 +78,7 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await expect(page.locator("#bt-p0-prenom")).toBeHidden();
   await expect(page.locator("#bt-recap-lignes li")).toHaveCount(3);
   // Each line: participant first (in bold), then the tarif
-  await expect(page.locator("#bt-recap-lignes li").nth(1)).toContainText(/^Paul Martin · Adulte/);
+  await expect(page.locator("#bt-recap-lignes li").nth(1)).toContainText(/^Paul Martin : Adulte/);
   await expect(page.locator("#bt-recap-lignes li").nth(1).locator("strong")).toHaveText("Paul Martin");
   await expect(page.locator("#bt-valider")).toHaveText("Valider et payer");
   await aDroite(page.locator("#bt-valider"));
