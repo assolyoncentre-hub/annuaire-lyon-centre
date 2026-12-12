@@ -458,7 +458,6 @@
     etapeRecap = false;
     // Two steps in one form: details (payer, participants), then donation, promo code and summary before paying
     $("bt-main").innerHTML = tete(ev) + '<form class="ba-form bt-commande" id="bt-form" novalidate><div class="bt-pas" id="bt-coordonnees">' +
-      '<div><button type="button" class="btn btn-ghost" id="bt-retour">← Modifier le choix des billets</button></div>' +
       '<fieldset class="bt-payeur"><legend>Vos coordonnées</legend><div class="bt-bloc"><div class="ba-duo">' +
         champ("bt-payeur-prenom", "Prénom", 'autocomplete="given-name" maxlength="80" required') + champ("bt-payeur-nom", "Nom", 'autocomplete="family-name" maxlength="80" required') + "</div>" +
         champ("bt-payeur-email", "E-mail", 'type="email" autocomplete="email" required aria-describedby="bt-email-aide"', "", "l-email") +
@@ -495,7 +494,9 @@
         '<div class="ba-diffusion"><input id="bt-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" value="' + esc(code?.code || "") + '"><button type="button" class="btn btn-ghost" id="bt-code-appliquer">Appliquer</button></div>' +
         '<span class="aide" id="bt-code-etat" role="status"></span></div></div>' : "") +
       "</div>" +
-      '<div class="ba-actions bt-barre"><button type="button" class="btn btn-ghost" id="bt-precedent" hidden>← Précédent</button><span class="esp"></span>' +
+      // Bottom bar: back to the choice of tickets (details step) or to the details (summary step)
+      '<div class="ba-actions bt-barre"><button type="button" class="btn btn-ghost" id="bt-retour">← Modifier le choix des billets</button>' +
+      '<button type="button" class="btn btn-ghost" id="bt-precedent" hidden>← Précédent</button><span class="esp"></span>' +
       '<button type="submit" class="btn btn-primary" id="bt-valider">Suivant</button></div>' +
       "</form>";
     const f = $("bt-form");
@@ -602,6 +603,7 @@
     $("bt-coordonnees").hidden = recapitulatif;
     $("bt-etape-recap").hidden = !recapitulatif;
     $("bt-precedent").hidden = !recapitulatif;
+    $("bt-retour").hidden = recapitulatif;
     erreur("");
     recap();
     window.scrollTo(0, 0);

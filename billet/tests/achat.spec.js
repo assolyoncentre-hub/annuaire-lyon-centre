@@ -214,7 +214,7 @@ test("tarif « Ne pas demander nom et prénom » : ni nom ni question, options g
   await expect(page.locator(".bt-recap li").first()).toHaveText(/^Adulte\s*\+ Vin chaud/);
 });
 
-test("refus de la base affiché : plus assez de billets entre-temps", async ({ ouvrir, page }) => {
+test("refus de la base affiché : plus assez de billets entre-temps @mobile", async ({ ouvrir, page }) => {
   await ouvrir("?e=concert-de-noel");
   await quantite(page, "Enfant (moins de 12 ans)", 2);
   await page.getByRole("button", { name: "Réserver" }).click();
@@ -225,9 +225,17 @@ test("refus de la base affiché : plus assez de billets entre-temps", async ({ o
   await page.getByRole("button", { name: "Suivant" }).click();
   await page.getByRole("button", { name: /Valider et payer/ }).click();
   await expect(page.locator("#bt-erreur")).toHaveText("Il ne reste plus assez de billets « Enfant (moins de 12 ans) ».");
-  // Retour au choix des billets, quantités gardées
+  // Summary step: only « ← Précédent » in the bottom bar
+  await expect(page.locator(".bt-barre #bt-retour")).toBeHidden();
+  // Retour au choix des billets, quantités gardées ; the button sits in the bottom bar, on the left, on one line
   await page.getByRole("button", { name: "← Précédent" }).click();
-  await page.getByRole("button", { name: "← Modifier le choix des billets" }).click();
+  const retour = page.locator(".bt-barre").getByRole("button", { name: "← Modifier le choix des billets" });
+  await expect(retour).toBeVisible();
+  const [r, v] = await Promise.all([retour.boundingBox(), page.locator("#bt-valider").boundingBox()]);
+  expect(r.x).toBeLessThan(v.x);
+  expect(Math.abs(r.y - v.y)).toBeLessThan(2);
+  expect(await audit(page)).toEqual([]);
+  await retour.click();
   await expect(page.getByLabel("Nombre de billets « Enfant (moins de 12 ans) »")).toHaveText("2");
 });
 
