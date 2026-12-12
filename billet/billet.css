@@ -204,6 +204,12 @@ a { color: var(--brand); }
 .ba-section .ba-barre { margin-bottom: 12px; }
 .ba-vide { margin: 0; }
 button.ba-lien { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+/* Copier un code promo, juste à côté du code */
+.ba-copier-code { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -6px 0 -6px 4px; padding: 0; vertical-align: middle;
+  border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.ba-copier-code svg { width: 18px; height: 18px; }
+.ba-copier-code:hover { background: var(--bg); color: var(--brand); }
+.ba-copier-code:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .ba-element.inactif .ba-lien { color: var(--muted); }
 .ba-ordre { display: flex; gap: 6px; flex: none; }
 .ba-ordre .btn { min-width: 40px; padding: 8px 10px; }
@@ -219,6 +225,12 @@ button.ba-lien { padding: 0; border: 0; background: none; font: inherit; font-we
 .ba-cases label.check, .ba-choix label.check { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; }
 .ba-cases input, .ba-choix input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); }
 @media (max-width: 640px) { .ba-dialog .ba-form { padding: 16px; } }
+/* Dialog forms: each field as wide as what goes in it (never wider than the dialog) */
+#ba-d-form #f-nom { max-width: 26rem; }
+#ba-d-form #f-code { max-width: 11rem; }
+#ba-d-form input[type=number] { max-width: 9rem; }
+#ba-d-form input[type=datetime-local] { max-width: 15rem; }
+#ba-d-form select { width: auto; min-width: 12rem; max-width: 100%; }
 
 /* Parcours d'achat (page publique) */
 .bt-droite { display: flex; align-items: center; gap: 12px; flex: none; margin-left: auto; }

@@ -451,3 +451,28 @@ test("photos : le fichier d'une photo retirée ou remplacée est supprimé du st
   await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
   expect(await supprimees()).toEqual([a, "https://exemple.supabase.co/storage/v1/object/public/billet-images/b1/vignette-1.jpg"]);
 });
+
+test("codes promo : copier le code sans l'ouvrir ; champs des dialogues à la largeur de leur contenu @mobile", async ({ ouvrirAdmin, page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await ouvrirAdmin("#b/b1/catalogue");
+  const code = page.locator("#ba-codes .ba-element").first();
+  const nom = (await code.locator("[data-modifier]").textContent()).trim();
+  // Right next to the code
+  const [bl, bc] = [await code.locator("[data-modifier]").boundingBox(), await code.getByRole("button", { name: "Copier le code « " + nom + " »" }).boundingBox()];
+  expect(bc.x - (bl.x + bl.width)).toBeLessThan(12);
+  expect(Math.abs((bc.y + bc.height / 2) - (bl.y + bl.height / 2))).toBeLessThan(3);
+  await code.getByRole("button", { name: "Copier le code « " + nom + " »" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Code " + nom + " copié");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(nom);
+  await expect(page.locator("#ba-dialog")).not.toBeVisible();
+  // Dialog: the code field is short, the number field shorter still, the dates fit their content
+  await page.getByRole("button", { name: "Ajouter un code" }).click();
+  const largeur = sel => page.locator(sel).evaluate(e => e.getBoundingClientRect().width);
+  const dialogue = await largeur("#ba-d-form");
+  expect(await largeur("#f-code")).toBeLessThanOrEqual(11 * 16 + 1);
+  expect(await largeur("#f-valeur")).toBeLessThanOrEqual(9 * 16 + 1);
+  expect(await largeur("#f-cdebut")).toBeLessThanOrEqual(15 * 16 + 1);
+  expect(await largeur("#f-code")).toBeLessThan(dialogue / 2);
+  await expect(page.locator("#f-cdebut")).toBeVisible();
+  expect(await audit(page)).toEqual([]);
+});

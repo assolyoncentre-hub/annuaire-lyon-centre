@@ -449,6 +449,8 @@
         '<button type="button" class="btn btn-ghost" data-ajout="' + sec.type + '">' + sec.ajout + "</button></div>" +
         (liste.length ? '<ul class="ba-liste">' + liste.map((x, i) => '<li class="ba-element' + ((sec.type === "tarif" || sec.type === "formule") && !x.actif ? " inactif" : "") + '"><span class="ba-titre">' +
           '<button type="button" class="ba-lien" data-modifier="' + sec.type + '" data-id="' + esc(x.id) + '">' + (x.icone ? billetIcones.svg(x.icone, "ic-or") : "") + esc(nomDe(sec.type, x)) + "</button>" +
+          // Promo code: copied in one click, without opening it
+          (sec.type === "code" ? '<button type="button" class="ba-copier-code" data-copier="' + esc(x.code) + '" aria-label="Copier le code « ' + esc(x.code) + ' »" title="Copier le code">' + billetIcones.svg("copy") + "</button>" : "") +
           '<span class="ba-meta">' + resume(sec.type, x).filter(Boolean).map(esc).join(" · ") + "</span></span>" +
           (sec.ordre && liste.length > 1 ? '<span class="ba-ordre">' +
             '<button type="button" class="btn btn-ghost" data-monter="' + sec.type + '" data-i="' + i + '" aria-label="Monter « ' + esc(nomDe(sec.type, x)) + ' »"' + (i ? "" : " disabled") + ">↑</button>" +
@@ -464,6 +466,9 @@
     }
     main.querySelectorAll("[data-ajout]").forEach(b => b.addEventListener("click", () => ouvrirElement(b.dataset.ajout, null)));
     main.querySelectorAll("[data-modifier]").forEach(b => b.addEventListener("click", () => ouvrirElement(b.dataset.modifier, b.dataset.id)));
+    main.querySelectorAll("[data-copier]").forEach(b => b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copier); toast("Code " + b.dataset.copier + " copié"); } catch { toast("Copie impossible : sélectionnez le code à la main"); }
+    }));
     const deplacer = async (type, i, d) => {
       const cle = SECTIONS.find(x => x.type === type).cle, ids = cat[cle].map(x => x.id);
       [ids[i], ids[i + d]] = [ids[i + d], ids[i]];
