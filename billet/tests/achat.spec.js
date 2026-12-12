@@ -114,7 +114,7 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   // The amount suggested in the back-office (5 €) carries a badge, without being preselected
   await expect(page.locator(".bt-don-suggere")).toHaveCount(1);
   await expect(page.locator(".bt-don-suggere")).toContainText("5 €");
-  await expect(page.locator(".bt-don-suggere .bt-don-badge")).toHaveText("Suggéré");
+  await expect(page.locator(".bt-don-suggere .bt-don-badge")).toHaveText("Populaire");
   // On a computer, all the cards on one line
   if ((page.viewportSize()?.width || 0) >= 900) {
     const hauts = await page.locator(".bt-don-choix").evaluateAll(l => [...new Set(l.map(e => Math.round(e.getBoundingClientRect().top)))]);

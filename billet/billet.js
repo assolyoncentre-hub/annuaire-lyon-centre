@@ -485,7 +485,7 @@
       (ev.don_propose ? '<fieldset class="bt-dons"><legend>Soutenir la paroisse</legend><div class="bt-bloc"><div class="bt-dons-choix">' +
         donsProposes().map(([v, l], k) =>
           '<label class="bt-don-choix' + (k ? "" : " bt-don-aucun") + (Number(v) === ev.don_suggere_centimes ? " bt-don-suggere" : "") + '"><input type="radio" name="bt-don-choix" value="' + v + '"' + (k ? "" : " checked") + ">" +
-          "<span>" + l + "</span>" + (Number(v) === ev.don_suggere_centimes ? '<span class="bt-don-badge">Suggéré</span>' : "") + "</label>").join("") + "</div>" +
+          "<span>" + l + "</span>" + (Number(v) === ev.don_suggere_centimes ? '<span class="bt-don-badge">Populaire</span>' : "") + "</label>").join("") + "</div>" +
         champ("bt-don", "Montant du don (€)", 'type="number" min="1" max="10000" step="1" inputmode="decimal"', "", "l-nombre") + "</div></fieldset>" : "") +
       '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre" tabindex="-1">Récapitulatif</h2><ul id="bt-recap-lignes"></ul><p class="bt-total"><span>Total</span><strong id="bt-total"></strong></p></section>' +
       '<p class="bt-mention" id="bt-mention">Les billets ne sont pas remboursables mais peuvent être cédés.</p>' +

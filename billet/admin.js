@@ -41,7 +41,7 @@
     const CONTRAINTES = { billetteries_slug_check: "L'adresse web ne doit contenir que des minuscules, des chiffres et des tirets (3 caractères au moins).",
       billetteries_nom_check: "Le nom est obligatoire (80 caractères au plus).", billetteries_presentation_check: "Le thème fait 500 caractères au plus.", billetteries_sous_theme_check: "Le sous-thème fait 200 caractères au plus.", billetteries_infos_pratiques_check: "Les informations pratiques font 2 000 caractères au plus.",
       billetteries_jauge_check: "La jauge doit être un nombre positif.", billetteries_jauge_dates: "Avec des dates, la jauge totale n'est plus utilisée : ce sont les places des dates qui limitent.", billetteries_couleur_check: "La couleur n'est pas valide.",
-      billetteries_don_suggere_centimes_check: "Le don suggéré doit être positif.", '"billetteries_check"': "La fin doit être après le début.",
+      billetteries_don_suggere_centimes_check: "Le don populaire doit être positif.", '"billetteries_check"': "La fin doit être après le début.",
       tarifs_nom_check: "Le nom est obligatoire (80 caractères au plus).", options_nom_check: "Le nom est obligatoire (80 caractères au plus).",
       tarifs_description_check: "La description fait 250 caractères au plus.", options_description_check: "La description fait 250 caractères au plus.",
       options_icone_check: "Cette icône n'est pas reconnue.",
@@ -208,7 +208,7 @@
         '<div class="ba-duo ba-duo-dates">' + champ("vente_debut", 'Ouverture de la vente <span class="opt">(vide : dès la publication)</span>', versLocal(b.vente_debut), 'type="datetime-local"') +
         champ("vente_fin", 'Fermeture de la vente <span class="opt">(vide : à la fin de l\'événement)</span>', versLocal(b.vente_fin), 'type="datetime-local"') + "</div>" +
         case_("don_propose", "Proposer un don en plus à la paroisse", b.don_propose) +
-        champ("don_suggere", 'Don suggéré <span class="opt">(€)</span>', b.don_suggere_centimes ? b.don_suggere_centimes / 100 : "", 'type="number" min="1" step="1" inputmode="numeric"') +
+        champ("don_suggere", 'Don populaire <span class="opt">(€, mis en avant sur la page)</span>', b.don_suggere_centimes ? b.don_suggere_centimes / 100 : "", 'type="number" min="1" step="1" inputmode="numeric"') +
       "</fieldset>" +
       '<fieldset><legend>Contact de l\'organisateur</legend>' +
         '<div class="ba-duo ba-duo-contact">' + champ("contact_email", 'E-mail <span class="opt">(affiché sur la page)</span>', b.contact_email, 'type="email" autocomplete="off"') +

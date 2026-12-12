@@ -71,15 +71,15 @@ test("créer une billetterie : adresse proposée d'après le nom, dates, lieu, b
   await expect(page.locator("#ba-qr")).toHaveCount(0);
 });
 
-test("modifier : publier, lien privé à copier, don suggéré en euros", async ({ ouvrirAdmin, page }) => {
+test("modifier : publier, lien privé à copier, don populaire en euros", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin("#b/b1");
   await expect(page.getByLabel("Nom de l'événement")).toHaveValue("Concert de Noël");
   await expect(page.getByLabel("Adresse web")).toHaveValue("concert-de-noel");
   // Le nom modifié ne change plus l'adresse d'une billetterie existante
   await page.getByLabel("Nom de l'événement").fill("Grand concert de Noël");
   await expect(page.getByLabel("Adresse web")).toHaveValue("concert-de-noel");
-  await expect(page.getByLabel("Don suggéré")).toHaveValue("5");
-  await page.getByLabel("Don suggéré").fill("8");
+  await expect(page.getByLabel("Don populaire")).toHaveValue("5");
+  await page.getByLabel("Don populaire").fill("8");
   await page.getByLabel("État").selectOption("prive");
   await page.getByLabel(/^Sous-thème/).fill("ce qui nous rend humains");
   await page.getByRole("button", { name: "Enregistrer" }).click();
@@ -90,7 +90,7 @@ test("modifier : publier, lien privé à copier, don suggéré en euros", async 
   expect(arg.p).toMatchObject({ nom: "Grand concert de Noël", don_suggere_centimes: 800, etat: "prive", sous_theme: "ce qui nous rend humains" });
   // Sans don proposé, pas de montant
   await page.getByLabel("Proposer un don en plus à la paroisse").uncheck();
-  await expect(page.getByLabel("Don suggéré")).toBeHidden();
+  await expect(page.getByLabel("Don populaire")).toBeHidden();
   // Diffuser : le lien privé, avec sa clé
   await page.getByLabel("Proposer un don en plus à la paroisse").check();
   await page.getByRole("link", { name: "Diffuser" }).click();
