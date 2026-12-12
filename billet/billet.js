@@ -138,9 +138,12 @@
     const etape = (ic, titre, texte) => '<li><span class="bt-suite-ic">' + ic + '</span><div><h3>' + esc(titre) + "</h3><p>" + texte + "</p></div></li>";
     const quand = plages[0] ? "le " + jourHeure(plages[0].debut) : "";
     return '<section class="bt-suite-commande" aria-labelledby="bt-suite-titre"><h2 id="bt-suite-titre">Et maintenant ?</h2><ol class="bt-carte">' +
-      etape(MAIL, "Votre confirmation", "Elle arrive par e-mail à <strong>" + esc(c.payeur.email) + "</strong>. Pensez à regarder dans les courriers indésirables.") +
-      (nommes ? etape(icone("ticket"), nommes > 1 ? "Vos billets" : "Votre billet", esc(nommes > 1 ? "Présentez le QR code de chaque billet à l'entrée, sur votre téléphone ou imprimé."
-        : "Présentez son QR code à l'entrée, sur votre téléphone ou imprimé.")) : "") +
+      // The tickets come by e-mail (only the confirmation when every ticket is without a name)
+      (nommes ? etape(MAIL, nommes > 1 ? "Vos billets" : "Votre billet", (nommes > 1 ? "Ils arrivent" : "Il arrive") + " d'ici quelques minutes par e-mail à <strong>" +
+        esc(c.payeur.email) + "</strong>.<br>Pensez à regarder dans les courriers indésirables.")
+        : etape(MAIL, "Votre confirmation", "Elle arrive d'ici quelques minutes par e-mail à <strong>" + esc(c.payeur.email) + "</strong>.<br>Pensez à regarder dans les courriers indésirables.")) +
+      (nommes ? etape(icone("ticket"), "À l'entrée", esc(nommes > 1 ? "Présentez le QR code de chaque billet, sur votre téléphone ou imprimé."
+        : "Présentez le QR code de votre billet, sur votre téléphone ou imprimé.")) : "") +
       etape(icone("calendar"), "Le jour J", esc(quand ? "On vous attend " + quand + (b.lieu_nom ? ", " + b.lieu_nom : "") + "." : "On a hâte de vous retrouver\u00a0!")) +
       "</ol></section>";
   }

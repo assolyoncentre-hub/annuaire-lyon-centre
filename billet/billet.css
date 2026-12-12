@@ -283,6 +283,7 @@ button.ba-lien { padding: 0; border: 0; background: none; font: inherit; font-we
 @media (prefers-reduced-motion: reduce) { .bt-coche, .bt-coche path { animation: none; } }
 .bt-confirmation .bt-rebours { display: inline-block; margin: 6px 0 0; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--page) 10%, #fff);
   color: var(--page); font: 700 14px/1.3 Montserrat, sans-serif; }
+.bt-confirmation .bt-rebours + p { margin-top: 18px; }
 /* « Et maintenant ? »: three steps, side by side on a computer, one under the other on a phone */
 .bt-suite-commande { margin: 0 0 20px; }
 .bt-suite-commande ol { list-style: none; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }

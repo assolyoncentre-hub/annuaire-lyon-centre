@@ -295,8 +295,8 @@ test("retour de Stripe : paiement confirmé, billets validés @mobile", async ({
   // « Et maintenant ? »: e-mail, tickets, the day itself
   const suite = page.locator(".bt-suite-commande");
   await expect(suite.locator("h2")).toHaveText("Et maintenant ?");
-  await expect(suite.locator("h3")).toHaveText(["Votre confirmation", "Vos billets", "Le jour J"]);
-  await expect(suite.locator("li").nth(0)).toContainText("jeanne@example.org");
+  await expect(suite.locator("h3")).toHaveText(["Vos billets", "À l'entrée", "Le jour J"]);
+  await expect(suite.locator("li").nth(0)).toContainText("Ils arrivent d'ici quelques minutes par e-mail à jeanne@example.org.");
   await expect(suite.locator("li").nth(2)).toContainText(/On vous attend le \S+ \d+(er)? \S+ \d{4} à 20 h, Église Saint-Exemple\./);
   // Route to the place, and a calendar file for the event
   await expect(page.getByRole("link", { name: "Itinéraire" })).toHaveAttribute("href", /google\.com\/maps\/search\/\?api=1&query=.*1%20place%20de%20l'Exemple.*69002%20Lyon/);
