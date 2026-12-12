@@ -181,32 +181,33 @@ test("tarif « Ne pas demander nom et prénom » : ni nom ni question, options g
   await quantite(page, "Adulte", 1);
   await quantite(page, "Enfant (moins de 12 ans)", 1);
   await page.getByRole("button", { name: "Réserver" }).click();
-  const b1 = page.locator('.bt-billet[data-i="0"]');
-  await expect(b1.locator("legend").first()).toHaveText("Billet 1 · Adulte");
+  // Ticket without a name last, though « Adulte » comes first in the list of tarifs
+  const b1 = page.locator('.bt-billet[data-i="1"]');
+  await expect(page.locator(".bt-billet > legend")).toHaveText(["Billet 1 · Enfant (moins de 12 ans)", "Billet 2 · Adulte"]);
   await expect(b1.locator(".bt-sans-nom")).toHaveText("Nous nous chargeons d'offrir cette place. Merci\u00a0!");
   await expect(b1.locator("input[type=text], input:not([type])")).toHaveCount(0);
   // The sentence is vertically centered in its card (no options here: alone in the card)
-  const b2 = page.locator('.bt-billet[data-i="0"] .bt-bloc');
+  const b2 = b1.locator(".bt-bloc");
   await b1.getByLabel(/Vin chaud/).evaluate(e => e.closest(".ba-cases").setAttribute("hidden", ""));
   const [bloc, texte] = await Promise.all([b2.boundingBox(), b1.locator(".bt-sans-nom").boundingBox()]);
   expect(Math.abs((texte.y - bloc.y) - (bloc.y + bloc.height - texte.y - texte.height))).toBeLessThanOrEqual(1);
   await b1.locator(".ba-cases").evaluate(e => e.removeAttribute("hidden"));
   await b1.getByLabel(/Vin chaud/).check();
   await expect(b1.locator("[data-question]")).toHaveCount(0);
-  // The payer's names go to the first ticket that has names (ticket 2)
+  // The payer's names go to the first ticket that has names
   await payeur(page);
-  await expect(page.locator("#bt-p1-prenom")).toHaveValue("Jeanne");
+  await expect(page.locator("#bt-p0-prenom")).toHaveValue("Jeanne");
   expect(await audit(page)).toEqual([]);
   await page.getByRole("button", { name: "Suivant" }).click();
-  await expect(page.locator("#bt-recap-lignes li").first()).toHaveText(/^Adulte\s*\+ Vin chaud/);
+  await expect(page.locator("#bt-recap-lignes li").nth(1)).toHaveText(/^Adulte\s*\+ Vin chaud/);
   await page.getByRole("button", { name: "Valider l'inscription" }).click();
   await expect(page.locator("#bt-confirmation h2")).toHaveText("Merci, c'est confirmé !");
   // Sent without names or answers for the ticket without a name
   const [{ arg }] = await appels(page, "commander");
-  expect(arg.p.participants[0]).toMatchObject({ tarif_id: "t1", prenom: "", nom: "", options: ["o1"], reponses: {} });
+  expect(arg.p.participants[1]).toMatchObject({ tarif_id: "t1", prenom: "", nom: "", options: ["o1"], reponses: {} });
   // Stored under the tarif's name; one QR code only (the named ticket)
   const parts = await page.evaluate(() => window.__billetS.participants.filter(p => p.commande_id.startsWith("cmd")).map(p => [p.prenom, p.nom]));
-  expect(parts).toEqual([["", "Adulte"], ["Jeanne", "Martin"]]);
+  expect(parts).toEqual([["Jeanne", "Martin"], ["", "Adulte"]]);
   await expect(page.locator(".bt-ticket")).toHaveCount(1);
   await expect(page.locator(".bt-ticket")).toContainText("Jeanne Martin");
   // Summary of the order: the tarif alone, no name

@@ -419,8 +419,9 @@
   }
 
   // Les billets choisis : { t (tarif), options cochées d'avance }
+  // Tickets without a name (places suspendues) come last, after the participants' tickets (stable order otherwise)
   const billets = () => (parFormules() ? panier.flatMap(l => Array.from({ length: l.n }, () => ({ t: ev.tarifs.find(x => x.id === l.tarif_id), options: l.options })))
-    : ev.tarifs.flatMap(t => Array.from({ length: quantites[t.id] || 0 }, () => ({ t, options: [] }))));
+    : ev.tarifs.flatMap(t => Array.from({ length: quantites[t.id] || 0 }, () => ({ t, options: [] })))).sort((a, b) => !!a.t.sans_nom - !!b.t.sans_nom);
   const optionsDe = t => ev.options.filter(o => o.tarif_ids.includes(t.id));
   // Icône de l'option (Lucide, en or), devant son nom
   const ic = o => (o.icone && window.billetIcones ? billetIcones.svg(o.icone, "ic-or") : "");
