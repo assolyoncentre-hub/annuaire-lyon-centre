@@ -1,11 +1,15 @@
 -- [module billet] Retrait complet de la billetterie de la paroisse de la base, à appliquer comme une migration
 -- nommée « billet_desinstaller ». IRRÉVERSIBLE : toutes les billetteries, commandes et billets sont effacés.
 -- L'annuaire (tables publiques, acces, entraide, billetteries HelloAsso) n'est pas touché.
--- Photos (billet_images) : règles d'accès retirées ici ; l'espace de stockage « billet-images » se vide puis se supprime
--- dans Supabase (Storage), la base refusant d'effacer les fichiers directement.
+-- Photos et vidéos (billet_images, billet_banniere_video) : règles d'accès retirées ici ; les espaces de stockage
+-- « billet-images » et « billet-videos » se vident puis se suppriment dans Supabase (Storage), la base refusant
+-- d'effacer les fichiers directement.
 drop policy if exists "billet_images_deposer" on storage.objects;
 drop policy if exists "billet_images_remplacer" on storage.objects;
 drop policy if exists "billet_images_supprimer" on storage.objects;
+drop policy if exists "billet_videos_deposer" on storage.objects;
+drop policy if exists "billet_videos_remplacer" on storage.objects;
+drop policy if exists "billet_videos_supprimer" on storage.objects;
 do $$
 declare f record;
 begin

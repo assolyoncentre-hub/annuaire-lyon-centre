@@ -77,6 +77,7 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 24. `24_billet_entrees_test_sans_dates.sql` → `billet_entrees_test_sans_dates` (**provisoire, pour les essais** : `billet.code_dans_les_dates` renvoie toujours vrai, le code d'équipe et le scan marchent à toute date ; « billet valable aujourd'hui » inchangé ; appliquée le 10 décembre 2026 ; à annuler avant l'ouverture des entrées en réexécutant la définition de la 18)
 
 24. `24_billet_billet_pdf.sql` → `billet_billet_pdf` (billet PDF A4 : colonne facultative `billetteries.infos_pratiques` (2 000 caractères, champ « Informations pratiques » de l'onglet Paramètres), `billet_admin_enregistrer` reprise de la base avec ce seul ajout, `billet_admin_billet` (données du billet d'un participant, pour ceux qui gèrent la billetterie, billet payé ou ajouté à la main)) — appliquée le 11 décembre 2026.
+25. `25_billet_banniere_video.sql` → `billet_banniere_video` (bannière en vidéo : colonne `billetteries.banniere_video_url`, espace de stockage public `billet-videos` (MP4 ou WebM, 50 Mo au plus, plafond de l'offre gratuite de Supabase ; même règle de dépôt que les photos, `billet_image_autorisee`), `billet_admin_enregistrer` et `billet_evenement` reprises de la base avec ce seul ajout) — à appliquer.
 
 ### Billet PDF
 
@@ -150,6 +151,13 @@ formule, la liste simple des tarifs reste.
   dessous (icône au-dessus du libellé sur téléphone). La barre « ← nom · Supprimer · Annuler · Enregistrer », fixe au
   défilement, est en haut sur toute la largeur (sous le menu, juste au-dessus des onglets de Réglages, sur téléphone) ; le nom n'y
   paraît que dans l'onglet Billetterie de l'annuaire.
+- Bannière (Réglages, bloc Personnalisation) : « Image » (photo recadrée en 3 : 1) ou « Vidéo » (MP4 ou WebM, 50 Mo au
+  plus, déposée telle quelle : ni recadrage ni compression dans le navigateur, à préparer avant, par exemple 10 à 30 s
+  en 1800 × 600). Enregistrer avec « Image » retire la vidéo. Sur la page d'achat, la vidéo remplace la photo : en boucle,
+  sans le son, lue sur place (iPhone compris), exactement au format de la bannière (recadrée pour la remplir), le thème
+  écrit dessus ; bouton pause / lecture ; arrêtée au départ si l'appareil demande de réduire les animations. Chaque
+  visite télécharge la vidéo : la garder légère (trafic de l'offre gratuite de Supabase : 5 Go par mois). En version de
+  test, la vidéo n'est gardée que le temps de la page (adresse `blob:`).
 - Diffuser (`#b/<id>/diffuser`) : lien de la page publique (privée : avec sa clé) à copier, « Voir la page » (nouvel
   onglet) et QR code de ce lien (`qrcode-generator.js`, chargé à la première demande), téléchargeable en PNG (1 200 px au
   moins) ; rien à diffuser pour un brouillon ou une billetterie archivée.

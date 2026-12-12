@@ -92,6 +92,14 @@
       '<input type="file" class="sr" id="f-' + id + '-fichier" accept="image/jpeg,image/png,image/webp" aria-describedby="f-' + id + '-lbl"></label>' +
       '<button type="button" class="btn btn-ghost ba-image-retirer"' + (val ? "" : " hidden") + ">Retirer</button></span>" +
       '<input type="hidden" name="' + id + '" value="' + esc(val ?? "") + '"></div>'; };
+  // Banner video (billet_banniere_video): MP4 or WebM, 50 MB at most, previewed at the banner's exact size (3:1, cropped)
+  const VIDEO_MAX = 50 * 1024 * 1024;
+  const video = val => '<div class="field ba-image ba-video" id="ba-video"><span class="lbl" id="f-banniere_video_url-lbl">Vidéo <span class="opt">(MP4 ou WebM, 50 Mo au plus ; en boucle, sans le son, recadrée au format de la bannière)</span></span>' +
+    '<video class="ba-image-apercu banniere" id="f-banniere_video_url-apercu" muted loop autoplay playsinline aria-label="Aperçu : vidéo de la bannière"' + (val ? ' src="' + esc(val) + '"' : " hidden") + "></video>" +
+    '<span class="ba-image-actions"><label class="btn btn-ghost ba-image-choisir">' + (val ? "Changer de vidéo" : "Choisir une vidéo") +
+    '<input type="file" class="sr" id="f-banniere_video_url-fichier" accept="video/mp4,video/webm" aria-describedby="f-banniere_video_url-lbl"></label>' +
+    '<button type="button" class="btn btn-ghost ba-image-retirer"' + (val ? "" : " hidden") + ">Retirer</button></span>" +
+    '<input type="hidden" name="banniere_video_url" value="' + esc(val ?? "") + '"></div>';
   // Recadrage d'une photo au format voulu (ratio largeur / hauteur) : on déplace la photo sous le cadre (souris, doigt
   // ou flèches du clavier) et on zoome avec le curseur ; renvoie le JPEG recadré (largeur max), ou null si on annule
   async function recadrer(fichier, ratio, largeur, titre) {
@@ -188,7 +196,10 @@
       "</fieldset>" +
       '<fieldset><legend>Personnalisation</legend>' +
         '<div class="field"><label for="f-couleur">Couleur principale</label><input type="color" class="ba-couleur" id="f-couleur" name="couleur" value="' + esc(b.couleur || "#0060aa") + '"></div>' +
-        image("banniere_url", b.banniere_url) + image("vignette_url", b.vignette_url) +
+        // Bannière : une photo, ou une vidéo qui la remplace sur la page d'achat
+        '<fieldset class="ba-choix" id="ba-banniere-type"><legend class="lbl">Bannière</legend>' +
+        [["image", "Image"], ["video", "Vidéo"]].map(([v, l]) => '<label class="check"><input type="radio" name="banniere_type" value="' + v + '"' + ((b.banniere_video_url ? "video" : "image") === v ? " checked" : "") + "> " + l + "</label>").join("") + "</fieldset>" +
+        image("banniere_url", b.banniere_url) + video(b.banniere_video_url) + image("vignette_url", b.vignette_url) +
       "</fieldset>" +
       '<fieldset><legend>Vente</legend>' +
         // Jauge et places restantes : onglet « 3. Jauges et limites »
@@ -211,7 +222,7 @@
     const f = $("ba-form");
     // Photos : déposées tout de suite pour une billetterie existante, après la création sinon (en attente)
     const enAttente = {};
-    f.querySelectorAll(".ba-image").forEach(zoneImg => {
+    f.querySelectorAll(".ba-image[data-image]").forEach(zoneImg => {
       const id = zoneImg.dataset.image, cache = f.elements[id], apercu = zoneImg.querySelector("img"), choisir = zoneImg.querySelector(".ba-image-choisir");
       const montrer = src => { apercu.hidden = !src; if (src) apercu.src = src; else apercu.removeAttribute("src");
         zoneImg.querySelector(".ba-image-retirer").hidden = !src; choisir.firstChild.textContent = src ? "Changer de photo" : "Choisir une photo"; };
@@ -232,6 +243,30 @@
       });
       zoneImg.querySelector(".ba-image-retirer").addEventListener("click", () => { cache.value = ""; delete enAttente[id]; montrer(null); marquer(); choisir.querySelector("input").focus(); });
     });
+    // Banner type (image or video) and video upload: right away for an existing event, after creation otherwise
+    let videoEnAttente = null;
+    const zoneVideo = $("ba-video"), cacheVideo = f.elements.banniere_video_url, apercuVideo = $("f-banniere_video_url-apercu"), choisirVideo = zoneVideo.querySelector(".ba-image-choisir");
+    const typeBanniere = () => f.querySelector("input[name=banniere_type]:checked").value;
+    const montrerType = () => { const v = typeBanniere() === "video"; zoneVideo.hidden = !v; f.querySelector('[data-image="banniere_url"]').hidden = v; };
+    f.querySelectorAll("input[name=banniere_type]").forEach(r => r.addEventListener("change", montrerType)); montrerType();
+    const montrerVideo = src => { apercuVideo.hidden = !src; if (src) apercuVideo.src = src; else apercuVideo.removeAttribute("src");
+      zoneVideo.querySelector(".ba-image-retirer").hidden = !src; choisirVideo.firstChild.textContent = src ? "Changer de vidéo" : "Choisir une vidéo"; };
+    $("f-banniere_video_url-fichier").addEventListener("change", async ev => {
+      const fichier = ev.target.files[0]; ev.target.value = "";
+      if (!fichier) return;
+      $("ba-erreur").hidden = true;
+      if (!["video/mp4", "video/webm"].includes(fichier.type)) return montrerErreur("La vidéo doit être au format MP4 ou WebM.");
+      if (fichier.size > VIDEO_MAX) return montrerErreur("La vidéo fait " + Math.ceil(fichier.size / 1048576) + " Mo : 50 Mo au plus. Raccourcissez-la ou compressez-la.");
+      if (nouvelle) { videoEnAttente = fichier; montrerVideo(URL.createObjectURL(fichier)); return; }
+      choisirVideo.classList.add("occupe"); choisirVideo.firstChild.textContent = "Envoi de la vidéo…";
+      try {
+        cacheVideo.value = await bapi.adminVideo(b.id, fichier);
+        montrerVideo(cacheVideo.value); marquer();
+        toast("Vidéo prête : enregistrez pour la publier");
+      } catch (e) { montrerVideo(cacheVideo.value); montrerErreur("La vidéo n'a pas pu être envoyée : " + erreur(e)); }
+      finally { choisirVideo.classList.remove("occupe"); }
+    });
+    zoneVideo.querySelector(".ba-image-retirer").addEventListener("click", () => { cacheVideo.value = ""; videoEnAttente = null; montrerVideo(null); marquer(); choisirVideo.querySelector("input").focus(); });
     // Adresse web proposée d'après le nom, tant qu'on ne l'a pas modifiée à la main
     let slugMain = !nouvelle;
     f.slug.addEventListener("input", () => { slugMain = true; });
@@ -261,6 +296,8 @@
         lieu_nom: f.lieu_nom.value, lieu_adresse: f.lieu_adresse.value, lieu_code_postal: f.lieu_code_postal.value, lieu_ville: f.lieu_ville.value,
         presentation: f.presentation.value, sous_theme: f.sous_theme.value, description: f.description.value, message_remerciement: f.message_remerciement.value, infos_pratiques: f.infos_pratiques.value,
         couleur: f.couleur.value, banniere_url: f.banniere_url.value, vignette_url: f.vignette_url.value,
+        // « Image » chosen: the video is removed
+        banniere_video_url: typeBanniere() === "video" ? cacheVideo.value : "",
         vente_debut: versIso(f.vente_debut.value), vente_fin: versIso(f.vente_fin.value),
         don_propose: f.don_propose.checked, don_suggere_centimes: f.don_propose.checked && nombre(f.don_suggere.value) ? Math.round(nombre(f.don_suggere.value) * 100) : null,
         contact_email: f.contact_email.value, contact_telephone: f.contact_telephone.value, etat: f.etat.value,
@@ -269,6 +306,8 @@
       const fausse = administrateurs.find(e => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
       if (fausse) return montrerErreur("Adresse d'administrateur invalide : " + fausse, f.administrateurs);
       for (const k of ["banniere_url", "vignette_url"]) if (champs[k] && !/^(https:\/\/|data:image\/)/.test(champs[k].trim())) return montrerErreur("L'adresse d'une image doit commencer par https://");
+      if (typeBanniere() === "video" && !champs.banniere_video_url && !videoEnAttente) return montrerErreur("Choisissez une vidéo, ou revenez à une image pour la bannière.", $("f-banniere_video_url-fichier"));
+      if (champs.banniere_video_url && !/^(https:\/\/|blob:)/.test(champs.banniere_video_url)) return montrerErreur("L'adresse de la vidéo doit commencer par https://");
       $("ba-enregistrer").disabled = true;
       try {
         let r = await bapi.adminEnregistrer(b.id, champs);
@@ -278,6 +317,7 @@
           for (const [k, blob] of Object.entries(enAttente)) photos[k] = await bapi.adminImage(r.id, IMAGES[k].nom, blob);
           r = await bapi.adminEnregistrer(r.id, photos);
         }
+        if (videoEnAttente && typeBanniere() === "video") r = await bapi.adminEnregistrer(r.id, { banniere_video_url: await bapi.adminVideo(r.id, videoEnAttente) });
         if (nouvelle ? administrateurs.length : administrateurs.join() !== admins.join()) await bapi.adminAdministrateurs(r.id, administrateurs);
         toast(nouvelle ? "Billetterie créée : ajoutez maintenant ses tarifs" : "Modifications enregistrées");
         marquer(false);

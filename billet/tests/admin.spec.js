@@ -1,5 +1,5 @@
 // [module billet] Back-office, étape 1 : liste et fiche d'une billetterie.
-const { test, expect, data, aDroite } = require("./helpers");
+const { test, expect, data, aDroite, videoWebm } = require("./helpers");
 const axePath = require.resolve("axe-core/axe.min.js");
 
 async function audit(page) {
@@ -321,4 +321,62 @@ test("diffuser : lien à copier, voir la page, QR code de la page, téléchargé
   await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
   await page.getByRole("link", { name: "Diffuser" }).click();
   await expect(page.locator("#ba-non-diffusee")).toContainText("Cette billetterie est archivée");
+});
+
+test("bannière vidéo : choisir Vidéo, déposer, aperçu au format de la bannière, enregistrée ; revenir à Image la retire @mobile", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#b/b1");
+  const WEBM = await videoWebm(page);
+  await expect(page.getByLabel("Image", { exact: true })).toBeChecked();
+  await expect(page.locator("#ba-video")).toBeHidden();
+  await page.getByLabel("Vidéo", { exact: true }).check();
+  await expect(page.locator("#ba-video")).toBeVisible();
+  await expect(page.locator('[data-image="banniere_url"]')).toBeHidden();
+  expect(await audit(page)).toEqual([]);
+  // No video yet: Save refuses
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-erreur")).toHaveText("Choisissez une vidéo, ou revenez à une image pour la bannière.");
+  // Over 50 MB, or not a video: refused before sending
+  const grosse = test.info().outputPath("grosse.mp4");
+  require("fs").writeFileSync(grosse, Buffer.alloc(50 * 1024 * 1024 + 1));
+  await page.locator("#f-banniere_video_url-fichier").setInputFiles(grosse);
+  await expect(page.locator("#ba-erreur")).toHaveText("La vidéo fait 51 Mo : 50 Mo au plus. Raccourcissez-la ou compressez-la.");
+  await page.locator("#f-banniere_video_url-fichier").setInputFiles({ name: "film.mov", mimeType: "video/quicktime", buffer: Buffer.from("x") });
+  await expect(page.locator("#ba-erreur")).toHaveText("La vidéo doit être au format MP4 ou WebM.");
+  expect(await appels(page, "adminVideo")).toHaveLength(0);
+  // Sent right away, previewed at the banner's size (3:1)
+  await page.locator("#f-banniere_video_url-fichier").setInputFiles(WEBM);
+  await expect(page.locator("#ba-toast")).toHaveText("Vidéo prête : enregistrez pour la publier");
+  const [{ arg }] = await appels(page, "adminVideo");
+  expect(arg).toMatchObject({ id: "b1", type: "video/webm" });
+  const apercu = page.locator("#f-banniere_video_url-apercu");
+  await expect(apercu).toBeVisible();
+  const r = await apercu.boundingBox();
+  expect(Math.abs(r.width / r.height - 3)).toBeLessThan(.05);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
+  const lire = () => page.evaluate(() => window.__billetS.billetteries.find(b => b.id === "b1"));
+  expect((await lire()).banniere_video_url).toMatch(/^blob:/);
+  // Back on the form: « Vidéo » chosen; switching to « Image » and saving removes the video
+  await expect(page.getByLabel("Vidéo", { exact: true })).toBeChecked();
+  await page.getByLabel("Image", { exact: true }).check();
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
+  expect((await lire()).banniere_video_url).toBeNull();
+});
+
+test("bannière vidéo : à la création, la vidéo est déposée une fois la billetterie créée", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#nouvelle");
+  const WEBM = await videoWebm(page);
+  await page.getByLabel("Nom de l'événement").fill("Fête paroissiale");
+  await page.getByLabel("Début", { exact: true }).fill("2027-06-24T19:30");
+  await page.getByLabel("Vidéo", { exact: true }).check();
+  await page.locator("#f-banniere_video_url-fichier").setInputFiles(WEBM);
+  await expect(page.locator("#f-banniere_video_url-apercu")).toBeVisible();
+  expect(await appels(page, "adminVideo")).toHaveLength(0);
+  await page.getByRole("button", { name: "Créer la billetterie" }).click();
+  await expect(page).toHaveURL(/#b\/b6\/catalogue$/);
+  const [{ arg }] = await appels(page, "adminVideo");
+  expect(arg.id).toBe("b6");
+  const b6 = await page.evaluate(() => window.__billetS.billetteries.find(b => b.id === "b6"));
+  expect(b6.banniere_video_url).toMatch(/^blob:/);
 });

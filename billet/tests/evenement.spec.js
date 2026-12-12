@@ -1,5 +1,5 @@
 // [module billet] Page publique d'un événement.
-const { test, expect, data, quantite } = require("./helpers");
+const { test, expect, data, quantite, videoWebm } = require("./helpers");
 const axePath = require.resolve("axe-core/axe.min.js");
 
 async function audit(page) {
@@ -143,4 +143,51 @@ test("dates sous le thème, compactes et en bon français", async ({ ouvrir, pag
   Object.assign(sans.billetteries[0], cas[0][0]);
   await ouvrir("?e=concert-de-noel", { data: sans });
   await expect(page.locator(".bt-tete .bt-dates")).toHaveText("28 mai → 30 mai 2027");
+});
+
+test("bannière vidéo : à la place de la photo, en boucle sans le son, exactement à la taille de la bannière, avec pause @mobile", async ({ ouvrir, page }) => {
+  // The video is served from an https address, as from the « billet-videos » storage
+  const URL_VIDEO = "https://videos.example.org/boucle.webm";
+  await page.goto("about:blank");
+  const WEBM = await videoWebm(page);
+  await page.route(URL_VIDEO, r => r.fulfill({ status: 200, contentType: "video/webm", body: WEBM.buffer }));
+  // The test project asks for reduced motion everywhere (playwright.config.js): here, no preference
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const d = { ...data, billetteries: data.billetteries.map(b => (b.id === "b1" ? { ...b, banniere_url: "data:image/gif;base64,R0lGODlhAQABAAAAACw=", banniere_video_url: URL_VIDEO } : b)) };
+  await ouvrir("?e=concert-de-noel", { data: d });
+  const banniere = page.locator("#bt-main > :first-child"), video = banniere.locator("video");
+  await expect(banniere).toHaveClass("bt-banniere avec-video avec-theme");
+  await expect(banniere.locator("img")).toHaveCount(0);
+  await expect(video).toHaveAttribute("src", URL_VIDEO);
+  expect(await video.evaluate(v => [v.loop, v.muted, v.autoplay, v.playsInline])).toEqual([true, true, true, true]);
+  // Strictly the banner's size (3:1), the video cropped to fill it
+  const [rb, rv] = [await banniere.boundingBox(), await video.boundingBox()];
+  expect([rv.x, rv.y, rv.width, rv.height].map(Math.round)).toEqual([rb.x, rb.y, rb.width, rb.height].map(Math.round));
+  expect(Math.abs(rb.width / rb.height - 3)).toBeLessThan(.05);
+  expect(await video.evaluate(v => getComputedStyle(v).objectFit)).toBe("cover");
+  // The theme stays written over it; it plays, and the button pauses it
+  await expect(banniere.locator(".bt-theme")).toHaveText(/chorale/);
+  await expect.poll(() => video.evaluate(v => !v.paused && v.currentTime > 0)).toBe(true);
+  await page.getByRole("button", { name: "Mettre la vidéo en pause" }).click();
+  await expect(page.getByRole("button", { name: "Lire la vidéo" })).toBeFocused();
+  expect(await video.evaluate(v => v.paused)).toBe(true);
+  await audit(page).then(v => expect(v).toEqual([]));
+  await page.getByRole("button", { name: "Lire la vidéo" }).click();
+  await expect.poll(() => video.evaluate(v => !v.paused)).toBe(true);
+});
+
+test("bannière vidéo : arrêtée au départ quand l'appareil demande de réduire les animations", async ({ ouvrir, page }) => {
+  const URL_VIDEO = "https://videos.example.org/boucle.webm";
+  await page.goto("about:blank");
+  const WEBM = await videoWebm(page);
+  await page.route(URL_VIDEO, r => r.fulfill({ status: 200, contentType: "video/webm", body: WEBM.buffer }));
+  await page.emulateMedia({ reducedMotion: "reduce" }); // as everywhere in the tests (playwright.config.js), said here
+  const d = { ...data, billetteries: data.billetteries.map(b => (b.id === "b1" ? { ...b, banniere_video_url: URL_VIDEO } : b)) };
+  await ouvrir("?e=concert-de-noel", { data: d });
+  const video = page.locator(".bt-banniere video");
+  await expect(video).toHaveCount(1);
+  expect(await video.evaluate(v => v.autoplay)).toBe(false);
+  await page.waitForTimeout(300);
+  expect(await video.evaluate(v => v.paused)).toBe(true);
+  await expect(page.getByRole("button", { name: "Lire la vidéo" })).toBeVisible();
 });

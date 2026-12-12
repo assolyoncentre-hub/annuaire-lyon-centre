@@ -60,4 +60,20 @@ async function aDroite(loc) {
   expect(r).toEqual({ ecart: 0, dernier: true });
 }
 
-module.exports = { test, expect, data, quantite, aDroite };
+// Real WebM video (half a second, recorded from a canvas in the page): the preview can play it
+async function videoWebm(page) {
+  const b64 = await page.evaluate(async () => {
+    const c = document.createElement("canvas"); c.width = 360; c.height = 120;
+    const g = c.getContext("2d"), flux = c.captureStream(25), rec = new MediaRecorder(flux, { mimeType: "video/webm" }), morceaux = [];
+    rec.ondataavailable = e => morceaux.push(e.data);
+    const fin = new Promise(ok => { rec.onstop = ok; });
+    rec.start();
+    for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? "#d00" : "#00d"; g.fillRect(0, 0, 360, 120); await new Promise(r => setTimeout(r, 40)); }
+    rec.stop(); await fin;
+    const buf = await new Blob(morceaux, { type: "video/webm" }).arrayBuffer();
+    let s = ""; new Uint8Array(buf).forEach(x => { s += String.fromCharCode(x); }); return btoa(s);
+  });
+  return { name: "boucle.webm", mimeType: "video/webm", buffer: Buffer.from(b64, "base64") };
+}
+
+module.exports = { test, expect, data, quantite, aDroite, videoWebm };

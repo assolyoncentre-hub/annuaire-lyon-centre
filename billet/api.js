@@ -60,6 +60,14 @@ window.makeBilletApi = function () {
       if (error) throw error;
       return sb.storage.from("billet-images").getPublicUrl(chemin).data.publicUrl;
     },
+    // Vidéo de bannière (MP4 ou WebM, 50 Mo au plus) déposée dans l'espace « billet-videos », dossier de la billetterie :
+    // renvoie son adresse publique
+    async adminVideo(billetterie, fichier) {
+      const sb = await getSb(), chemin = billetterie + "/banniere-" + Date.now() + (fichier.type === "video/webm" ? ".webm" : ".mp4");
+      const { error } = await sb.storage.from("billet-videos").upload(chemin, fichier, { contentType: fichier.type, cacheControl: "31536000" });
+      if (error) throw error;
+      return sb.storage.from("billet-videos").getPublicUrl(chemin).data.publicUrl;
+    },
     // Étape 2 : tarifs, options, questions et codes promo d'une billetterie. Chaque écriture renvoie le catalogue.
     // type : "date" | "formule" | "tarif" | "option" | "question" | "code" ; id vide : création ; champs absents : inchangés
     adminCatalogue: billetterie => sbRpc("billet_admin_catalogue", { p_billetterie: billetterie }),

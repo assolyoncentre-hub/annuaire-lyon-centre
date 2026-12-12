@@ -30,8 +30,8 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
     commandes: S.commandes.filter(c => c.billetterie_id === b.id).length });
   const COLONNES = ["slug", "nom", "type_campagne", "presentation", "sous_theme", "description", "duree", "debut", "fin", "lieu_nom", "lieu_adresse", "lieu_code_postal",
     "lieu_ville", "lieu_pays", "jauge", "places_restantes_affichees", "vente_debut", "vente_fin", "contact_email", "contact_telephone", "couleur",
-    "vignette_url", "banniere_url", "message_remerciement", "infos_pratiques", "don_propose", "don_suggere_centimes", "etat"];
-  const TEXTE = new Set(["type_campagne", "presentation", "sous_theme", "description", "lieu_nom", "lieu_adresse", "lieu_code_postal", "lieu_ville", "lieu_pays", "contact_telephone", "vignette_url", "banniere_url", "message_remerciement", "infos_pratiques"]);
+    "vignette_url", "banniere_url", "banniere_video_url", "message_remerciement", "infos_pratiques", "don_propose", "don_suggere_centimes", "etat"];
+  const TEXTE = new Set(["type_campagne", "presentation", "sous_theme", "description", "lieu_nom", "lieu_adresse", "lieu_code_postal", "lieu_ville", "lieu_pays", "contact_telephone", "vignette_url", "banniere_url", "banniere_video_url", "message_remerciement", "infos_pratiques"]);
   let n = S.billetteries.length + 1;
   for (const k of ["formules", "dates", "tarifs", "options", "questions", "codes_promo", "commandes", "participants", "options_choisies", "reponses", "reponses_payeur", "paiements", "stripe_payees",
     "administrateurs", "controles", "benevoles", "essais_code", "passages"]) S[k] ||= [];
@@ -224,6 +224,15 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       if (!id || !S.billetteries.some(b => b.id === id) || !peutGerer(id)) refuse();
       return await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
     },
+    // Comme billet_banniere_video (espace « billet-videos » : MP4 ou WebM, 50 Mo au plus) : la vidéo n'est gardée que
+    // le temps de la page (adresse blob:), trop lourde pour les données de démo gardées dans le navigateur
+    async adminVideo(id, blob) {
+      log("adminVideo", { id, type: blob.type, taille: blob.size });
+      if (!id || !S.billetteries.some(b => b.id === id) || !peutGerer(id)) refuse();
+      if (!["video/mp4", "video/webm"].includes(blob.type)) throw new Error("mime type " + blob.type + " is not supported");
+      if (blob.size > 52428800) throw new Error("The object exceeded the maximum allowed size");
+      return URL.createObjectURL(blob);
+    },
     async adminSupprimer(id) {
       log("adminSupprimer", id);
       if (!peutGerer(id)) refuse();
@@ -311,7 +320,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
         slug: b.slug, nom: b.nom, type_campagne: b.type_campagne || null, presentation: b.presentation || null, sous_theme: b.sous_theme || null, description: b.description || null,
         duree: b.duree || "journee", debut: b.debut || null, fin: b.fin || null, lieu,
         contact_email: b.contact_email || null, contact_telephone: b.contact_telephone || null, couleur: b.couleur || null,
-        vignette_url: b.vignette_url || null, banniere_url: b.banniere_url || null,
+        vignette_url: b.vignette_url || null, banniere_url: b.banniere_url || null, banniere_video_url: b.banniere_video_url || null,
         don_propose: !!b.don_propose, don_suggere_centimes: b.don_suggere_centimes || null,
         vente: etatVente(b), vente_debut: b.vente_debut || null, vente_fin: b.vente_fin || null,
         places_restantes: b.places_restantes_affichees && b.jauge ? Math.max(b.jauge - pris, 0) : null,

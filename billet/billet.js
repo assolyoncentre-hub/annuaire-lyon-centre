@@ -114,11 +114,30 @@
       naviguer("coordonnees");
     });
   }
-  // En tête de chaque étape : la bannière, puis le thème en titre
+  // Banner video: looped, muted, decorative; a pause / play button (WCAG 2.2.2). Paused from the start when the device
+  // asks for reduced motion; the choice holds across the steps of the purchase
+  let videoEnPause = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false;
+  const PAUSE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>';
+  const LECTURE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>';
+  const boutonVideo = () => '<button type="button" class="bt-video-bouton" id="bt-video-bouton" aria-label="' + (videoEnPause ? "Lire la vidéo" : "Mettre la vidéo en pause") + '">' + (videoEnPause ? LECTURE : PAUSE) + "</button>";
+  document.addEventListener("click", ev => {
+    const bt = ev.target.closest("#bt-video-bouton");
+    if (!bt) return;
+    const v = bt.parentElement.querySelector("video");
+    videoEnPause = !videoEnPause;
+    if (videoEnPause) v.pause(); else v.play().catch(() => {});
+    bt.outerHTML = boutonVideo();
+    $("bt-video-bouton").focus();
+  });
+  // En tête de chaque étape : la bannière (photo, ou vidéo à sa place), puis le thème en titre
   function tete(e) {
     const d = dates(e);
     const texte = (e.presentation ? '<h1 class="bt-theme">' + esc(e.presentation) + "</h1>" : "") +
       (e.sous_theme ? '<p class="bt-sous-theme">' + esc(e.sous_theme) + "</p>" : "") + (d ? '<p class="bt-dates" id="bt-dates">' + esc(d) + "</p>" : "");
+    // Video: exactly the banner's size (3:1, cropped to fill it), the theme written over it as over the photo
+    if (e.banniere_video_url && /^(https:\/\/|blob:)/.test(e.banniere_video_url))
+      return '<div class="bt-banniere avec-video' + (texte ? " avec-theme" : "") + '"><video class="bt-banniere-video" src="' + esc(e.banniere_video_url) + '" muted loop playsinline preload="auto"' + (videoEnPause ? "" : " autoplay") + ' aria-hidden="true"></video>' +
+        (texte ? '<div class="bt-banniere-texte">' + texte + "</div>" : "") + boutonVideo() + "</div>";
     if (!(e.banniere_url && /^(https:\/\/|data:image\/)/.test(e.banniere_url))) return texte ? '<div class="bt-tete">' + texte + "</div>" : "";
     // Avec une photo, le thème et les dates s'écrivent dessus, en blanc sur un dégradé sombre (lisible quelle que soit la photo)
     return '<div class="bt-banniere' + (texte ? " avec-theme" : "") + '"><img alt="" src="' + esc(e.banniere_url) + '">' + (texte ? '<div class="bt-banniere-texte">' + texte + "</div>" : "") + "</div>";
