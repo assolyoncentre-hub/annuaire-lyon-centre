@@ -9,7 +9,7 @@
     const haut = cadre.getBoundingClientRect().top + window.scrollY;
     cadre.style.height = Math.max(480, window.innerHeight - haut) + "px";
   };
-  // Adresse propre : #billet, #billet/nouvelle, #billet/<slug>[/catalogue|/limites|/participants]. Le cadre l'ouvre
+  // Adresse propre : #billet, #billet/nouvelle, #billet/<slug>[/catalogue|/limites|/participants|/diffuser]. Le cadre l'ouvre
   // (#s/<slug>… dans le back-office, qui retrouve l'événement), et la met à jour à chaque page (billetAdresse)
   let chemin = null;
   const interieur = c => (c === "nouvelle" ? "#nouvelle" : c ? "#s/" + c : "#");

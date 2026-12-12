@@ -1,7 +1,8 @@
 // [module billet] Back-office : liste des billetteries, fiche d'une billetterie (étape 1 : informations, dates, lieu,
-// présentation, personnalisation, paramètres de vente, diffusion), son catalogue (étape 2 : tarifs, options,
+// présentation, personnalisation, paramètres de vente), son catalogue (étape 2 : tarifs, options,
 // questions, codes promo, et dates et formules pour un parcours d'achat en étapes) et ses limites (étape 3 : jauge, places
-// des dates, quotas). Adresses : admin.html (liste), #nouvelle, #b/<id>, #b/<id>/catalogue, #b/<id>/limites.
+// des dates, quotas), ses participants et sa diffusion (lien, QR code). Adresses : admin.html (liste), #nouvelle, #b/<id>,
+// #b/<id>/catalogue, #b/<id>/limites, #b/<id>/participants, #b/<id>/diffuser.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -15,7 +16,7 @@
   // zoneSuivie : ce que l'onglet permet de modifier (formulaire, grille des prix, tableau des limites) ; initial : son état
   // d'origine. Modifié = différent de l'origine : revenir à la main aux valeurs d'origine redésactive les boutons.
   let sauver = null, modifie = false, hashCourant = location.hash, zoneSuivie = null, initial = "";
-  const etatDe = el => JSON.stringify([...el.querySelectorAll("input, select, textarea")].filter(x => x.type !== "file" && x.id !== "ba-lien")
+  const etatDe = el => JSON.stringify([...el.querySelectorAll("input, select, textarea")].filter(x => x.type !== "file")
     .map(x => (x.type === "checkbox" || x.type === "radio" ? x.checked : x.value)));
   function suivre(el) { zoneSuivie = el; initial = el ? etatDe(el) : ""; marquer(false); }
   function marquer(oui = zoneSuivie ? etatDe(zoneSuivie) !== initial : false) {
@@ -204,8 +205,6 @@
         zone("administrateurs", 'Administrateurs de l\'événement <span class="opt">(une adresse Google par ligne)</span>', admins.join("\n"), 'rows="3" autocomplete="off" spellcheck="false" aria-describedby="f-administrateurs-aide"')
           .replace(/<\/div>$/, '<span class="aide" id="f-administrateurs-aide">Avec ce compte Google, ils ouvrent l\'application <a href="../entrees/" target="_blank" rel="noopener">Entrées</a> pour cet événement : équipe des bénévoles, entrées en direct et bilan. Les gestionnaires de la billetterie y ont toujours accès.</span></div>') +
       "</fieldset>" +
-      // Lien public (ou privé) : seulement une fois la billetterie diffusée ; l'État est tout en haut, à droite du nom
-      (!nouvelle && b.etat !== "brouillon" && b.etat !== "archive" ? '<fieldset><legend>Diffusion</legend><div class="field"><label for="ba-lien">Lien ' + (b.etat === "prive" ? "privé" : "public") + '</label><div class="ba-diffusion"><input id="ba-lien" readonly value="' + esc(lienPublic(b)) + '"><button type="button" class="btn btn-ghost" id="ba-copier">Copier</button></div></div></fieldset>' : "") +
       '<p class="ba-erreur" id="ba-erreur" role="alert" hidden></p>' +
       "</form>";
 
@@ -241,9 +240,6 @@
     f.querySelectorAll("input[name=duree]").forEach(r => r.addEventListener("change", dates)); dates();
     const don = () => { f.don_suggere.closest(".field").hidden = !f.don_propose.checked; };
     f.don_propose.addEventListener("change", don); don();
-    $("ba-copier")?.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText($("ba-lien").value); toast("Lien copié"); } catch { $("ba-lien").select(); }
-    });
     $("ba-supprimer")?.addEventListener("click", async () => {
       if (!window.confirm("Supprimer définitivement « " + b.nom + " » ?")) return;
       try { await bapi.adminSupprimer(b.id); toast("Billetterie supprimée"); marquer(false); location.hash = ""; } catch (e) { montrerErreur(erreur(e)); }
@@ -290,34 +286,38 @@
       finally { if ($("ba-enregistrer") && (modifie || nouvelle)) $("ba-enregistrer").disabled = false; }
     });
   }
-  // Barre du haut et onglets d'une billetterie (étapes 1, 2 et 3), fixe au défilement : retour, nom (dans l'annuaire), voir la page. À droite, dans tous les onglets :
-  // Annuler puis Enregistrer (bouton principal, le plus à droite), actifs dès qu'une modification attend ; avant eux, actions
-  // (fiche : Supprimer). Création : « Créer la billetterie », toujours actif, et Annuler revient à la liste.
+  // Menu de gauche, puis barre d'une billetterie, fixe au défilement, juste au-dessus des onglets de Réglages (étapes 1, 2
+  // et 3) : retour, nom (dans l'annuaire). À droite, dans les onglets qui modifient : Annuler puis Enregistrer (bouton
+  // principal, le plus à droite), actifs dès qu'une modification attend ; avant eux, actions (fiche : Supprimer).
+  // Création : « Créer la billetterie », toujours actif, et Annuler revient à la liste.
   function entete(b, onglet, actions = "") {
     sauver = null; zoneSuivie = null; marquer(false);
     const nouvelle = !b.id;
-    // Participants (read only): no Cancel / Save
-    if (onglet !== "participants") actions += '<button type="button" class="btn btn-ghost" id="ba-annuler"' + (nouvelle ? ' data-toujours="1"' : " disabled") + ">Annuler</button>" +
+    // Participants and Diffuser (read only): no Cancel / Save
+    if (!["participants", "diffuser"].includes(onglet)) actions += '<button type="button" class="btn btn-ghost" id="ba-annuler"' + (nouvelle ? ' data-toujours="1"' : " disabled") + ">Annuler</button>" +
       '<button type="button" class="btn btn-primary" id="ba-enregistrer"' + (nouvelle ? ' data-toujours="1"' : " disabled") + ">" + (nouvelle ? "Créer la billetterie" : "Enregistrer") + "</button>";
-    return '<div class="ba-barre ba-barre-haut"><a class="btn btn-ghost ba-btn-icone" href="#" aria-label="Toutes les billetteries" title="Toutes les billetteries">' + billetIcones.svg("arrow-left") + "</a>" +
+    const reglages = ["fiche", "catalogue", "limites"].includes(onglet), id = esc(b.id);
+    return (onglet ? menu(b, onglet) : "") +
+      '<div class="ba-barre ba-barre-haut"><a class="btn btn-ghost ba-btn-icone" href="#" aria-label="Toutes les billetteries" title="Toutes les billetteries">' + billetIcones.svg("arrow-left") + "</a>" +
       // Event name, shown only inside the annuaire's Billetterie tab (the back-office banner, which carries it, is hidden there)
-      '<span class="ba-barre-nom">' + esc(nouvelle ? "Nouvelle billetterie" : b.nom) + "</span>" + (b.id && b.etat !== "brouillon" ? '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lienPublic(b)) + '" aria-label="Voir la page" title="Voir la page">' + billetIcones.svg("globe") + '<span class="ba-voir-texte">Voir la page</span></a>' : "") +
+      '<span class="ba-barre-nom">' + esc(nouvelle ? "Nouvelle billetterie" : b.nom) + "</span>" +
       '<span class="ba-barre-actions">' + actions + "</span>" + "</div>" +
-      (onglet ? menu(b, onglet) : "");
+      (reglages ? '<nav class="ba-onglets" aria-label="Réglages de la billetterie"><a href="#b/' + id + '"' + (onglet === "fiche" ? ' aria-current="page"' : "") + ">1. La billetterie</a>" +
+        '<a href="#b/' + id + '/catalogue"' + (onglet === "catalogue" ? ' aria-current="page"' : "") + ">2. Dates, tarifs et options</a>" +
+        '<a href="#b/' + id + '/limites"' + (onglet === "limites" ? ' aria-current="page"' : "") + ">3. Jauges et limites</a></nav>" : "");
   }
   // Menu de gauche (comme l'Administration de l'annuaire) : Réglages (étapes 1, 2 et 3, en onglets soulignés au-dessus du contenu),
-  // Participants et Check-in (l'application Entrées, dans le même onglet (hors du cadre de l'annuaire), déjà sur cet événement).
-  // Sur ordinateur, en colonne à gauche ; en dessous de 861 px, boutons accolés au-dessus du contenu.
+  // Participants, Check-in (l'application Entrées, dans le même onglet (hors du cadre de l'annuaire), déjà sur cet événement)
+  // et Diffuser (lien, page publique, QR code). Sur ordinateur, en colonne à gauche ; en dessous de 861 px, boutons accolés
+  // au-dessus de la barre et du contenu.
   function menu(b, onglet) {
     const reglages = ["fiche", "catalogue", "limites"].includes(onglet), id = esc(b.id);
     return '<nav class="ba-menu" aria-label="Billetterie">' +
         '<a href="#b/' + id + '"' + (reglages ? ' aria-current="true"' : "") + ">" + billetIcones.svg("settings") + "Réglages</a>" +
         '<a href="#b/' + id + '/participants"' + (onglet === "participants" ? ' aria-current="page"' : "") + ">" + billetIcones.svg("users") + "Participants</a>" +
         '<a href="../entrees/#e/' + id + '" target="_top" id="ba-checkin">' + billetIcones.svg("scan-line") + "Check-in</a>" +
-      "</nav>" +
-      (reglages ? '<nav class="ba-onglets" aria-label="Réglages de la billetterie"><a href="#b/' + id + '"' + (onglet === "fiche" ? ' aria-current="page"' : "") + ">1. La billetterie</a>" +
-        '<a href="#b/' + id + '/catalogue"' + (onglet === "catalogue" ? ' aria-current="page"' : "") + ">2. Dates, tarifs et options</a>" +
-        '<a href="#b/' + id + '/limites"' + (onglet === "limites" ? ' aria-current="page"' : "") + ">3. Jauges et limites</a></nav>" : "");
+        '<a href="#b/' + id + '/diffuser"' + (onglet === "diffuser" ? ' aria-current="page"' : "") + ">" + billetIcones.svg("share-2") + "Diffuser</a>" +
+      "</nav>";
   }
   function montrerErreur(msg, champ) {
     const p = $("ba-erreur"); p.textContent = msg; p.hidden = false;
@@ -830,7 +830,57 @@
     dessiner();
   }
 
-  // The site's address follows the page shown in the frame: #billet, #billet/nouvelle, #billet/<slug>[/catalogue|/limites|/participants]
+  // Diffuser : lien de la page publique (privé : avec sa clé) à copier, la page dans un nouvel onglet, et son QR code
+  // (qrcode-generator.js, chargé à la première demande), téléchargeable en PNG. Seulement une billetterie publique ou privée.
+  const chargerQr = () => window.qrcode ? Promise.resolve() : new Promise((ok, ko) => {
+    const s = document.createElement("script");
+    s.src = new URL("qrcode-generator.js", location.href).href; s.onload = ok; s.onerror = () => ko(new Error("Impossible de charger le QR code."));
+    document.head.appendChild(s);
+  });
+  async function afficherDiffuser(id) {
+    const b = billetterie = await bapi.adminLire(id);
+    $("ba-sous-titre").textContent = b.nom;
+    document.title = "Diffuser – " + b.nom;
+    if (b.etat === "brouillon" || b.etat === "archive") {
+      $("ba-main").innerHTML = entete(b, "diffuser") + '<p class="aide ba-g-aide" id="ba-non-diffusee">' + (b.etat === "brouillon" ? "Cette billetterie est un brouillon" : "Cette billetterie est archivée") +
+        ' : passez son état à «\u00a0Publique\u00a0» ou «\u00a0Privée\u00a0» (<a href="#b/' + esc(b.id) + '">1. La billetterie</a>) pour la diffuser.</p>';
+      return;
+    }
+    await chargerQr();
+    const lien = lienPublic(b), prive = b.etat === "prive";
+    const qr = window.qrcode(0, "M"); qr.addData(lien); qr.make();
+    const n = qr.getModuleCount(), m = 4, cote = n + 2 * m;
+    let d = "";
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) d += "M" + (k + m) + " " + (r + m) + "h1v1h-1z";
+    $("ba-main").innerHTML = entete(b, "diffuser") +
+      '<div class="ba-form ba-diffuser">' +
+      '<fieldset><legend>Lien</legend><div class="field"><label for="ba-lien">Lien ' + (prive ? "privé" : "public") + "</label>" +
+        '<div class="ba-diffusion"><input id="ba-lien" readonly value="' + esc(lien) + '"' + (prive ? ' aria-describedby="ba-lien-aide"' : "") + ">" +
+        '<button type="button" class="btn btn-ghost" id="ba-copier">' + billetIcones.svg("copy") + "Copier</button>" +
+        '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lien) + '">' + billetIcones.svg("globe") + "Voir la page</a></div>" +
+        (prive ? '<span class="aide" id="ba-lien-aide">Billetterie privée : seules les personnes qui ont ce lien la voient.</span>' : "") + "</div></fieldset>" +
+      '<fieldset><legend>QR code</legend><div class="ba-qr-zone">' +
+        '<svg class="ba-qr" id="ba-qr" viewBox="0 0 ' + cote + " " + cote + '" role="img" aria-label="QR code de la page de l\'événement" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>' +
+        '<div><p class="aide">À imprimer sur une affiche ou un flyer, ou à projeter : on le scanne avec l\'appareil photo du téléphone pour ouvrir la page de l\'événement.</p>' +
+        '<button type="button" class="btn btn-ghost" id="ba-qr-png">' + billetIcones.svg("download") + "Télécharger le QR code</button></div></div></fieldset>" +
+      "</div>";
+    $("ba-copier").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(lien); toast("Lien copié"); } catch { $("ba-lien").select(); }
+    });
+    // PNG of 1 200 px or more, white margin included, every module the same whole number of pixels
+    $("ba-qr-png").addEventListener("click", () => {
+      const t = Math.ceil(1200 / cote), c = document.createElement("canvas");
+      c.width = c.height = cote * t;
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#000";
+      for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) g.fillRect((k + m) * t, (r + m) * t, t, t);
+      const a = document.createElement("a");
+      a.href = c.toDataURL("image/png"); a.download = "qr-code-" + b.slug + ".png";
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+  }
+
+  // The site's address follows the page shown in the frame: #billet, #billet/nouvelle, #billet/<slug>[/catalogue|/limites|/participants|/diffuser]
   function adresseSite() {
     const m = location.hash.match(/^#b\/([^/]+)(\/.*)?$/);
     const b = m && [billetterie, ficheCourante].find(x => x?.id === decodeURIComponent(m[1]));
@@ -848,7 +898,7 @@
     hashCourant = h;
     try {
       // Readable address from the site (#billet/<slug>[/tab]): the event is found by its slug, then shown by its id
-      const s = h.match(/^#s\/([^/]+)(\/(?:catalogue|limites|participants))?$/);
+      const s = h.match(/^#s\/([^/]+)(\/(?:catalogue|limites|participants|diffuser))?$/);
       if (s) {
         const b = (await bapi.adminListe()).find(x => x.slug === decodeURIComponent(s[1]));
         history.replaceState(null, "", b ? "#b/" + b.id + (s[2] || "") : location.pathname + location.search);
@@ -858,6 +908,7 @@
       else if (/^#b\/[^/]+\/catalogue$/.test(h)) await afficherCatalogue(decodeURIComponent(h.slice(3, -10)));
       else if (/^#b\/[^/]+\/limites$/.test(h)) await afficherLimites(decodeURIComponent(h.slice(3, -8)));
       else if (/^#b\/[^/]+\/participants$/.test(h)) await afficherParticipants(decodeURIComponent(h.slice(3, -13)));
+      else if (/^#b\/[^/]+\/diffuser$/.test(h)) await afficherDiffuser(decodeURIComponent(h.slice(3, -9)));
       else if (h.startsWith("#b/")) await afficherFiche(decodeURIComponent(h.slice(3)));
       else await afficherListe();
       adresseSite();

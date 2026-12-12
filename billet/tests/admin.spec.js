@@ -62,11 +62,13 @@ test("créer une billetterie : adresse proposée d'après le nom, dates, lieu, b
   expect(arg.id).toBeUndefined();
   expect(arg.p).toMatchObject({ nom: "Fête de la Saint-Jean !", slug: "fete-de-la-saint-jean", duree: "journee", etat: "brouillon", lieu_ville: "Lyon", don_suggere_centimes: null });
   expect(new Date(arg.p.debut).getTime()).toBe(new Date("2027-06-24T19:30").getTime());
-  // Brouillon : ni lien ni bouton « Voir la page »
+  // Brouillon : rien à diffuser (ni lien ni QR code)
   await page.getByRole("link", { name: "1. La billetterie" }).click();
   await expect(page.getByLabel("Nom de l'événement")).toHaveValue("Fête de la Saint-Jean !");
+  await page.getByRole("link", { name: "Diffuser" }).click();
+  await expect(page.locator("#ba-non-diffusee")).toContainText("Cette billetterie est un brouillon");
   await expect(page.locator("#ba-lien")).toHaveCount(0);
-  await expect(page.locator("#ba-voir")).toHaveCount(0);
+  await expect(page.locator("#ba-qr")).toHaveCount(0);
 });
 
 test("modifier : publier, lien privé à copier, don suggéré en euros", async ({ ouvrirAdmin, page }) => {
@@ -82,13 +84,18 @@ test("modifier : publier, lien privé à copier, don suggéré en euros", async 
   await page.getByLabel(/^Sous-thème/).fill("ce qui nous rend humains");
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
-  await expect(page.locator("#ba-lien")).toHaveValue(/billet\/\?e=concert-de-noel&k=a1b2c3$/);
-  await expect(page.getByText("Lien privé")).toBeVisible();
+  // Plus de lien dans la fiche : il est sur la page Diffuser
+  await expect(page.locator("#ba-lien")).toHaveCount(0);
   const [{ arg }] = await appels(page, "adminEnregistrer");
   expect(arg.p).toMatchObject({ nom: "Grand concert de Noël", don_suggere_centimes: 800, etat: "prive", sous_theme: "ce qui nous rend humains" });
   // Sans don proposé, pas de montant
   await page.getByLabel("Proposer un don en plus à la paroisse").uncheck();
   await expect(page.getByLabel("Don suggéré")).toBeHidden();
+  // Diffuser : le lien privé, avec sa clé
+  await page.getByLabel("Proposer un don en plus à la paroisse").check();
+  await page.getByRole("link", { name: "Diffuser" }).click();
+  await expect(page.locator("#ba-lien")).toHaveValue(/billet\/\?e=concert-de-noel&k=a1b2c3$/);
+  await expect(page.getByText("Lien privé")).toBeVisible();
 });
 
 test("erreurs : adresse déjà prise, fin avant le début", async ({ ouvrirAdmin, page }) => {
@@ -130,10 +137,9 @@ test("ce que la fiche enregistre est lu par la page publique", async ({ ouvrirAd
   await ouvrirAdmin("#b/b3");
   await page.getByLabel("État").selectOption("public");
   await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
+  await page.getByRole("link", { name: "Diffuser" }).click();
   await expect(page.locator("#ba-voir")).toHaveAttribute("href", /\?e=brouillon-kermesse$/);
-  // Icône globe, et la page publique dans un nouvel onglet
-  await expect(page.locator("#ba-voir svg.ic")).toHaveCount(1);
-  await expect(page.locator("#ba-voir")).toHaveAttribute("target", "_blank");
   const e = await page.evaluate(() => window.__billetApi.evenement("brouillon-kermesse"));
   expect(e.nom).toBe("Kermesse (brouillon)");
 });
@@ -255,10 +261,15 @@ test("liste : pas de « Tableau de bord » sans le droit « billetteries »", as
   await expect(page.locator("#ba-tdb")).toHaveCount(0);
 });
 
-test("menu d'une billetterie : Réglages (étapes 1, 2, 3), Participants, Check-in dans le même onglet", async ({ ouvrirAdmin, page }) => {
+test("menu d'une billetterie : Réglages (étapes 1, 2, 3), Participants, Check-in dans le même onglet, Diffuser", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin("#b/b1/catalogue");
   const menu = page.locator(".ba-menu a");
-  await expect(menu).toHaveText(["Réglages", "Participants", "Check-in"]);
+  await expect(menu).toHaveText(["Réglages", "Participants", "Check-in", "Diffuser"]);
+  // The bar (back, Cancel, Save) sits right above the settings tabs, in the right-hand column
+  const barre = await page.locator(".ba-barre-haut").boundingBox(), onglets = await page.locator(".ba-onglets").boundingBox(), m = await page.locator(".ba-menu").boundingBox();
+  expect(Math.abs(barre.x + 16 - onglets.x)).toBeLessThanOrEqual(1);
+  expect(barre.y + barre.height).toBeLessThanOrEqual(onglets.y);
+  expect(barre.x).toBeGreaterThan(m.x + m.width);
   await expect(page.locator(".ba-menu a[aria-current]")).toHaveText("Réglages");
   await expect(page.locator(".ba-onglets a")).toHaveText(["1. La billetterie", "2. Dates, tarifs et options", "3. Jauges et limites"]);
   await expect(page.locator('.ba-onglets a[aria-current="page"]')).toHaveText("2. Dates, tarifs et options");
@@ -268,4 +279,43 @@ test("menu d'une billetterie : Réglages (étapes 1, 2, 3), Participants, Check-
   await expect(page.locator(".ba-onglets")).toHaveCount(0);
   await menu.nth(0).click();
   await expect(page.locator('.ba-onglets a[aria-current="page"]')).toHaveText("1. La billetterie");
+});
+
+test("diffuser : lien à copier, voir la page, QR code de la page, téléchargé en PNG @mobile", async ({ ouvrirAdmin, page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await ouvrirAdmin("#b/b1/diffuser");
+  await expect(page.locator('.ba-menu a[aria-current="page"]')).toHaveText("Diffuser");
+  await expect(page).toHaveTitle("Diffuser – Concert de Noël");
+  // Read only: no Cancel / Save, no settings tabs, no more « Voir la page » in the bar
+  await expect(page.locator("#ba-enregistrer")).toHaveCount(0);
+  await expect(page.locator(".ba-onglets")).toHaveCount(0);
+  await expect(page.locator(".ba-barre-haut #ba-voir")).toHaveCount(0);
+  await expect(page.getByLabel("Lien public")).toHaveValue(/billet\/\?e=concert-de-noel$/);
+  await page.getByRole("button", { name: "Copier" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Lien copié");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/billet\/\?e=concert-de-noel$/);
+  await expect(page.getByRole("link", { name: "Voir la page" })).toHaveAttribute("href", /billet\/\?e=concert-de-noel$/);
+  await expect(page.getByRole("link", { name: "Voir la page" })).toHaveAttribute("target", "_blank");
+  // QR code: decoded back to the event's address (jsQR, as in the Entrées app)
+  await expect(page.getByRole("img", { name: "QR code de la page de l'événement" })).toBeVisible();
+  await page.addScriptTag({ url: "jsqr.js" });
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Télécharger le QR code" }).click()]);
+  expect(dl.suggestedFilename()).toBe("qr-code-concert-de-noel.png");
+  const lu = await page.evaluate(async url => {
+    const img = new Image(); img.src = url; await img.decode();
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height);
+    return { w: c.width, texte: window.jsQR(px.data, c.width, c.height)?.data };
+  }, "data:image/png;base64," + require("fs").readFileSync(await dl.path()).toString("base64"));
+  expect(lu.w).toBeGreaterThanOrEqual(1200);
+  expect(lu.texte).toMatch(/billet\/\?e=concert-de-noel$/);
+  expect(await audit(page)).toEqual([]);
+  // Archived: nothing to share
+  await ouvrirAdmin("#b/b1");
+  await page.getByLabel("État").selectOption("archive");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
+  await page.getByRole("link", { name: "Diffuser" }).click();
+  await expect(page.locator("#ba-non-diffusee")).toContainText("Cette billetterie est archivée");
 });

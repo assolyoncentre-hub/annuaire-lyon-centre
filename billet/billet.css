@@ -83,12 +83,10 @@ a { color: var(--brand); }
 .ba-barre-nom { display: none; }
 .ba-integre .ba-barre-nom { display: block; min-width: 0; margin: 0 8px 0 4px; overflow: hidden; color: var(--text);
   font: 700 22px/1.2 Phudu, Montserrat, sans-serif; white-space: nowrap; text-overflow: ellipsis; }
-/* Téléphone : le nom occupe la ligne de la flèche ; « Voir la page » (en icône) passe à la ligne avec les boutons */
-@media (max-width: 860px) {
-  .ba-integre .ba-barre-nom { flex: 1 1 calc(100% - 64px); margin-right: 0; font-size: 19px; }
-  .ba-integre #ba-voir { padding-left: 11px; padding-right: 11px; }
-  .ba-integre .ba-voir-texte { display: none; }
-}
+/* Téléphone : le nom occupe la ligne de la flèche, les boutons passent à la ligne suivante */
+@media (max-width: 860px) { .ba-integre .ba-barre-nom { flex: 1 1 calc(100% - 64px); margin-right: 0; font-size: 19px; } }
+/* Barre sous le menu (téléphone) : collée au menu, plus en haut de page */
+.ba-menu + .ba-barre-haut { margin-top: 0; }
 .ba-barre-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 10px 16px; border: 0; border-radius: 6px;
   background: #000; color: #fff; font: 600 14px/1.2 Montserrat, sans-serif; text-decoration: none; cursor: pointer; }
@@ -447,15 +445,24 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 .ba-menu a:focus-visible { z-index: 2; outline: 2px solid var(--brand); outline-offset: 2px; }
 .ba-menu a[aria-current] { z-index: 1; background: #000; border-color: #000; color: #fff; }
 @media (max-width: 520px) {
-  .ba-menu a { flex: 1 1 auto; justify-content: center; padding: 0 10px; height: 44px; }
+  /* Quatre colonnes égales, icône au-dessus du libellé */
+  .ba-menu a { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 3px; padding: 0 4px; height: 56px; font-size: 12.5px; }
   .ba-menu a .ic:last-child:not(:first-child) { margin-left: 0; }
 }
 @media (min-width: 861px) {
   #ba-main:has(> .ba-menu) { display: grid; grid-template-columns: 210px minmax(0, 1fr); column-gap: 28px; align-items: start; }
   #ba-main:has(> .ba-menu) > * { grid-column: 2; }
-  #ba-main:has(> .ba-menu) > .ba-barre-haut { grid-column: 1 / -1; }
+  /* Barre dans la colonne de droite, juste au-dessus des onglets de Réglages ; le menu commence à la hauteur des onglets */
+  #ba-main:has(> .ba-menu) > .ba-barre-haut { margin-top: -24px; }
   #ba-main > .ba-menu { grid-column: 1; grid-row: 2 / span 30; position: sticky; top: 80px; flex-direction: column; margin: 0; }
   #ba-main > .ba-menu a { width: 100%; margin: -1.5px 0 0; }
   #ba-main > .ba-menu a:first-child { margin-top: 0; border-radius: 8px 8px 0 0; }
   #ba-main > .ba-menu a:last-child { border-radius: 0 0 8px 8px; }
 }
+/* Diffuser : lien (copier, voir la page) et QR code */
+.ba-diffuser .ba-diffusion { flex-wrap: wrap; }
+.ba-diffuser .ba-diffusion input { flex: 1 1 18rem; }
+.ba-qr-zone { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin: 0 0 14px; }
+.ba-qr { display: block; width: 220px; height: 220px; border: 1px solid var(--border); border-radius: 8px; }
+.ba-qr-zone > div { flex: 1 1 16rem; }
+.ba-qr-zone .aide { margin: 0 0 12px; }

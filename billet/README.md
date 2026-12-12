@@ -144,9 +144,15 @@ formule, la liste simple des tarifs reste.
 
 - Dans chaque groupe de boutons (back-office et page d'achat), le bouton principal (`btn-primary`) est toujours le plus
   à droite : « Supprimer » puis « Enregistrer », « Annuler » puis « Enregistrer », « ← Précédent » puis « Suivant ».
-- Page d'une billetterie dans le back-office : sous la barre du haut, menu `.ba-menu` (comme l'Administration de l'annuaire)
-  Réglages (onglets soulignés « 1. La billetterie », « 2. Dates, tarifs et options », « 3. Jauges et limites »), Participants,
-  Check-in (application Entrées, dans le même onglet) ; en colonne à gauche au-dessus de 860 px, boutons accolés en dessous.
+- Page d'une billetterie dans le back-office : menu `.ba-menu` (comme l'Administration de l'annuaire) Réglages (onglets
+  soulignés « 1. La billetterie », « 2. Dates, tarifs et options », « 3. Jauges et limites »), Participants, Check-in
+  (application Entrées, dans le même onglet), Diffuser ; en colonne à gauche au-dessus de 860 px, boutons accolés en
+  dessous (icône au-dessus du libellé sur téléphone). La barre « ← nom · Supprimer · Annuler · Enregistrer », fixe au
+  défilement, est juste au-dessus des onglets de Réglages (colonne de droite ; sous le menu sur téléphone) ; le nom n'y
+  paraît que dans l'onglet Billetterie de l'annuaire.
+- Diffuser (`#b/<id>/diffuser`) : lien de la page publique (privée : avec sa clé) à copier, « Voir la page » (nouvel
+  onglet) et QR code de ce lien (`qrcode-generator.js`, chargé à la première demande), téléchargeable en PNG (1 200 px au
+  moins) ; rien à diffuser pour un brouillon ou une billetterie archivée.
 
 ## Tests et version de test
 
