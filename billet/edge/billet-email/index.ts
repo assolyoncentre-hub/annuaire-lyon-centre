@@ -99,6 +99,7 @@ function message(d: any, page: string, jeton: string, essai: string | null) {
   const lieu = [b.lieu_nom, b.lieu_adresse, [b.lieu_code_postal, b.lieu_ville].filter(Boolean).join(" ")].filter(Boolean);
   const lienCommande = page.split(/[?#]/)[0] + "?c=" + encodeURIComponent(jeton);
   const itineraire = lieu.length ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(lieu.join(", ")) : "";
+  const prix = (p: any) => (p.montant_centimes || 0) + (p.options || []).reduce((t: number, o: any) => t + (o.montant_centimes || 0), 0);
   const ligneBillet = (p: any) => [p.formule, p.tarif].filter(Boolean).join(" · ") + (p.options?.length ? " + " + p.options.map((o: any) => o.nom).join(", ") : "");
   const sujet = (essai ? "[TEST] " : "") + (nommes.length ? (nommes.length > 1 ? "Vos billets" : "Votre billet") : "Votre commande") + " – " + b.nom;
 
@@ -108,17 +109,20 @@ function message(d: any, page: string, jeton: string, essai: string | null) {
   const champ = (libelle: string, valeur: string) => '<p style="margin:0 0 4px;font:bold 11px/1.3 Arial,Helvetica,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#5b6b7c">' + esc(libelle) + '</p><p style="margin:0 0 14px">' + valeur + "</p>";
   const bouton = (href: string, texte: string) => '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="display:inline-table;margin:0 8px 8px 0"><tr><td style="background:' + couleur + ';border-radius:8px"><a href="' + esc(href) + '" style="display:inline-block;padding:12px 20px;font:bold 15px Arial,Helvetica,sans-serif;color:#ffffff;text-decoration:none;border-radius:8px">' + esc(texte) + "</a></td></tr></table>";
 
-  const lignes = d.participants.map((p: any) => '<tr><td style="padding:8px 0;border-top:1px solid #eef2f6">' +
-    (p.sans_nom ? "<strong>Place suspendue</strong>" : "<strong>" + esc(p.prenom + " " + p.nom) + "</strong>") +
-    '<br><span style="color:#5b6b7c;font-size:14px">' + esc(ligneBillet(p)) + "</span></td></tr>").join("");
+  const lignes = d.participants.map((p: any, i: number) => {
+    const bord = i ? "padding:8px 0;border-top:1px solid #eef2f6;" : "padding:0 0 8px;";
+    return '<tr><td style="' + bord + '">' +
+      (p.sans_nom ? "<strong>Place suspendue</strong>" : "<strong>" + esc(p.prenom + " " + p.nom) + "</strong>") +
+      '<br><span style="color:#5b6b7c;font-size:14px">' + esc(ligneBillet(p)) + '</span></td><td align="right" valign="top" style="' + bord + 'padding-left:16px;white-space:nowrap">' + esc(euros(prix(p))) + "</td></tr>";
+  }).join("");
   const recap = [c.don_centimes ? ["Don à la paroisse", euros(c.don_centimes)] : null, c.reduction_centimes ? ["Réduction", "−" + euros(c.reduction_centimes)] : null,
     ["Total payé", euros(c.total_centimes)]].filter(Boolean) as string[][];
 
   const html = '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(sujet) + "</title></head>" +
     '<body style="margin:0;padding:0;background:#f3f6fa"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f3f6fa"><tr><td align="center" style="padding:24px 12px">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55;color:#14202c">' +
-    // Bandeau : événement, thème, dates
-    '<tr><td style="background:' + couleur + ';padding:24px 28px;color:#ffffff">' +
+    // Bandeau : événement et thème, avec l'anneau de la page d'achat (.hero) ; sans dégradé CSS (Outlook), la couleur seule
+    '<tr><td style="background:' + couleur + ' radial-gradient(circle at calc(100% - 90px) 50px, transparent 154px, rgba(255, 255, 255, .07) 154.5px 210px, transparent 210.5px) no-repeat;background-color:' + couleur + ';padding:24px 28px;color:#ffffff">' +
     '<p style="margin:0;font:bold 12px/1.3 Arial,Helvetica,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.9">' + esc(b.nom) + "</p>" +
     (b.presentation ? '<p style="margin:6px 0 0;font:bold 26px/1.15 Arial,Helvetica,sans-serif;text-transform:uppercase">' + esc(b.presentation) + "</p>" : "") +
     (b.sous_theme ? '<p style="margin:4px 0 0;font-size:15px;opacity:.9">' + esc(b.sous_theme) + "</p>" : "") + "</td></tr>" +
@@ -131,16 +135,20 @@ function message(d: any, page: string, jeton: string, essai: string | null) {
       : "Votre billet est joint à cet e-mail. Présentez son QR code à l'entrée, sur votre téléphone ou imprimé.") + "</p>" : "") +
     (suspendues ? "<p " + P + ">" + (suspendues > 1 ? "Merci pour les " + suspendues + " places suspendues que vous offrez !" : "Merci pour la place suspendue que vous offrez !") + "</p>" : "") +
     titre("Votre commande") + carte('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">' + lignes + "</table>" +
-      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:6px">' +
-      recap.map(([l, v], i) => '<tr><td style="padding:4px 0;' + (i === recap.length - 1 ? "font-weight:bold;" : "color:#5b6b7c;") + '">' + esc(l) + '</td><td align="right" style="padding:4px 0;' + (i === recap.length - 1 ? "font-weight:bold;" : "") + '">' + esc(v) + "</td></tr>").join("") + "</table>") +
+      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;border-top:1px solid #dde5ee">' +
+      recap.map(([l, v], i) => {
+        const total = i === recap.length - 1, don = l === "Don à la paroisse";
+        const td = "padding:" + (total ? "8px 0 4px" : "4px 0") + ";" + (total ? "font-weight:bold;" : "") + (total && recap.length > 1 ? "border-top:1px solid #dde5ee;" : "") + (i === 0 ? "padding-top:12px;" : "");
+        return '<tr><td style="' + td + (total ? "" : "color:#5b6b7c;") + (don ? "font-weight:bold;" : "") + '">' + esc(l) + '</td><td align="right" style="' + td + (don ? "font-weight:bold;" : "") + '">' + esc(v) + "</td></tr>";
+      }).join("") + "</table>") +
+    '<p style="margin:22px 0 8px">' + bouton(lienCommande, "Voir ma commande") + "</p>" +
     titre("Infos pratiques") + carte(
       (jours.length ? champ(jours.length > 1 ? "Dates" : "Date", jours.map(esc).join("<br>")) : "") +
       (lieu.length ? champ("Lieu", lieu.map(esc).join("<br>") + (itineraire ? '<br><a href="' + esc(itineraire) + '" style="color:' + couleur + '">Itinéraire</a>' : "")) : "") +
       (b.contact_email || b.contact_telephone ? champ("Contact", [b.contact_email ? '<a href="mailto:' + esc(b.contact_email) + '" style="color:' + couleur + '">' + esc(b.contact_email) + "</a>" : "", esc(b.contact_telephone || "")].filter(Boolean).join("<br>")) : "")) +
-    '<p style="margin:22px 0 8px">' + bouton(lienCommande, "Voir ma commande") + "</p>" +
     "</td></tr>" +
-    '<tr><td style="padding:16px 28px 24px;border-top:1px solid #eef2f6;font-size:13px;color:#5b6b7c">Billetterie de l\'Église Lyon Centre. ' +
-    (b.contact_email ? "Une question ? Répondez simplement à cet e-mail." : "") + "</td></tr>" +
+    (b.contact_email || b.contact_telephone ? '<tr><td style="padding:16px 28px 24px;border-top:1px solid #eef2f6;font-size:13px;color:#5b6b7c">Une question ? ' +
+      esc(b.contact_email || b.contact_telephone) + "</td></tr>" : "") +
     "</table></td></tr></table></body></html>";
 
   const texte = [
@@ -150,12 +158,12 @@ function message(d: any, page: string, jeton: string, essai: string | null) {
     b.message_remerciement || "",
     nommes.length ? (nommes.length > 1 ? "Vos " + nommes.length + " billets sont joints à cet e-mail, un PDF par personne." : "Votre billet est joint à cet e-mail.") + " Présentez le QR code à l'entrée, sur votre téléphone ou imprimé." : "",
     "", "Votre commande :",
-    ...d.participants.map((p: any) => "- " + (p.sans_nom ? "Place suspendue" : p.prenom + " " + p.nom) + " : " + ligneBillet(p)),
+    ...d.participants.map((p: any) => "- " + (p.sans_nom ? "Place suspendue" : p.prenom + " " + p.nom) + " : " + ligneBillet(p) + " : " + euros(prix(p))),
     ...recap.map(([l, v]) => l + " : " + v),
+    "", "Voir ma commande : " + lienCommande,
     "", jours.length ? (jours.length > 1 ? "Dates : " : "Date : ") + jours.join(" ; ") : "",
     lieu.length ? "Lieu : " + lieu.join(", ") : "",
     b.contact_email ? "Contact : " + b.contact_email : "",
-    "", "Voir ma commande : " + lienCommande,
   ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
   return { sujet, html, texte };
 }
