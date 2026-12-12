@@ -71,13 +71,11 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await expect(page.getByLabel("Code promo (facultatif)")).toBeVisible();
   const gauche = sel => page.locator(sel).evaluate(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left; });
   expect(Math.abs(await gauche(".bt-code-promo label") - await gauche("#bt-recap-titre"))).toBeLessThan(1.5);
-  // Under the summary, outside its card, in grey: tickets are not refundable but can be transferred
+  // Right under the summary's title, in grey: tickets are not refundable but can be transferred
   const mention = page.locator("#bt-mention");
   await expect(mention).toHaveText("Les billets ne sont pas remboursables mais peuvent être cédés.");
-  expect(await mention.evaluate(e => [!!e.closest(".bt-recap"), getComputedStyle(e).color === getComputedStyle(document.querySelector(".bt-tarif-desc, .aide")).color])).toEqual([false, true]);
-  const [rRecap, rMention] = [await page.locator(".bt-recap").boundingBox(), await mention.boundingBox()];
-  expect(rMention.y).toBeGreaterThan(rRecap.y + rRecap.height);
-  expect(rMention.y).toBeLessThan((await page.locator("#bt-code").boundingBox()).y);
+  expect(await mention.evaluate(e => [e.previousElementSibling?.id, getComputedStyle(e).color === getComputedStyle(document.querySelector(".bt-tarif-desc, .aide")).color])).toEqual(["bt-recap-titre", true]);
+  expect((await mention.boundingBox()).y).toBeLessThan((await page.locator("#bt-recap-lignes").boundingBox()).y);
   expect(Math.abs(await gauche("#bt-mention") - await gauche("#bt-recap-titre"))).toBeLessThan(1.5);
   expect(Math.abs((await page.locator("#bt-code").boundingBox()).x - await gauche("#bt-recap-titre"))).toBeLessThan(1.5);
   await page.locator("#bt-code").fill("faux");

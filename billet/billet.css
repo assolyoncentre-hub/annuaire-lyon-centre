@@ -255,9 +255,8 @@ button.ba-lien { padding: 0; border: 0; background: none; font: inherit; font-we
 #bt-form .bt-pas > fieldset > legend { float: none; width: auto; padding: 0; margin: 0 0 10px; font: 700 13px/1.3 Montserrat, sans-serif; letter-spacing: .1em; }
 .bt-bloc { padding: 18px 20px 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 /* Code promo, under the summary: no card */
-/* Mention under the summary, outside its card, aligned with its texts */
-#bt-form .bt-mention { margin: -8px 21px 0; font-size: 14px; color: var(--muted); }
-@media (max-width: 640px) { #bt-form .bt-mention { margin-left: 17px; margin-right: 17px; } }
+/* Mention under the summary's title, in grey */
+#bt-form .bt-mention { margin: -4px 0 8px; font-size: 14px; color: var(--muted); }
 #bt-form .bt-code-promo { margin: 4px 21px 0; } /* texts aligned with the summary's (border + padding of .bt-carte) */
 @media (max-width: 640px) { #bt-form .bt-code-promo { margin-left: 17px; margin-right: 17px; } }
 .bt-commande .btn-primary, .bt-suite .btn-primary { background: var(--page); }
