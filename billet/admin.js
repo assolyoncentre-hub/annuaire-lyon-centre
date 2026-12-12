@@ -794,9 +794,9 @@
     const garde = { tous: () => true, entres: p => !!p.entre_le, absents: p => p.absent, attendus: p => !p.entre_le && !["annule", "rembourse"].includes(p.etat), annules: p => ["annule", "rembourse"].includes(p.etat) };
     const n = f => r.participants.filter(garde[f]).length;
     $("ba-main").innerHTML = entete(b, "participants") +
-      '<p class="aide ba-g-aide">' + (!k ? "Le contrôle des entrées n'a pas encore été ouvert (application Entrées)."
-        : ferme ? "Contrôle des entrées fermé le " + esc(dateFmt.format(new Date(k.ferme_le))) + " : les participants qui ne sont pas venus sont marqués « Absent »."
-        : "Contrôle des entrées en cours : les participants qui ne viennent pas seront marqués « Absent » à sa fermeture.") + "</p>" +
+      (!k ? '<p class="aide ba-g-aide">Le contrôle des entrées n\'a pas encore été ouvert (application Entrées).</p>'
+        : ferme ? '<p class="aide ba-g-aide">Contrôle des entrées fermé le ' + esc(dateFmt.format(new Date(k.ferme_le))) + " : les participants qui ne sont pas venus sont marqués « Absent ».</p>"
+        : "") +
       '<div class="ba-barre ba-p-barre"><div class="field ba-p-cherche"><label for="ba-p-q">Rechercher</label><input type="search" id="ba-p-q" autocomplete="off" placeholder="Nom, payeur ou n° de commande"></div>' +
       '<div class="field"><label for="ba-p-filtre">Afficher</label><select id="ba-p-filtre">' + FILTRES.map(([v, l]) => '<option value="' + v + '">' + l + " (" + n(v) + ")</option>").join("") + "</select></div></div>" +
       '<p class="ba-p-compte" id="ba-p-compte" role="status"></p>' +
