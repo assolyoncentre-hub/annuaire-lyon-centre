@@ -155,7 +155,7 @@ formule, la liste simple des tarifs reste.
   plus, déposée telle quelle : ni recadrage ni compression dans le navigateur, à préparer avant, par exemple 10 à 30 s
   en 1800 × 600). Enregistrer avec « Image » retire la vidéo. Sur la page d'achat, la vidéo remplace la photo : en boucle,
   sans le son, lue sur place (iPhone compris), exactement au format de la bannière (recadrée pour la remplir), le thème
-  écrit dessus ; bouton pause / lecture ; arrêtée au départ si l'appareil demande de réduire les animations. Chaque
+  écrit dessus ; sans bouton ; arrêtée sur sa première image si l'appareil demande de réduire les animations. Chaque
   visite télécharge la vidéo : la garder légère (trafic de l'offre gratuite de Supabase : 5 Go par mois). En version de
   test, la vidéo n'est gardée que le temps de la page (adresse `blob:`).
 - Diffuser (`#b/<id>/diffuser`) : lien de la page publique (privée : avec sa clé) à copier, « Voir la page » (nouvel

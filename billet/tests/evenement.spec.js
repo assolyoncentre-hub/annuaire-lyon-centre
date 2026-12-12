@@ -145,7 +145,7 @@ test("dates sous le thème, compactes et en bon français", async ({ ouvrir, pag
   await expect(page.locator(".bt-tete .bt-dates")).toHaveText("28 mai → 30 mai 2027");
 });
 
-test("bannière vidéo : à la place de la photo, en boucle sans le son, exactement à la taille de la bannière, avec pause @mobile", async ({ ouvrir, page }) => {
+test("bannière vidéo : à la place de la photo, en boucle sans le son, exactement à la taille de la bannière @mobile", async ({ ouvrir, page }) => {
   // The video is served from an https address, as from the « billet-videos » storage
   const URL_VIDEO = "https://videos.example.org/boucle.webm";
   await page.goto("about:blank");
@@ -165,15 +165,11 @@ test("bannière vidéo : à la place de la photo, en boucle sans le son, exactem
   expect([rv.x, rv.y, rv.width, rv.height].map(Math.round)).toEqual([rb.x, rb.y, rb.width, rb.height].map(Math.round));
   expect(Math.abs(rb.width / rb.height - 3)).toBeLessThan(.05);
   expect(await video.evaluate(v => getComputedStyle(v).objectFit)).toBe("cover");
-  // The theme stays written over it; it plays, and the button pauses it
+  // The theme stays written over it; it plays, with no control over it
   await expect(banniere.locator(".bt-theme")).toHaveText(/chorale/);
   await expect.poll(() => video.evaluate(v => !v.paused && v.currentTime > 0)).toBe(true);
-  await page.getByRole("button", { name: "Mettre la vidéo en pause" }).click();
-  await expect(page.getByRole("button", { name: "Lire la vidéo" })).toBeFocused();
-  expect(await video.evaluate(v => v.paused)).toBe(true);
+  await expect(banniere.locator("button")).toHaveCount(0);
   await audit(page).then(v => expect(v).toEqual([]));
-  await page.getByRole("button", { name: "Lire la vidéo" }).click();
-  await expect.poll(() => video.evaluate(v => !v.paused)).toBe(true);
 });
 
 test("bannière vidéo : arrêtée au départ quand l'appareil demande de réduire les animations", async ({ ouvrir, page }) => {
@@ -189,5 +185,4 @@ test("bannière vidéo : arrêtée au départ quand l'appareil demande de rédui
   expect(await video.evaluate(v => v.autoplay)).toBe(false);
   await page.waitForTimeout(300);
   expect(await video.evaluate(v => v.paused)).toBe(true);
-  await expect(page.getByRole("button", { name: "Lire la vidéo" })).toBeVisible();
 });

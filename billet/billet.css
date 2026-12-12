@@ -21,12 +21,6 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "DM
 /* Bannière ; le cadre garde le format 3:1 mais s'allonge si le thème est long */
 .bt-banniere { position: relative; display: flex; align-items: flex-end; aspect-ratio: 3; margin: 0 0 20px; border-radius: 12px; overflow: hidden; background: var(--page); }
 .bt-banniere img, .bt-banniere video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-/* Vidéo de bannière : bouton pause / lecture en haut à droite */
-.bt-video-bouton { position: absolute; top: 10px; right: 10px; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
-  padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; cursor: pointer; }
-.bt-video-bouton:hover { background: rgba(0, 0, 0, .75); }
-.bt-banniere.avec-video .bt-banniere-texte { padding-right: 60px; }
-.bt-video-bouton:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px rgba(0, 0, 0, .55); }
 .bt-banniere-texte { position: relative; width: 100%; padding: 64px 20px 16px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6);
   background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.18) 30%, rgba(0,0,0,.5) 65%, rgba(0,0,0,.72)); }
 .bt-banniere .bt-theme { margin: 0; color: #fff; font-size: clamp(24px, 6vw, 40px); }
