@@ -184,8 +184,10 @@
     let yb = Y + H + 3.4 * u;
     const padB = 2.2 * u, padBX = 2.8 * u, ic = 4.4 * u, xt = X + padBX + ic + 2 * u, lt = L - (xt - X) - padBX;
     police("DMSans", "normal", 1.95, C.encre);
-    const debut = "À l'entrée", suite = ", présentez ce billet imprimé ou sur votre téléphone. Il est valable pour une seule personne et ne peut être scanné qu'une fois par jour.";
-    const tEntree = doc.splitTextToSize(debut + suite, lt), hE = tEntree.length * hLigne(1.95, 1.45), hBoite = Math.max(hE, ic) + 2 * padB;
+    // Two paragraphs, « À l'entrée » in bold
+    const debut = "À l'entrée", suite = " présentez ce billet sur votre téléphone : évitez de l'imprimer !",
+      suite2 = "Il est valable pour une seule personne et ne peut être scanné qu'une fois par jour.";
+    const tEntree = [...doc.splitTextToSize(debut + suite, lt), ...doc.splitTextToSize(suite2, lt)], hE = tEntree.length * hLigne(1.95, 1.45), hBoite = Math.max(hE, ic) + 2 * padB;
     doc.setFillColor(C.teinte);
     doc.roundedRect(X, yb, L, hBoite, 1.4 * u, 1.4 * u, "F");
     const scan = await icone(SCAN, C.bleu);
