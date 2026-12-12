@@ -6,6 +6,10 @@
   color-scheme: light;
 }
 * { box-sizing: border-box; }
+/* Back-office : place de la barre de défilement toujours réservée, comme l'annuaire, pour que la largeur ne bouge pas
+   entre une page courte (Participants) et une page qui défile (Réglages) */
+html:has(> body.ba) { scrollbar-gutter: stable; }
+@supports not (scrollbar-gutter: stable) { html:has(> body.ba) { overflow-y: scroll; } }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
 /* Anneau décoratif repris du bandeau de l'annuaire */
