@@ -265,11 +265,11 @@ test("menu d'une billetterie : Réglages (étapes 1, 2, 3), Participants, Check-
   await ouvrirAdmin("#b/b1/catalogue");
   const menu = page.locator(".ba-menu a");
   await expect(menu).toHaveText(["Réglages", "Participants", "Check-in", "Diffuser"]);
-  // The bar (back, Cancel, Save) sits right above the settings tabs, in the right-hand column
+  // The bar (back, Cancel, Save) runs across the whole width, above the menu and the settings tabs
   const barre = await page.locator(".ba-barre-haut").boundingBox(), onglets = await page.locator(".ba-onglets").boundingBox(), m = await page.locator(".ba-menu").boundingBox();
-  expect(Math.abs(barre.x + 16 - onglets.x)).toBeLessThanOrEqual(1);
-  expect(barre.y + barre.height).toBeLessThanOrEqual(onglets.y);
-  expect(barre.x).toBeGreaterThan(m.x + m.width);
+  expect(Math.abs(barre.x + 16 - m.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(barre.x + barre.width - 16 - (onglets.x + onglets.width))).toBeLessThanOrEqual(1);
+  expect(barre.y + barre.height).toBeLessThanOrEqual(Math.min(onglets.y, m.y));
   await expect(page.locator(".ba-menu a[aria-current]")).toHaveText("Réglages");
   await expect(page.locator(".ba-onglets a")).toHaveText(["1. La billetterie", "2. Dates, tarifs et options", "3. Jauges et limites"]);
   await expect(page.locator('.ba-onglets a[aria-current="page"]')).toHaveText("2. Dates, tarifs et options");

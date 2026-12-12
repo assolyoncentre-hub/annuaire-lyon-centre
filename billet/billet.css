@@ -452,8 +452,8 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 @media (min-width: 861px) {
   #ba-main:has(> .ba-menu) { display: grid; grid-template-columns: 210px minmax(0, 1fr); column-gap: 28px; align-items: start; }
   #ba-main:has(> .ba-menu) > * { grid-column: 2; }
-  /* Barre dans la colonne de droite, juste au-dessus des onglets de Réglages ; le menu commence à la hauteur des onglets */
-  #ba-main:has(> .ba-menu) > .ba-barre-haut { margin-top: -24px; }
+  /* Barre sur toute la largeur, en haut ; le menu commence à la hauteur des onglets de Réglages */
+  #ba-main:has(> .ba-menu) > .ba-barre-haut { grid-column: 1 / -1; margin-top: -24px; }
   #ba-main > .ba-menu { grid-column: 1; grid-row: 2 / span 30; position: sticky; top: 80px; flex-direction: column; margin: 0; }
   #ba-main > .ba-menu a { width: 100%; margin: -1.5px 0 0; }
   #ba-main > .ba-menu a:first-child { margin-top: 0; border-radius: 8px 8px 0 0; }

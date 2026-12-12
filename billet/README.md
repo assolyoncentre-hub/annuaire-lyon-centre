@@ -148,7 +148,7 @@ formule, la liste simple des tarifs reste.
   soulignés « 1. La billetterie », « 2. Dates, tarifs et options », « 3. Jauges et limites »), Participants, Check-in
   (application Entrées, dans le même onglet), Diffuser ; en colonne à gauche au-dessus de 860 px, boutons accolés en
   dessous (icône au-dessus du libellé sur téléphone). La barre « ← nom · Supprimer · Annuler · Enregistrer », fixe au
-  défilement, est juste au-dessus des onglets de Réglages (colonne de droite ; sous le menu sur téléphone) ; le nom n'y
+  défilement, est en haut sur toute la largeur (sous le menu, juste au-dessus des onglets de Réglages, sur téléphone) ; le nom n'y
   paraît que dans l'onglet Billetterie de l'annuaire.
 - Diffuser (`#b/<id>/diffuser`) : lien de la page publique (privée : avec sa clé) à copier, « Voir la page » (nouvel
   onglet) et QR code de ce lien (`qrcode-generator.js`, chargé à la première demande), téléchargeable en PNG (1 200 px au
