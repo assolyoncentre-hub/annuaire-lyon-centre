@@ -40,7 +40,7 @@
   const blocs = t => String(t || "").split(/\n\s*\n/).map(x => x.trim()).filter(Boolean)
     .map(x => { const l = x.split("\n").map(y => y.trim()); return l.length > 1 ? { titre: l[0], texte: l.slice(1).join("\n") } : { titre: "", texte: l[0] }; });
   const nomFichier = d => ("billet-" + d.commande.numero + "-" + d.rang + "-" + d.participant.prenom + "-" + d.participant.nom)
-    .normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".pdf";
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".pdf";
 
   const SCAN = '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/>';
 
