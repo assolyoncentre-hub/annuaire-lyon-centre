@@ -94,6 +94,10 @@ test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @m
   // Retour à la page 1, avec le panier : plus d'infos pratiques
   await expect(page.getByRole("heading", { name: "Votre commande" })).toBeFocused();
   await expect(page.locator(".bt-infos-cote")).toBeHidden();
+  // Page 1 with a basket: « Suivant » is the main button, « Commander » secondary
+  await expect(page.locator("#bt-suivant")).toHaveClass(/btn-primary/);
+  await expect(page.locator("#bt-continuer")).toHaveClass(/btn-ghost/);
+  await expect(page.locator("#bt-continuer")).not.toHaveClass(/btn-primary/);
   await expect(formule(page, "Samedi + Dimanche")).not.toBeChecked();
   const lignes = page.locator("#bt-panier li");
   await expect(lignes).toHaveCount(3);

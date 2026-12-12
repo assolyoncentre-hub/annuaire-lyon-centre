@@ -346,7 +346,8 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 .bt-retirer:hover { color: var(--alerte); }
 .bt-commande-cote .bt-total { align-items: baseline; margin: 14px 0 0; font: 700 15px/1.3 Montserrat, sans-serif; }
 .bt-commande-cote .bt-total + .bt-continuer { margin-top: 16px; }
-.bt-continuer { width: 100%; min-height: 46px; background: var(--page); font-size: 16px; }
+.bt-continuer { width: 100%; min-height: 46px; font-size: 16px; }
+.bt-continuer.btn-primary { background: var(--page); }
 .bt-securise { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 12px 0 0; color: var(--muted); font-size: 14px; }
 .bt-securise svg { width: 18px; height: 18px; }
 @media (max-width: 640px) { .bt-formule { padding: 14px 16px; } .bt-formule-tete { flex-wrap: wrap; } }

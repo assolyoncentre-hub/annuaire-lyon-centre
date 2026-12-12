@@ -287,8 +287,8 @@
           (f.restants != null && !plein ? '<span class="bt-reste">' + urgence() + f.restants + (f.restants > 1 ? " places restantes" : " place restante") + "</span>" : "") +
           "</span></label>";
       }).join("") + "</div></fieldset>" +
-        // Avec un panier déjà rempli, « Commander » (Votre commande) reste le bouton principal
-        (choix ? nav(false, "Suivant", !nbPanier()) : "");
+        // « Suivant » is always the main button here; « Commander » (Votre commande) is secondary on this page
+        (choix ? nav(false, "Suivant") : "");
       zone.querySelectorAll("input[name=bt-formule]").forEach(r => r.addEventListener("change", () => {
         if (etape.formule !== r.value) etape = { page: 1, formule: r.value, quantites: {}, options: {} };
         erreurChoix("");
@@ -406,7 +406,7 @@
       '<p class="bt-total"><span>Total</span><strong id="bt-panier-total">' + esc(euros(total)) + "</strong></p>" +
       // « Commander » et « Paiement sécurisé » seulement une fois le choix terminé : dernière étape (options, ou tarifs sans
       // options), ou page 1 avec un panier
-      (etape.page === 1 || derniereEtape() ? '<button type="button" class="btn btn-primary bt-continuer" id="bt-continuer">Commander</button>' +
+      (etape.page === 1 || derniereEtape() ? '<button type="button" class="btn ' + (etape.page === 1 ? "btn-ghost" : "btn-primary") + ' bt-continuer" id="bt-continuer">Commander</button>' +
         '<p class="bt-securise"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Paiement sécurisé</p>' : "");
     $("bt-continuer")?.addEventListener("click", continuer);
     alignerCommande();
