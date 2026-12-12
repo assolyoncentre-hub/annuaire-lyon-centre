@@ -169,6 +169,15 @@ test("bannière vidéo : à la place de la photo, en boucle sans le son, exactem
   await expect(banniere.locator(".bt-theme")).toHaveText(/chorale/);
   await expect.poll(() => video.evaluate(v => !v.paused && v.currentTime > 0)).toBe(true);
   await expect(banniere.locator("button")).toHaveCount(0);
+  // The event name top left, above the theme without overlapping it
+  const nom = banniere.locator(".bt-banniere-nom");
+  await expect(nom).toHaveText(/Concert de Noël/i);
+  const [bn, bb, bt] = [await nom.boundingBox(), await banniere.boundingBox(), await banniere.locator(".bt-theme").boundingBox()];
+  expect(Math.abs(bn.x - bb.x)).toBeLessThan(1);
+  expect(Math.abs(bn.y - bb.y)).toBeLessThan(1);
+  const finTexte = await nom.evaluate(n => n.getBoundingClientRect().bottom - parseFloat(getComputedStyle(n).paddingBottom));
+  // On phone a theme this long already overflows the 3:1 banner (as over a photo): checked on computer only
+  if (test.info().project.name !== "téléphone") expect(finTexte).toBeLessThanOrEqual(bt.y);
   await audit(page).then(v => expect(v).toEqual([]));
 });
 

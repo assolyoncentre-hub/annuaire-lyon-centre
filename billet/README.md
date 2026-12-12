@@ -159,7 +159,7 @@ formule, la liste simple des tarifs reste.
   mais pas encore enregistré (ou en quittant la fiche sans enregistrer) ; une fois le retrait enregistré pour celui en
   place (« Annuler » le retrouve donc). Une suppression qui échoue laisse le fichier, sans bloquer l'enregistrement. Sur la page d'achat, la vidéo remplace la photo : en boucle,
   sans le son, lue sur place (iPhone compris), exactement au format de la bannière (recadrée pour la remplir), le thème
-  écrit dessus ; sans bouton ; arrêtée sur sa première image si l'appareil demande de réduire les animations. Chaque
+  écrit dessus, le nom de l'événement en haut à gauche ; sans bouton ; arrêtée sur sa première image si l'appareil demande de réduire les animations. Chaque
   visite télécharge la vidéo : la garder légère (trafic de l'offre gratuite de Supabase : 5 Go par mois). En version de
   test, la vidéo n'est gardée que le temps de la page (adresse `blob:`).
 - Diffuser (`#b/<id>/diffuser`) : lien de la page publique (privée : avec sa clé) à copier, « Voir la page » (nouvel
