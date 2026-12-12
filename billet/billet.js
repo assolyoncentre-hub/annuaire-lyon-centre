@@ -1,5 +1,5 @@
 // [module billet] Page publique : ?e=<slug> (et &k=<jeton> pour un lien privé) affiche l'événement, ses tarifs et le
-// parcours d'achat (choix des billets, ou formule, tarifs, options et panier quand la billetterie a des formules, participants, options, questions, payeur, code promo, don, récapitulatif) ;
+// parcours d'achat (choix des billets, ou formule, tarifs, options et panier quand la billetterie a des formules, participants, options, questions, payeur, puis don, code promo et récapitulatif) ;
 // ?c=<jeton de commande> affiche une commande (lien secret de l'acheteur).
 // Each step has its own address (#billets, #options, #coordonnees, #recapitulatif); the basket is kept in sessionStorage.
 // Les montants affichés ici ne sont qu'une estimation : la base recalcule tout (billet_commander).
@@ -448,7 +448,7 @@
     return '<div class="field' + (l ? " " + l : "") + '" data-question="' + esc(x.id) + '" data-options="' + esc(x.option_ids.join(" ")) + '" data-tarif="' + (x.tarif_ids.length ? "1" : "") + '">' + label + input + "</div>";
   }
 
-  // Étape 2 : participants, payeur, code promo, don, récapitulatif
+  // Étape 2 : participants, payeur, puis don, code promo et récapitulatif
   // Basket with an options step: each ticket's options are already chosen
   const optionsFigees = () => parFormules() && !formulesSimples();
 
@@ -456,7 +456,7 @@
     const liste = billets(), figees = optionsFigees();
     const champ = (id, label, extra = "", val = "", l = "") => '<div class="field' + (l ? " " + l : "") + '"><label for="' + id + '">' + label + '</label><input id="' + id + '" name="' + id + '" value="' + esc(val) + '" ' + extra + "></div>";
     etapeRecap = false;
-    // Two steps in one form: details (payer, participants, promo code), then summary and donation before paying
+    // Two steps in one form: details (payer, participants), then donation, promo code and summary before paying
     $("bt-main").innerHTML = tete(ev) + '<form class="ba-form bt-commande" id="bt-form" novalidate><div class="bt-pas" id="bt-coordonnees">' +
       '<div><button type="button" class="btn btn-ghost" id="bt-retour">← Modifier le choix des billets</button></div>' +
       '<fieldset class="bt-payeur"><legend>Vos coordonnées</legend><div class="bt-bloc"><div class="ba-duo">' +
@@ -481,16 +481,16 @@
             (o.description ? '<span class="bt-tarif-desc">' + esc(o.description) + "</span>" : "") + "</label>").join("") + "</fieldset>" : "") +
           qs.map(x => champQuestion(i, x)).join("") + "</div></fieldset>";
       }).join("") +
-      (ev.codes_promo ? '<fieldset><legend>Code promo</legend><div class="bt-bloc"><div class="field l-code"><label for="bt-code">Code <span class="opt">(facultatif)</span></label>' +
-        '<div class="ba-diffusion"><input id="bt-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" value="' + esc(code?.code || "") + '"><button type="button" class="btn btn-ghost" id="bt-code-appliquer">Appliquer</button></div>' +
-        '<span class="aide" id="bt-code-etat" role="status"></span></div></div></fieldset>' : "") +
       '</div><div class="bt-pas" id="bt-etape-recap" hidden>' +
-      // Donation first (one choice among cards, none by default, free amount in its own field), then the summary
+      // Donation first (one choice among cards, none by default, free amount in its own field), then the promo code and the summary
       (ev.don_propose ? '<fieldset class="bt-dons"><legend>Soutenir la paroisse</legend><div class="bt-bloc"><div class="bt-dons-choix">' +
         donsProposes().map(([v, l], k) =>
           '<label class="bt-don-choix' + (k ? "" : " bt-don-aucun") + (Number(v) === ev.don_suggere_centimes ? " bt-don-suggere" : "") + '"><input type="radio" name="bt-don-choix" value="' + v + '"' + (k ? "" : " checked") + ">" +
           "<span>" + l + "</span>" + (Number(v) === ev.don_suggere_centimes ? '<span class="bt-don-badge">Suggéré</span>' : "") + "</label>").join("") + "</div>" +
         champ("bt-don", "Montant du don (€)", 'type="number" min="1" max="10000" step="1" inputmode="decimal"', "", "l-nombre") + "</div></fieldset>" : "") +
+      (ev.codes_promo ? '<fieldset><legend>Code promo</legend><div class="bt-bloc"><div class="field l-code"><label for="bt-code">Code <span class="opt">(facultatif)</span></label>' +
+        '<div class="ba-diffusion"><input id="bt-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" value="' + esc(code?.code || "") + '"><button type="button" class="btn btn-ghost" id="bt-code-appliquer">Appliquer</button></div>' +
+        '<span class="aide" id="bt-code-etat" role="status"></span></div></div></fieldset>' : "") +
       '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre" tabindex="-1">Récapitulatif</h2><ul id="bt-recap-lignes"></ul><p class="bt-total"><span>Total</span><strong id="bt-total"></strong></p></section>' +
       "</div>" +
       '<div class="ba-actions bt-barre"><button type="button" class="btn btn-ghost" id="bt-precedent" hidden>← Précédent</button><span class="esp"></span>' +

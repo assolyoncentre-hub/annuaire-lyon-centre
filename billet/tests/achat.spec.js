@@ -57,6 +57,15 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await page.locator("#bt-p2-montant").fill("20");
   await expect(page.locator("#bt-total")).toHaveText("47 €");
 
+  // No promo code on the details step: it is on the last one
+  await expect(page.locator("#bt-code")).toBeHidden();
+  // Next step: summary, then the donation just below, before paying
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await expect(page.locator("#bt-recap-titre")).toBeFocused();
+  // Donation cards first, then the promo code, then the summary
+  const [yDons, yCode, yRecap] = await Promise.all([".bt-dons", "#bt-code", ".bt-recap"].map(sel => page.locator(sel).evaluate(e => e.getBoundingClientRect().top)));
+  expect(yDons).toBeLessThan(yCode);
+  expect(yCode).toBeLessThan(yRecap);
   await page.locator("#bt-code").fill("faux");
   await page.getByRole("button", { name: "Appliquer" }).click();
   await expect(page.locator("#bt-code-etat")).toHaveText("Ce code n'est pas valable.");
@@ -65,12 +74,7 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   await expect(page.locator("#bt-code-etat")).toHaveText("Code CHORALE appliqué : −50 % sur Adulte.");
   // 600 + 300 (vin chaud) + 600 + 2000
   await expect(page.locator("#bt-total")).toHaveText("35 €");
-  // Next step: summary, then the donation just below, before paying
-  await page.getByRole("button", { name: "Suivant" }).click();
-  await expect(page.locator("#bt-recap-titre")).toBeFocused();
-  // Donation cards first, summary below
-  const [yDons, yRecap] = await Promise.all([".bt-dons", ".bt-recap"].map(sel => page.locator(sel).evaluate(e => e.getBoundingClientRect().top)));
-  expect(yDons).toBeLessThan(yRecap);
+
   await expect(page.locator("#bt-p0-prenom")).toBeHidden();
   await expect(page.locator("#bt-recap-lignes li")).toHaveCount(3);
   // Each line: participant first (in bold), then the tarif
@@ -97,6 +101,9 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
     const hauts = await page.locator(".bt-don-choix").evaluateAll(l => [...new Set(l.map(e => Math.round(e.getBoundingClientRect().top)))]);
     expect(hauts).toHaveLength(1);
   }
+  // All the cards the same width
+  const largeurs = await page.locator(".bt-don-choix").evaluateAll(l => [...new Set(l.map(e => Math.round(e.getBoundingClientRect().width)))]);
+  expect(largeurs).toHaveLength(1);
   await expect(page.getByRole("radio", { name: /^5 €/ })).not.toBeChecked();
   await page.getByRole("radio", { name: "20 €" }).check();
   await expect(page.locator("#bt-total")).toHaveText("55 €");
