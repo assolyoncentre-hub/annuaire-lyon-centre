@@ -416,3 +416,29 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
   #ba-form .ba-duo-cp { grid-template-columns: minmax(0, 8rem) minmax(0, 20rem); }
   #ba-form .ba-duo-contact { grid-template-columns: minmax(0, 26rem) minmax(0, 14rem); }
 }
+
+/* Menu d'une billetterie (comme l'Administration de l'annuaire) : Réglages, Participants, Check-in, en boutons accolés ;
+   l'entrée affichée en noir. Sur ordinateur (plus de 860 px), en colonne à gauche, le contenu à droite. */
+.ba-menu { display: flex; margin: 0 0 20px; }
+.ba-menu a { position: relative; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px; margin-left: -1.5px;
+  border: 1.5px solid var(--border); background: #fff; color: var(--text); font: 600 14px/1.2 Montserrat, sans-serif; text-decoration: none; white-space: nowrap; }
+.ba-menu a:first-child { margin-left: 0; border-radius: 8px 0 0 8px; }
+.ba-menu a:last-child { border-radius: 0 8px 8px 0; }
+.ba-menu a .ic { flex: none; width: 16px; height: 16px; }
+.ba-menu a .ic:last-child:not(:first-child) { width: 14px; height: 14px; margin-left: auto; color: var(--muted); }
+@media (hover: hover) { .ba-menu a:not([aria-current]):hover { background: #eef3f9; } }
+.ba-menu a:focus-visible { z-index: 2; outline: 2px solid var(--brand); outline-offset: 2px; }
+.ba-menu a[aria-current] { z-index: 1; background: #000; border-color: #000; color: #fff; }
+@media (max-width: 520px) {
+  .ba-menu a { flex: 1 1 auto; justify-content: center; padding: 0 10px; height: 44px; }
+  .ba-menu a .ic:last-child:not(:first-child) { margin-left: 0; }
+}
+@media (min-width: 861px) {
+  #ba-main:has(> .ba-menu) { display: grid; grid-template-columns: 210px minmax(0, 1fr); column-gap: 28px; align-items: start; }
+  #ba-main:has(> .ba-menu) > * { grid-column: 2; }
+  #ba-main:has(> .ba-menu) > .ba-barre-haut { grid-column: 1 / -1; }
+  #ba-main > .ba-menu { grid-column: 1; grid-row: 2 / span 30; position: sticky; top: 80px; flex-direction: column; margin: 0; }
+  #ba-main > .ba-menu a { width: 100%; margin: -1.5px 0 0; }
+  #ba-main > .ba-menu a:first-child { margin-top: 0; border-radius: 8px 8px 0 0; }
+  #ba-main > .ba-menu a:last-child { border-radius: 0 0 8px 8px; }
+}

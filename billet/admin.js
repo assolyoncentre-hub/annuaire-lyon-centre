@@ -303,12 +303,21 @@
       '<button type="button" class="btn btn-primary" id="ba-enregistrer"' + (nouvelle ? ' data-toujours="1"' : " disabled") + ">" + (nouvelle ? "Créer la billetterie" : "Enregistrer") + "</button>";
     return '<div class="ba-barre ba-barre-haut"><a class="btn btn-ghost" href="#">← Toutes les billetteries</a>' + (b.id && b.etat !== "brouillon" ? '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lienPublic(b)) + '">' + billetIcones.svg("globe") + "Voir la page</a>" : "") +
       '<span class="ba-barre-actions">' + actions + "</span>" + "</div>" +
-      (onglet ? '<nav class="ba-onglets" aria-label="Étapes de la billetterie"><a href="#b/' + esc(b.id) + '"' + (onglet === "fiche" ? ' aria-current="page"' : "") + ">1. La billetterie</a>" +
-        '<a href="#b/' + esc(b.id) + '/catalogue"' + (onglet === "catalogue" ? ' aria-current="page"' : "") + ">2. Dates, tarifs et options</a>" +
-        '<a href="#b/' + esc(b.id) + '/limites"' + (onglet === "limites" ? ' aria-current="page"' : "") + ">3. Jauges et limites</a>" +
-        '<a href="#b/' + esc(b.id) + '/participants"' + (onglet === "participants" ? ' aria-current="page"' : "") + ">Participants</a>" +
-        // Check-in: the Entrées app, in a new tab, already on this event
-        (b.id ? '<a href="../entrees/#e/' + esc(b.id) + '" target="_blank" rel="noopener" id="ba-checkin" aria-label="Check-in (nouvel onglet)">Check-in ' + billetIcones.svg("external-link") + "</a>" : "") + "</nav>" : "");
+      (onglet ? menu(b, onglet) : "");
+  }
+  // Menu de gauche (comme l'Administration de l'annuaire) : Réglages (étapes 1, 2 et 3, en onglets soulignés au-dessus du contenu),
+  // Participants et Check-in (l'application Entrées, dans un nouvel onglet, déjà sur cet événement).
+  // Sur ordinateur, en colonne à gauche ; en dessous de 861 px, boutons accolés au-dessus du contenu.
+  function menu(b, onglet) {
+    const reglages = ["fiche", "catalogue", "limites"].includes(onglet), id = esc(b.id);
+    return '<nav class="ba-menu" aria-label="Billetterie">' +
+        '<a href="#b/' + id + '"' + (reglages ? ' aria-current="true"' : "") + ">" + billetIcones.svg("settings") + "Réglages</a>" +
+        '<a href="#b/' + id + '/participants"' + (onglet === "participants" ? ' aria-current="page"' : "") + ">" + billetIcones.svg("users") + "Participants</a>" +
+        '<a href="../entrees/#e/' + id + '" target="_blank" rel="noopener" id="ba-checkin" aria-label="Check-in (nouvel onglet)">' + billetIcones.svg("scan-line") + "Check-in" + billetIcones.svg("external-link") + "</a>" +
+      "</nav>" +
+      (reglages ? '<nav class="ba-onglets" aria-label="Réglages de la billetterie"><a href="#b/' + id + '"' + (onglet === "fiche" ? ' aria-current="page"' : "") + ">1. La billetterie</a>" +
+        '<a href="#b/' + id + '/catalogue"' + (onglet === "catalogue" ? ' aria-current="page"' : "") + ">2. Dates, tarifs et options</a>" +
+        '<a href="#b/' + id + '/limites"' + (onglet === "limites" ? ' aria-current="page"' : "") + ">3. Jauges et limites</a></nav>" : "");
   }
   function montrerErreur(msg, champ) {
     const p = $("ba-erreur"); p.textContent = msg; p.hidden = false;
