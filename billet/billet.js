@@ -144,18 +144,35 @@
       etape(icone("calendar"), "Le jour J", esc(quand ? "On vous attend " + quand + (b.lieu_nom ? ", " + b.lieu_nom : "") + "." : "On a hâte de vous retrouver\u00a0!")) +
       "</ol></section>";
   }
-  // Time slots of an order: the days of its formulas when it has some, otherwise the event's dates
+  // Time slots of an order: the days of the formulas ordered (each day once), otherwise the event's dates.
+  // A ticket without dates (no formula, or a formula without days) covers the whole event.
   function plagesCommande(c) {
     const b = c.billetterie, vus = new Map();
-    c.participants.forEach(p => (p.dates || []).forEach(d => d.debut && vus.set(d.debut, d)));
-    if (vus.size) return [...vus.values()].sort((x, y) => new Date(x.debut) - new Date(y.debut));
+    const parts = c.participants.filter(p => !["annule", "rembourse"].includes(p.etat));
+    if (parts.length && parts.every(p => p.dates?.length)) {
+      parts.forEach(p => p.dates.forEach(d => d.debut && vus.set(d.debut, d)));
+      return [...vus.values()].sort((x, y) => new Date(x.debut) - new Date(y.debut));
+    }
     return b.duree !== "sans" && b.debut ? [{ debut: b.debut, fin: b.fin }] : [];
   }
-  // « samedi 22 mai 2027 à 9 h 30 » (no time at midnight)
-  function jourHeure(x) {
-    const d = new Date(x), j = jourFmt.format(d).replace(/ 1 /, " 1er ");
-    const [h, m] = heureFmt.format(d).split(":").map(Number);
-    return j + (h || m ? " à " + h + " h" + (m ? " " + String(m).padStart(2, "0") : "") : "");
+  // « 9 h », « 9 h 30 »; nothing at midnight (no time given)
+  function heure(x) {
+    const [h, m] = heureFmt.format(new Date(x)).split(":").map(Number);
+    return h || m ? h + " h" + (m ? " " + String(m).padStart(2, "0") : "") : "";
+  }
+  const jourLong = x => jourFmt.format(new Date(x)).replace(/ 1 /, " 1er ");
+  // « samedi 22 mai 2027 à 9 h 30 »
+  const jourHeure = x => jourLong(x) + (heure(x) ? " à " + heure(x) : "");
+  const jourParis = x => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(x));
+  // One slot: « Samedi 22 mai 2027, de 9 h à 18 h » on one day,
+  // otherwise « Du samedi 22 mai à 9 h au dimanche 23 mai 2027 à 17 h » (year once when it is the same)
+  function plageTexte(p) {
+    if (p.fin && jourParis(p.fin) !== jourParis(p.debut)) {
+      const memeAnnee = jourParis(p.debut).slice(0, 4) === jourParis(p.fin).slice(0, 4);
+      return "Du " + (memeAnnee ? jourHeure(p.debut).replace(/ \d{4}/, "") : jourHeure(p.debut)) + " au " + jourHeure(p.fin);
+    }
+    const a = heure(p.debut), z = p.fin ? heure(p.fin) : "", j = jourLong(p.debut);
+    return j.charAt(0).toUpperCase() + j.slice(1) + (a && z && z !== a ? ", de " + a + " à " + z : a ? ", à " + a : "");
   }
   // Days left before the first slot, in Paris days: « Plus que 161 jours ! », tomorrow, today; nothing once it has started
   function compteARebours(plages) {
@@ -189,12 +206,12 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  // Infos pratiques (contents of a <dl>): place and contact; with dates: the event's dates first (order page)
-  function infosPratiques(e, avecDates = false) {
+  // Infos pratiques (contents of a <dl>): place and contact; with slots: their dates first (order page: the days ordered)
+  function infosPratiques(e, plages = []) {
     const lieu = e.lieu ? [e.lieu.nom, e.lieu.adresse, [e.lieu.code_postal, e.lieu.ville].filter(Boolean).join(" ")].filter(Boolean) : [];
     const contact = [e.contact_email && '<a href="mailto:' + esc(e.contact_email) + '">' + esc(e.contact_email) + "</a>", e.contact_telephone && esc(e.contact_telephone)].filter(Boolean);
-    const quand = avecDates ? dates(e) : "";
-    return (quand ? "<dt>Dates</dt><dd>" + esc(quand) + "</dd>" : "") + (lieu.length ? "<dt>Lieu</dt><dd>" + lieu.map(esc).join("<br>") + "</dd>" : "") +
+    const quand = plages.map(plageTexte);
+    return (quand.length ? "<dt>" + (quand.length > 1 ? "Dates" : "Date") + "</dt><dd>" + quand.map(esc).join("<br>") + "</dd>" : "") + (lieu.length ? "<dt>Lieu</dt><dd>" + lieu.map(esc).join("<br>") + "</dd>" : "") +
       (contact.length ? "<dt>Contact</dt><dd>" + contact.join("<br>") + "</dd>" : "");
   }
   // Dates compactes : « 28 mai 2027 », « 28 mai → 30 mai 2027 », « 30 décembre 2026 → 2 janvier 2027 » (« 1er » le premier du mois)
@@ -739,9 +756,9 @@
         ". Réglez-la par carte pour la confirmer.",
       expiree: "Le paiement n'a pas été fait à temps : les places ont été libérées. Vous pouvez refaire une commande.",
     }[c.etat] || "";
-    const b = c.billetterie, infos = infosPratiques({ ...b, lieu: b.lieu_nom || b.lieu_adresse || b.lieu_ville ? { nom: b.lieu_nom, adresse: b.lieu_adresse,
-      code_postal: b.lieu_code_postal, ville: b.lieu_ville } : null }, true);
-    const ok = c.etat === "validee", plages = plagesCommande(c), rebours = ok ? compteARebours(plages) : "";
+    const b = c.billetterie, plages = plagesCommande(c), infos = infosPratiques({ ...b, lieu: b.lieu_nom || b.lieu_adresse || b.lieu_ville ? { nom: b.lieu_nom, adresse: b.lieu_adresse,
+      code_postal: b.lieu_code_postal, ville: b.lieu_ville } : null }, plages);
+    const ok = c.etat === "validee", rebours = ok ? compteARebours(plages) : "";
     const adresse = [b.lieu_nom, b.lieu_adresse, [b.lieu_code_postal, b.lieu_ville].filter(Boolean).join(" ")].filter(Boolean).join(", ");
     // Infos pratiques actions: add to my calendar (.ics), route to the place
     const actions = (plages.length ? '<button type="button" class="btn btn-ghost" id="bt-agenda">' + icone("calendar") + "Ajouter à mon agenda</button>" : "") +

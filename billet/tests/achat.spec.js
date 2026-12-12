@@ -283,7 +283,8 @@ test("retour de Stripe : paiement confirmé, billets validés @mobile", async ({
   await expect(page.locator(".bt-ticket, .bt-recap, #bt-imprimer")).toHaveCount(0);
   const infos = page.locator(".bt-commande-infos");
   await expect(infos.locator("h2")).toHaveText("Infos pratiques");
-  await expect(infos.locator("dt")).toHaveText(["Dates", "Lieu", "Contact"]);
+  await expect(infos.locator("dt")).toHaveText(["Date", "Lieu", "Contact"]);
+  await expect(infos.locator("dd").first()).toHaveText(/^[A-Z]\S+ \d+(er)? \S+ \d{4}, de 20 h à 22 h$/);
   await expect(infos.locator("dd").nth(1)).toContainText("1 place de l'Exemple");
   await expect(infos.getByRole("link", { name: "billetterie@example.org" })).toBeVisible();
   await expect(infos.locator("dd").nth(2)).toContainText("06 39 98 00 01");
@@ -316,13 +317,36 @@ test("commande avec formules confirmée : infos pratiques avec les dates de l'é
   d.commandes.push({ id: "cy", numero: 1043, billetterie_id: "b5", etat: "validee", jeton: JETON, payeur_prenom: "Jeanne", payeur_nom: "Martin",
     payeur_email: "jeanne@example.org", total_centimes: 12000, reduction_centimes: 0, don_centimes: 0, expire_le: null });
   d.participants.push({ id: "py1", commande_id: "cy", tarif_id: "t11", prenom: "Jeanne", nom: "Martin", montant_centimes: 6000, etat: "valide" },
-    { id: "py2", commande_id: "cy", tarif_id: "t12", prenom: "Paul", nom: "Martin", montant_centimes: 4000, etat: "valide" });
+    { id: "py2", commande_id: "cy", tarif_id: "t17", prenom: "Paul", nom: "Martin", montant_centimes: 2500, etat: "valide" },
+    { id: "py3", commande_id: "cy", tarif_id: "t12", prenom: "Luc", nom: "Martin", montant_centimes: 4000, etat: "valide" });
   d.options_choisies = [...(d.options_choisies || []), { participant_id: "py1", option_id: "o3", montant_centimes: 2000 }];
   await ouvrir("?c=" + JETON, { data: d });
-  // Infos pratiques: the event's dates
+  // Infos pratiques: the days of the formulas ordered, each once (Vendredi seul, Samedi + Dimanche twice), not the whole event
+  const f = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" });
+  const jour = n => { const x = new Date(); x.setDate(x.getDate() + n); return f.format(x).replace(/ 1 /, " 1er "); };
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
   await expect(page.locator(".bt-commande-infos dt").first()).toHaveText("Dates");
-  await expect(page.locator(".bt-commande-infos dd").first()).toHaveText(/→/);
+  const lignes = (await page.locator(".bt-commande-infos dd").first().innerText()).split("\n");
+  expect(lignes).toHaveLength(2);
+  expect(lignes[0]).toMatch(new RegExp("^" + cap(jour(40)) + " \\d{4}, de 19 h à 23 h$"));
+  expect(lignes[1]).toMatch(new RegExp("^Du " + jour(41) + " à 9 h au " + jour(42) + " \\d{4} à 17 h$"));
+  await expect(page.locator(".bt-suite-commande li").last()).toContainText("On vous attend le " + jour(40));
+  // Only Samedi + Dimanche: Friday is not mentioned
   await expect(page.locator(".bt-recap, .bt-ticket")).toHaveCount(0);
+});
+
+test("commande d'une seule formule : seulement ses jours dans les infos pratiques", async ({ ouvrir, page }) => {
+  const { data } = require("./helpers");
+  const d = JSON.parse(JSON.stringify(data));
+  d.commandes.push({ id: "cz", numero: 1044, billetterie_id: "b5", etat: "validee", jeton: JETON, payeur_prenom: "Jeanne", payeur_nom: "Martin",
+    payeur_email: "jeanne@example.org", total_centimes: 6000, reduction_centimes: 0, don_centimes: 0, expire_le: null });
+  d.participants.push({ id: "pz1", commande_id: "cz", tarif_id: "t11", prenom: "Jeanne", nom: "Martin", montant_centimes: 6000, etat: "valide" });
+  await ouvrir("?c=" + JETON, { data: d });
+  const f = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" });
+  const jour = n => { const x = new Date(); x.setDate(x.getDate() + n); return f.format(x).replace(/ 1 /, " 1er "); };
+  await expect(page.locator(".bt-commande-infos dt").first()).toHaveText("Date");
+  await expect(page.locator(".bt-commande-infos dd").first()).toHaveText(new RegExp("^Du " + jour(41) + " à 9 h au " + jour(42) + " \\d{4} à 17 h$"));
+  await expect(page.locator(".bt-commande-infos dd").first()).not.toContainText(jour(40));
 });
 
 test("paiement abandonné : la commande attend, le bouton relance le paiement", async ({ ouvrir, page }) => {
