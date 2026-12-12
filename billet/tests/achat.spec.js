@@ -205,13 +205,11 @@ test("tarif « Ne pas demander nom et prénom » : ni nom ni question, options g
   // Sent without names or answers for the ticket without a name
   const [{ arg }] = await appels(page, "commander");
   expect(arg.p.participants[1]).toMatchObject({ tarif_id: "t1", prenom: "", nom: "", options: ["o1"], reponses: {} });
-  // Stored under the tarif's name; one QR code only (the named ticket)
+  // Stored under the tarif's name; no QR code for the buyer on that ticket
   const parts = await page.evaluate(() => window.__billetS.participants.filter(p => p.commande_id.startsWith("cmd")).map(p => [p.prenom, p.nom]));
   expect(parts).toEqual([["Jeanne", "Martin"], ["", "Adulte"]]);
-  await expect(page.locator(".bt-ticket")).toHaveCount(1);
-  await expect(page.locator(".bt-ticket")).toContainText("Jeanne Martin");
-  // Summary of the order: the tarif alone, no name
-  await expect(page.locator(".bt-recap li").first()).toHaveText(/^Adulte\s*\+ Vin chaud/);
+  const c = await page.evaluate(() => window.__billetApi.commande(new URLSearchParams(location.search).get("c")));
+  expect(c.participants.map(p => !!p.code_qr)).toEqual([false, true]);
 });
 
 test("tarif « Ne pas demander nom et prénom » avec son propre texte : affiché à la place des noms", async ({ ouvrir, page }) => {
@@ -281,20 +279,18 @@ test("retour de Stripe : paiement confirmé, billets validés @mobile", async ({
   await expect(page).toHaveURL(new RegExp("\\?c=" + JETON + "$"));
   const etats = await page.evaluate(() => window.__billetS.participants.filter(p => p.commande_id === "cx").map(p => p.etat));
   expect(etats).toEqual(["valide", "valide"]);
-  // Paid: one ticket per participant, with its QR (its code_qr) and its short code
-  await expect(page.locator("#bt-tickets-titre")).toHaveText("Vos 2 billets");
-  const billets = page.locator(".bt-ticket");
-  await expect(billets).toHaveCount(2);
-  await expect(billets.first()).toContainText("Jeanne Martin");
-  const codes = await page.evaluate(() => window.__billetS.participants.filter(p => p.commande_id === "cx").map(p => p.code_court));
-  expect(codes.every(c => /^[2-9A-HJKMNP-Z]{8}$/.test(c))).toBe(true);
-  await expect(billets.first().locator(".bt-ticket-code")).toHaveText("Code " + codes[0].slice(0, 4) + " " + codes[0].slice(4));
-  await expect(billets.first().getByRole("img", { name: "QR code du billet" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Imprimer" })).toBeVisible();
+  // No tickets nor summary on this page any more: the event's Infos pratiques, with its dates
+  await expect(page.locator(".bt-ticket, .bt-recap, #bt-imprimer")).toHaveCount(0);
+  const infos = page.locator(".bt-commande-infos");
+  await expect(infos.locator("h2")).toHaveText("Infos pratiques");
+  await expect(infos.locator("dt")).toHaveText(["Dates", "Lieu", "Contact"]);
+  await expect(infos.locator("dd").nth(1)).toContainText("1 place de l'Exemple");
+  await expect(infos.getByRole("link", { name: "billetterie@example.org" })).toBeVisible();
+  await expect(infos.locator("dd").nth(2)).toContainText("06 39 98 00 01");
   expect(await audit(page)).toEqual([]);
 });
 
-test("commande avec formules : prix des options compris, billet daté des jours de sa formule @mobile", async ({ ouvrir, page }) => {
+test("commande avec formules confirmée : infos pratiques avec les dates de l'événement @mobile", async ({ ouvrir, page }) => {
   const { data } = require("./helpers");
   const d = JSON.parse(JSON.stringify(data));
   d.commandes.push({ id: "cy", numero: 1043, billetterie_id: "b5", etat: "validee", jeton: JETON, payeur_prenom: "Jeanne", payeur_nom: "Martin",
@@ -303,15 +299,10 @@ test("commande avec formules : prix des options compris, billet daté des jours 
     { id: "py2", commande_id: "cy", tarif_id: "t12", prenom: "Paul", nom: "Martin", montant_centimes: 4000, etat: "valide" });
   d.options_choisies = [...(d.options_choisies || []), { participant_id: "py1", option_id: "o3", montant_centimes: 2000 }];
   await ouvrir("?c=" + JETON, { data: d });
-  // Each line includes its options: the lines add up to the total
-  await expect(page.locator(".bt-recap li")).toHaveText([/Jeanne Martin.*Carré Or.*80\s€$/, /Paul Martin.*40\s€$/]);
-  await expect(page.locator(".bt-recap .bt-total")).toHaveText(/120\s€/);
-  // "Samedi + Dimanche": the ticket shows Saturday to Sunday, not the event's first day (Friday)
-  const f = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
-  const jour = n => { const x = new Date(); x.setDate(x.getDate() + n); return f.format(x).replace(/^1 /, "1er "); };
-  await expect(page.locator(".bt-ticket").first()).toContainText(jour(41));
-  await expect(page.locator(".bt-ticket").first()).toContainText(jour(42));
-  await expect(page.locator(".bt-ticket").first()).not.toContainText(jour(40));
+  // Infos pratiques: the event's dates
+  await expect(page.locator(".bt-commande-infos dt").first()).toHaveText("Dates");
+  await expect(page.locator(".bt-commande-infos dd").first()).toHaveText(/→/);
+  await expect(page.locator(".bt-recap, .bt-ticket")).toHaveCount(0);
 });
 
 test("paiement abandonné : la commande attend, le bouton relance le paiement", async ({ ouvrir, page }) => {

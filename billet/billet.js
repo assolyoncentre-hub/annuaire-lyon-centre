@@ -71,14 +71,12 @@
     // Formules simples : la commande part de quantites, le panier n'est rempli qu'au moment de réserver
     if (formulesSimples()) panier = [];
     enTete(e, TITRES[etapeUrl()] || "");
-    const lieu = e.lieu ? [e.lieu.nom, e.lieu.adresse, [e.lieu.code_postal, e.lieu.ville].filter(Boolean).join(" ")].filter(Boolean) : [];
-    const contact = [e.contact_email && '<a href="mailto:' + esc(e.contact_email) + '">' + esc(e.contact_email) + "</a>", e.contact_telephone && esc(e.contact_telephone)].filter(Boolean);
     const bandeau = VENTE[e.vente] ? '<p class="bt-bandeau ferme" id="bt-vente">' + esc(VENTE[e.vente](e)) + "</p>"
       : placesEvt() != null ? '<p class="bt-bandeau" id="bt-places">' + urgence() + (placesEvt() > 1 ? placesEvt() + " places restantes" : placesEvt() + " place restante") + "</p>" : "";
     const choix = ouverte();
     // Assistant : la commande en cours dans une colonne à droite (en dessous sur téléphone)
     const assistant = e.tarifs.length && parFormules() && !formulesSimples();
-    const infos = (lieu.length ? "<dt>Lieu</dt><dd>" + lieu.map(esc).join("<br>") + "</dd>" : "") + (contact.length ? "<dt>Contact</dt><dd>" + contact.join("<br>") + "</dd>" : "");
+    const infos = infosPratiques(e);
     const gauche =
       // Description, titre « Billets » et infos pratiques : sur la 1re étape seulement
       (e.description ? '<section class="bt-carte bt-page1"><p class="bt-description">' + esc(e.description) + "</p></section>" : "") +
@@ -129,6 +127,14 @@
     if (!(e.banniere_url && /^(https:\/\/|data:image\/)/.test(e.banniere_url))) return texte ? '<div class="bt-tete">' + texte + "</div>" : "";
     // Avec une photo, le thème et les dates s'écrivent dessus, en blanc sur un dégradé sombre (lisible quelle que soit la photo)
     return '<div class="bt-banniere' + (texte ? " avec-theme" : "") + '"><img alt="" src="' + esc(e.banniere_url) + '">' + (texte ? '<div class="bt-banniere-texte">' + texte + "</div>" : "") + "</div>";
+  }
+  // Infos pratiques (contents of a <dl>): place and contact; with dates: the event's dates first (order page)
+  function infosPratiques(e, avecDates = false) {
+    const lieu = e.lieu ? [e.lieu.nom, e.lieu.adresse, [e.lieu.code_postal, e.lieu.ville].filter(Boolean).join(" ")].filter(Boolean) : [];
+    const contact = [e.contact_email && '<a href="mailto:' + esc(e.contact_email) + '">' + esc(e.contact_email) + "</a>", e.contact_telephone && esc(e.contact_telephone)].filter(Boolean);
+    const quand = avecDates ? dates(e) : "";
+    return (quand ? "<dt>Dates</dt><dd>" + esc(quand) + "</dd>" : "") + (lieu.length ? "<dt>Lieu</dt><dd>" + lieu.map(esc).join("<br>") + "</dd>" : "") +
+      (contact.length ? "<dt>Contact</dt><dd>" + contact.join("<br>") + "</dd>" : "");
   }
   // Dates compactes : « 28 mai 2027 », « 28 mai → 30 mai 2027 », « 30 décembre 2026 → 2 janvier 2027 » (« 1er » le premier du mois)
   function dates(e) {
@@ -672,19 +678,16 @@
         ". Réglez-la par carte pour la confirmer.",
       expiree: "Le paiement n'a pas été fait à temps : les places ont été libérées. Vous pouvez refaire une commande.",
     }[c.etat] || "";
+    const b = c.billetterie, infos = infosPratiques({ ...b, lieu: b.lieu_nom || b.lieu_adresse || b.lieu_ville ? { nom: b.lieu_nom, adresse: b.lieu_adresse,
+      code_postal: b.lieu_code_postal, ville: b.lieu_ville } : null }, true);
     $("bt-main").innerHTML = '<section class="bt-carte bt-confirmation" id="bt-confirmation"><h2>' + esc(titre) + "</h2><p>" + esc(texte) + "</p>" +
       (c.etat === "validee" && c.billetterie.message_remerciement ? '<p class="bt-description">' + esc(c.billetterie.message_remerciement) + "</p>" : "") +
       (alerte ? '<p class="ba-erreur" id="bt-alerte" role="alert">' + esc(alerte) + "</p>" : "") +
       // Pending: pay, or « Vider la commande » (cancelled, seats freed, back to the event's first page)
       (c.etat === "en_attente" ? '<p class="ba-actions"><button type="button" class="btn btn-ghost" id="bt-vider">Vider la commande</button><span class="esp"></span>' +
         '<button type="button" class="btn btn-primary" id="bt-payer">Payer ' + esc(euros(c.total_centimes)) + " par carte</button></p>" : "") + "</section>" +
-      billetsQr(c) +
-      '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre">Récapitulatif</h2><ul>' +
-      c.participants.map(p => "<li><span>" + esc((p.formule ? p.formule + " · " : "") + p.tarif) + (p.sans_nom ? "" : " · " + esc(p.prenom + " " + p.nom)) + (p.options.length ? '<span class="bt-tarif-desc">+ ' + p.options.map(esc).join(", ") + "</span>" : "") +
-        "</span><span>" + esc(euros(p.montant_centimes + (p.options_centimes || 0))) + "</span></li>").join("") +
-      (c.don_centimes ? "<li><span>Don à la paroisse</span><span>" + esc(euros(c.don_centimes)) + "</span></li>" : "") +
-      '</ul><p class="bt-total"><span>Total</span><strong>' + esc(euros(c.total_centimes)) + "</strong></p>" +
-      (c.reduction_centimes ? '<p class="bt-tarif-desc">Dont réduction : ' + esc(euros(c.reduction_centimes)) + "</p>" : "") + "</section>" +
+      // Infos pratiques of the event, with its dates
+      (infos ? '<div class="bt-commande-infos"><h2>Infos pratiques</h2><dl class="bt-carte bt-infos">' + infos + "</dl></div>" : "") +
       '<p><a href="./?e=' + encodeURIComponent(c.billetterie.slug) + '">Retour à l\'événement</a></p>';
     $("bt-payer")?.addEventListener("click", async ev2 => { ev2.target.disabled = true; await payer(jc); });
     $("bt-vider")?.addEventListener("click", async ev2 => {
@@ -699,41 +702,10 @@
         location.assign(location.pathname + "?e=" + encodeURIComponent(c.billetterie.slug));
       } catch (e) { await afficherCommande(jc, false, erreurTexte(e)); }
     });
-    $("bt-imprimer")?.addEventListener("click", () => window.print());
     window.scrollTo(0, 0);
   }
 
   // Tickets of the order (paid or added by hand): QR to scan at the entrance, short code to type if it can't be read
-  function billetsQr(c) {
-    const ps = c.participants.filter(p => p.code_qr);
-    if (!ps.length) return "";
-    const b = c.billetterie, ou = [b.lieu_nom, b.lieu_ville].filter(Boolean).join(", ");
-    // The days the ticket is valid: its formula's dates, otherwise the event's ("samedi 22 mai 2027", "22 mai → 23 mai 2027")
-    const quandDe = p => {
-      const ds = p.dates || [], debut = ds.length ? ds[0].debut : b.debut, fin = ds.length ? ds[ds.length - 1].fin || ds[ds.length - 1].debut : b.fin;
-      if (!debut) return "";
-      const jour = x => new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeZone: TZ }).format(new Date(x));
-      return !fin || jour(debut) === jour(fin) ? jourFmt.format(new Date(debut)) : dates({ debut, fin });
-    };
-    return '<section class="bt-tickets" aria-labelledby="bt-tickets-titre"><div class="bt-tickets-tete"><h2 id="bt-tickets-titre">' + (ps.length > 1 ? "Vos " + ps.length + " billets" : "Votre billet") + "</h2>" +
-      '<button type="button" class="btn btn-ghost" id="bt-imprimer">Imprimer</button></div>' +
-      '<p class="bt-tarif-desc">Présentez ' + (ps.length > 1 ? "chaque billet" : "ce billet") + " à l'entrée, sur votre téléphone ou imprimé.</p>" +
-      ps.map(p => '<article class="bt-ticket" aria-label="' + esc("Billet de " + p.prenom + " " + p.nom) + '"><div class="bt-ticket-infos">' +
-        '<p class="bt-ticket-evt">' + esc(b.nom) + "</p>" + (quandDe(p) || ou ? '<p class="bt-tarif-desc">' + esc([quandDe(p), ou].filter(Boolean).join(" · ")) + "</p>" : "") +
-        '<p class="bt-ticket-nom">' + esc(p.prenom + " " + p.nom) + "</p><p>" + esc((p.formule ? p.formule + " · " : "") + p.tarif) + "</p>" +
-        (p.options.length ? '<p class="bt-tarif-desc">+ ' + p.options.map(esc).join(", ") + "</p>" : "") + "</div>" +
-        '<div class="bt-ticket-qr">' + qrSvg(p.code_qr) + '<p class="bt-ticket-code"><span>Code</span> ' + esc(p.code_court.slice(0, 4) + " " + p.code_court.slice(4)) + "</p></div></article>").join("") +
-      "</section>";
-  }
-  function qrSvg(texte) {
-    const qr = window.qrcode(0, "M");
-    qr.addData(texte);
-    qr.make();
-    const n = qr.getModuleCount(), m = 4;
-    let d = "";
-    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) d += "M" + (k + m) + " " + (r + m) + "h1v1h-1z";
-    return '<svg class="bt-qr" viewBox="0 0 ' + (n + 2 * m) + " " + (n + 2 * m) + '" role="img" aria-label="QR code du billet" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
-  }
 
   // Retour de la page Stripe : on demande la confirmation (Stripe peut mettre quelques secondes à la donner)
   async function retourPaiement(jc) {

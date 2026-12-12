@@ -500,7 +500,10 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
         numero: c.numero, etat: c.etat === "en_attente" && t(c.expire_le) <= now() ? "expiree" : c.etat,
         total_centimes: c.total_centimes, reduction_centimes: c.reduction_centimes, don_centimes: c.don_centimes, expire_le: c.expire_le, cree_le: c.cree_le,
         payeur: { prenom: c.payeur_prenom, nom: c.payeur_nom, email: c.payeur_email },
-        billetterie: { nom: b.nom, slug: b.slug, debut: b.debut || null, fin: b.fin || null, duree: b.duree || "journee", lieu_nom: b.lieu_nom || null, lieu_ville: b.lieu_ville || null,
+        // Infos pratiques (migration 29): full place and contact
+        billetterie: { nom: b.nom, slug: b.slug, debut: b.debut || null, fin: b.fin || null, duree: b.duree || "journee", lieu_nom: b.lieu_nom || null,
+          lieu_adresse: b.lieu_adresse || null, lieu_code_postal: b.lieu_code_postal || null, lieu_ville: b.lieu_ville || null,
+          contact_email: b.contact_email || null, contact_telephone: b.contact_telephone || null,
           couleur: b.couleur || null, message_remerciement: b.message_remerciement || null },
         participants: S.participants.filter(x => x.commande_id === c.id).sort((a, d) => ordre(a.tarif_id) - ordre(d.tarif_id)).map(x => ({
           prenom: x.prenom, nom: x.nom, tarif: S.tarifs.find(e => e.id === x.tarif_id)?.nom,
