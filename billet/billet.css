@@ -18,6 +18,8 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "DM
 /* Page publique : bandeau réduit au nom de l'événement */
 #bt-hero .wrap { padding-top: 16px; padding-bottom: 16px; }
 #bt-hero h1 { margin: 0; font-size: clamp(26px, 5vw, 40px); }
+/* Phudu capitals sit low in their line box (more room above than below): raised so they are centered in the band */
+#bt-hero h1 { position: relative; top: -.0625em; }
 /* Bannière ; le cadre garde le format 3:1 mais s'allonge si le thème est long */
 .bt-banniere { position: relative; display: flex; align-items: flex-end; aspect-ratio: 3; margin: 0 0 20px; border-radius: 12px; overflow: hidden; background: var(--page); }
 .bt-banniere img, .bt-banniere video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
