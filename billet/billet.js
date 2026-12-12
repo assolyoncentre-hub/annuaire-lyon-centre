@@ -128,6 +128,67 @@
     // Avec une photo, le thème et les dates s'écrivent dessus, en blanc sur un dégradé sombre (lisible quelle que soit la photo)
     return '<div class="bt-banniere' + (texte ? " avec-theme" : "") + '"><img alt="" src="' + esc(e.banniere_url) + '">' + (texte ? '<div class="bt-banniere-texte">' + texte + "</div>" : "") + "</div>";
   }
+  // Order page, after a confirmed order: « Et maintenant ? » in three steps (e-mail, ticket, the day itself)
+  // Lucide « mail » (ISC, see icones.js), drawn here: not one of the option icons
+  const MAIL = '<svg class="ic" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></svg>';
+  const COCHE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const icone = nom => (window.billetIcones ? billetIcones.svg(nom) : "");
+  function etapesSuite(c, plages) {
+    const b = c.billetterie, nommes = c.participants.filter(p => !p.sans_nom).length;
+    const etape = (ic, titre, texte) => '<li><span class="bt-suite-ic">' + ic + '</span><div><h3>' + esc(titre) + "</h3><p>" + texte + "</p></div></li>";
+    const quand = plages[0] ? "le " + jourHeure(plages[0].debut) : "";
+    return '<section class="bt-suite-commande" aria-labelledby="bt-suite-titre"><h2 id="bt-suite-titre">Et maintenant ?</h2><ol class="bt-carte">' +
+      etape(MAIL, "Votre confirmation", "Elle arrive par e-mail à <strong>" + esc(c.payeur.email) + "</strong>. Pensez à regarder dans les courriers indésirables.") +
+      (nommes ? etape(icone("ticket"), nommes > 1 ? "Vos billets" : "Votre billet", esc(nommes > 1 ? "Présentez le QR code de chaque billet à l'entrée, sur votre téléphone ou imprimé."
+        : "Présentez son QR code à l'entrée, sur votre téléphone ou imprimé.")) : "") +
+      etape(icone("calendar"), "Le jour J", esc(quand ? "On vous attend " + quand + (b.lieu_nom ? ", " + b.lieu_nom : "") + "." : "On a hâte de vous retrouver\u00a0!")) +
+      "</ol></section>";
+  }
+  // Time slots of an order: the days of its formulas when it has some, otherwise the event's dates
+  function plagesCommande(c) {
+    const b = c.billetterie, vus = new Map();
+    c.participants.forEach(p => (p.dates || []).forEach(d => d.debut && vus.set(d.debut, d)));
+    if (vus.size) return [...vus.values()].sort((x, y) => new Date(x.debut) - new Date(y.debut));
+    return b.duree !== "sans" && b.debut ? [{ debut: b.debut, fin: b.fin }] : [];
+  }
+  // « samedi 22 mai 2027 à 9 h 30 » (no time at midnight)
+  function jourHeure(x) {
+    const d = new Date(x), j = jourFmt.format(d).replace(/ 1 /, " 1er ");
+    const [h, m] = heureFmt.format(d).split(":").map(Number);
+    return j + (h || m ? " à " + h + " h" + (m ? " " + String(m).padStart(2, "0") : "") : "");
+  }
+  // Days left before the first slot, in Paris days: « Plus que 161 jours ! », tomorrow, today; nothing once it has started
+  function compteARebours(plages) {
+    if (!plages[0]) return "";
+    const jourN = x => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: TZ }).formatToParts(x).map(q => [q.type, q.value]));
+      return Date.UTC(+p.year, +p.month - 1, +p.day) / 864e5; };
+    const n = jourN(new Date(plages[0].debut)) - jourN(new Date());
+    return n > 1 ? "Plus que " + n + " jours\u00a0!" : n === 1 ? "C'est demain\u00a0!" : n === 0 ? "C'est aujourd'hui\u00a0!" : "";
+  }
+  // Calendar file (iCalendar, RFC 5545): one event per slot, two hours when the slot has no end
+  function ics(c, plages) {
+    const b = c.billetterie;
+    const z = x => new Date(x).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    const t = x => String(x || "").replace(/[\\;,]/g, m => "\\" + m).replace(/\r?\n/g, "\\n");
+    const lieu = [b.lieu_nom, b.lieu_adresse, [b.lieu_code_postal, b.lieu_ville].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    const url = new URL("./?e=" + encodeURIComponent(b.slug), location.href).href;
+    const lignes = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Eglise Lyon Centre//Billetterie//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
+    plages.forEach((p, i) => lignes.push("BEGIN:VEVENT", "UID:" + b.slug + "-" + c.numero + "-" + i + "@billetterie.egliselyoncentre", "DTSTAMP:" + z(Date.now()),
+      "DTSTART:" + z(p.debut), "DTEND:" + z(p.fin && new Date(p.fin) > new Date(p.debut) ? p.fin : new Date(p.debut).getTime() + 2 * 36e5), "SUMMARY:" + t(b.nom),
+      ...(lieu ? ["LOCATION:" + t(lieu)] : []), "URL:" + url, "END:VEVENT"));
+    lignes.push("END:VCALENDAR");
+    // Lines folded at 75 bytes
+    const plier = l => { const enc = new TextEncoder(); let out = "", n = 0;
+      for (const ch of l) { const k = enc.encode(ch).length; if (n + k > 74) { out += "\r\n "; n = 1; } out += ch; n += k; } return out; };
+    return lignes.map(plier).join("\r\n") + "\r\n";
+  }
+  function telecharger(blob, nom) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = nom;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
   // Infos pratiques (contents of a <dl>): place and contact; with dates: the event's dates first (order page)
   function infosPratiques(e, avecDates = false) {
     const lieu = e.lieu ? [e.lieu.nom, e.lieu.adresse, [e.lieu.code_postal, e.lieu.ville].filter(Boolean).join(" ")].filter(Boolean) : [];
@@ -673,23 +734,36 @@
     const titre = { validee: apresAchat ? "Merci, c'est confirmé !" : "Commande confirmée", en_attente: "Commande en attente de paiement", expiree: "Commande expirée",
       annulee: "Commande annulée", remboursee: "Commande remboursée" }[c.etat] || "Commande";
     const texte = {
-      validee: "Votre commande n° " + c.numero + " est enregistrée. Une confirmation sera envoyée à " + c.payeur.email + ".",
+      validee: "Votre commande n° " + c.numero + " est enregistrée.",
       en_attente: "Votre commande n° " + c.numero + " est enregistrée et vos places sont réservées jusqu'à " + heureFmt.format(new Date(c.expire_le)) +
         ". Réglez-la par carte pour la confirmer.",
       expiree: "Le paiement n'a pas été fait à temps : les places ont été libérées. Vous pouvez refaire une commande.",
     }[c.etat] || "";
     const b = c.billetterie, infos = infosPratiques({ ...b, lieu: b.lieu_nom || b.lieu_adresse || b.lieu_ville ? { nom: b.lieu_nom, adresse: b.lieu_adresse,
       code_postal: b.lieu_code_postal, ville: b.lieu_ville } : null }, true);
-    $("bt-main").innerHTML = '<section class="bt-carte bt-confirmation" id="bt-confirmation"><h2>' + esc(titre) + "</h2><p>" + esc(texte) + "</p>" +
+    const ok = c.etat === "validee", plages = plagesCommande(c), rebours = ok ? compteARebours(plages) : "";
+    const adresse = [b.lieu_nom, b.lieu_adresse, [b.lieu_code_postal, b.lieu_ville].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    // Infos pratiques actions: add to my calendar (.ics), route to the place
+    const actions = (plages.length ? '<button type="button" class="btn btn-ghost" id="bt-agenda">' + icone("calendar") + "Ajouter à mon agenda</button>" : "") +
+      (adresse ? '<a class="btn btn-ghost" id="bt-itineraire" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' +
+        encodeURIComponent(adresse) + '">' + icone("map-pin") + "Itinéraire</a>" : "");
+    // Banner of the event (photo or video, theme and dates) on top, as on the purchase page
+    $("bt-main").innerHTML = tete(b) +
+      '<section class="bt-carte bt-confirmation' + (ok ? " ok" : "") + '" id="bt-confirmation">' + (ok ? '<div class="bt-coche">' + COCHE + "</div>" : "") +
+      "<h2>" + esc(titre) + "</h2><p>" + esc(texte) + "</p>" +
+      (rebours ? '<p class="bt-rebours" id="bt-rebours">' + esc(rebours) + "</p>" : "") +
       (c.etat === "validee" && c.billetterie.message_remerciement ? '<p class="bt-description">' + esc(c.billetterie.message_remerciement) + "</p>" : "") +
       (alerte ? '<p class="ba-erreur" id="bt-alerte" role="alert">' + esc(alerte) + "</p>" : "") +
       // Pending: pay, or « Vider la commande » (cancelled, seats freed, back to the event's first page)
       (c.etat === "en_attente" ? '<p class="ba-actions"><button type="button" class="btn btn-ghost" id="bt-vider">Vider la commande</button><span class="esp"></span>' +
         '<button type="button" class="btn btn-primary" id="bt-payer">Payer ' + esc(euros(c.total_centimes)) + " par carte</button></p>" : "") + "</section>" +
+      (ok ? etapesSuite(c, plages) : "") +
       // Infos pratiques of the event, with its dates
-      (infos ? '<div class="bt-commande-infos"><h2>Infos pratiques</h2><dl class="bt-carte bt-infos">' + infos + "</dl></div>" : "") +
+      (infos ? '<div class="bt-commande-infos"><h2>Infos pratiques</h2><div class="bt-carte"><dl class="bt-infos">' + infos + "</dl>" +
+        (actions ? '<p class="bt-infos-actions">' + actions + "</p>" : "") + "</div></div>" : "") +
       '<p><a href="./?e=' + encodeURIComponent(c.billetterie.slug) + '">Retour à l\'événement</a></p>';
     $("bt-payer")?.addEventListener("click", async ev2 => { ev2.target.disabled = true; await payer(jc); });
+    $("bt-agenda")?.addEventListener("click", () => telecharger(new Blob([ics(c, plages)], { type: "text/calendar;charset=utf-8" }), b.slug + ".ics"));
     $("bt-vider")?.addEventListener("click", async ev2 => {
       ev2.target.disabled = true;
       try {

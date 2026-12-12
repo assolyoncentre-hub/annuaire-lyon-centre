@@ -272,8 +272,31 @@ button.ba-lien { padding: 0; border: 0; background: none; font: inherit; font-we
 .bt-confirmation p { margin: 0 0 8px; }
 @media (max-width: 640px) { .bt-tarifs li { flex-wrap: wrap; } .bt-suite { justify-content: space-between; } }
 
-/* Order page: Infos pratiques of the event under the confirmation */
+/* Order page: confirmed order, animated check (as for the account creation), days left */
+.bt-confirmation.ok { text-align: center; padding-top: 28px; padding-bottom: 24px; }
+.bt-coche { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center; background: #e8f4ec; color: #1d6b3a;
+  animation: bt-rond .45s cubic-bezier(.34, 1.56, .64, 1) both; }
+.bt-coche svg { width: 28px; height: 28px; }
+.bt-coche path { stroke-dasharray: 22; animation: bt-trait .35s ease-out .3s both; }
+@keyframes bt-rond { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes bt-trait { from { stroke-dashoffset: 22; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .bt-coche, .bt-coche path { animation: none; } }
+.bt-confirmation .bt-rebours { display: inline-block; margin: 6px 0 0; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--page) 10%, #fff);
+  color: var(--page); font: 700 14px/1.3 Montserrat, sans-serif; }
+/* « Et maintenant ? »: three steps, side by side on a computer, one under the other on a phone */
+.bt-suite-commande { margin: 0 0 20px; }
+.bt-suite-commande ol { list-style: none; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+.bt-suite-commande li { display: flex; gap: 12px; align-items: flex-start; }
+.bt-suite-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--page) 10%, #fff); color: var(--page); }
+.bt-suite-ic .ic { width: 20px; height: 20px; }
+.bt-suite-commande h3 { margin: 2px 0 4px; font: 700 15px/1.3 Montserrat, sans-serif; }
+.bt-suite-commande p { margin: 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.bt-suite-commande strong { color: var(--text); font-weight: 600; }
+/* Order page: Infos pratiques of the event, with « Ajouter à mon agenda » and « Itinéraire » */
 .bt-commande-infos { margin: 0 0 20px; }
+.bt-infos-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; }
+.bt-infos-actions .btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.bt-infos-actions .ic { width: 18px; height: 18px; }
 
 /* Parcours en étapes (billetterie avec formules) : formule, tarifs, options, panier */
 .bt-etape { margin: 0 0 20px; padding: 0; border: 0; min-width: 0; }

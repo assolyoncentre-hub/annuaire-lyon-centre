@@ -160,7 +160,7 @@ test("inscription gratuite (billetterie privée) : confirmée tout de suite", as
   await page.getByRole("button", { name: "Suivant" }).click();
   await page.getByRole("button", { name: "Valider l'inscription" }).click();
   await expect(page.locator("#bt-confirmation h2")).toHaveText("Merci, c'est confirmé !");
-  await expect(page.locator("#bt-confirmation")).toContainText("jeanne@example.org");
+  await expect(page.locator(".bt-suite-commande")).toContainText("jeanne@example.org");
   const etats = await page.evaluate(() => window.__billetS.participants.filter(p => p.commande_id.startsWith("cmd")).map(p => p.etat));
   expect(etats).toEqual(["valide"]);
   // Le lien secret (dans l'adresse) donne la commande
@@ -287,6 +287,26 @@ test("retour de Stripe : paiement confirmé, billets validés @mobile", async ({
   await expect(infos.locator("dd").nth(1)).toContainText("1 place de l'Exemple");
   await expect(infos.getByRole("link", { name: "billetterie@example.org" })).toBeVisible();
   await expect(infos.locator("dd").nth(2)).toContainText("06 39 98 00 01");
+  // Banner of the event on top, animated check, days left (event in 12 days)
+  await expect(page.locator(".bt-banniere, .bt-tete").first()).toContainText("Chants de Noël");
+  await expect(page.locator("#bt-confirmation .bt-coche")).toBeVisible();
+  await expect(page.locator("#bt-rebours")).toHaveText(/^Plus que 1[12] jours\s!$/);
+  // « Et maintenant ? »: e-mail, tickets, the day itself
+  const suite = page.locator(".bt-suite-commande");
+  await expect(suite.locator("h2")).toHaveText("Et maintenant ?");
+  await expect(suite.locator("h3")).toHaveText(["Votre confirmation", "Vos billets", "Le jour J"]);
+  await expect(suite.locator("li").nth(0)).toContainText("jeanne@example.org");
+  await expect(suite.locator("li").nth(2)).toContainText(/On vous attend le \S+ \d+(er)? \S+ \d{4} à 20 h, Église Saint-Exemple\./);
+  // Route to the place, and a calendar file for the event
+  await expect(page.getByRole("link", { name: "Itinéraire" })).toHaveAttribute("href", /google\.com\/maps\/search\/\?api=1&query=.*1%20place%20de%20l'Exemple.*69002%20Lyon/);
+  const [fichier] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Ajouter à mon agenda" }).click()]);
+  expect(fichier.suggestedFilename()).toBe("concert-de-noel.ics");
+  const ics = require("fs").readFileSync(await fichier.path(), "utf8");
+  expect(ics).toMatch(/^BEGIN:VCALENDAR\r\n/);
+  expect(ics).toContain("SUMMARY:Concert de Noël\r\n");
+  expect(ics).toMatch(/DTSTART:\d{8}T190000Z\r\nDTEND:\d{8}T210000Z/);
+  expect(ics).toContain("LOCATION:Église Saint-Exemple\\, 1 place de l'Exemple\\, 69002 Lyon");
+  expect(ics.split("\r\n").every(l => Buffer.byteLength(l) <= 75)).toBe(true);
   expect(await audit(page)).toEqual([]);
 });
 
@@ -310,6 +330,7 @@ test("paiement abandonné : la commande attend, le bouton relance le paiement", 
   await ouvrir("?c=" + JETON, { data: avecCommande(data) });
   await expect(page.locator("#bt-confirmation h2")).toHaveText("Commande en attente de paiement");
   await expect(page.locator(".bt-ticket")).toHaveCount(0); // no QR before payment
+  await expect(page.locator(".bt-coche, .bt-suite-commande, #bt-rebours")).toHaveCount(0);
   await page.route("https://checkout.stripe.com/**", r => r.fulfill({ contentType: "text/html", body: "<title>Stripe</title>" }));
   await aDroite(page.getByRole("button", { name: "Payer 24 € par carte" }));
   await page.getByRole("button", { name: "Payer 24 € par carte" }).click();

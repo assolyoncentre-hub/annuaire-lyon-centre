@@ -504,6 +504,8 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
         billetterie: { nom: b.nom, slug: b.slug, debut: b.debut || null, fin: b.fin || null, duree: b.duree || "journee", lieu_nom: b.lieu_nom || null,
           lieu_adresse: b.lieu_adresse || null, lieu_code_postal: b.lieu_code_postal || null, lieu_ville: b.lieu_ville || null,
           contact_email: b.contact_email || null, contact_telephone: b.contact_telephone || null,
+          // Banner (migration 30)
+          presentation: b.presentation || null, sous_theme: b.sous_theme || null, banniere_url: b.banniere_url || null, banniere_video_url: b.banniere_video_url || null,
           couleur: b.couleur || null, message_remerciement: b.message_remerciement || null },
         participants: S.participants.filter(x => x.commande_id === c.id).sort((a, d) => ordre(a.tarif_id) - ordre(d.tarif_id)).map(x => ({
           prenom: x.prenom, nom: x.nom, tarif: S.tarifs.find(e => e.id === x.tarif_id)?.nom,
