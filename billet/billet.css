@@ -176,7 +176,8 @@ a { color: var(--brand); }
 
 /* Back-office, étape 2 : onglets de la billetterie, catalogue (tarifs, options, questions, codes promo) */
 .ba-onglets { display: flex; gap: 28px; margin: 0 0 20px; border-bottom: 1px solid var(--border); overflow-x: auto; }
-.ba-onglets a { flex: none; padding: 12px 2px 10px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--muted);
+/* Texte centré à 20 px du haut, comme celui des boutons de 40 px du menu de gauche (11,6 + 16,8 / 2) */
+.ba-onglets a { flex: none; padding: 11.6px 2px 10.4px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--muted);
   font: 600 14px/1.2 Montserrat, sans-serif; text-decoration: none; }
 .ba-onglets a[aria-current="page"] { color: var(--text); border-bottom-color: var(--brand); }
 .ba-onglets a:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
