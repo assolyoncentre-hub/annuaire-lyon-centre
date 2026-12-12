@@ -30,8 +30,16 @@ Tout le module est identifiable et peut être retiré sans toucher au reste de l
     Secrets : `BILLET_STRIPE_SECRET_KEY` (clé secrète, `sk_test_…` puis `sk_live_…`), `BILLET_STRIPE_WEBHOOK_SECRET`
     (`whsec_…`, facultatif ; webhook Stripe vers `…/functions/v1/billet-paiement`, événements `checkout.session.completed`,
     `checkout.session.async_payment_succeeded`, `checkout.session.expired`). Sans webhook, la commande est confirmée au
-    retour de la page Stripe.
-  - E-mails Brevo : à venir.
+    retour de la page Stripe. Une commande confirmée déclenche l'e-mail avec les billets (`billet-email`).
+  - `billet-email` (verify_jwt désactivé) : e-mail de confirmation d'une commande par Brevo, avec le billet PDF de chaque
+    participant nommé en pièce jointe, une seule fois par commande (`billet_envoi_reserver` / `billet_envoi_resultat`,
+    migration 31) ; appelé par `billet-paiement` (paiement confirmé) et par la page d'achat (commande gratuite). Hors
+    production (page d'achat autre que `…/annuaire-lyon-centre/billet/` : poste local), l'e-mail part à l'adresse du secret
+    `BILLET_EMAIL_TEST`, objet « [TEST] », vrai destinataire rappelé ; sans ce secret, rien ne part. La version de test
+    `/dev/` (faux serveur) n'envoie rien. Secrets : `BREVO_API_KEY` et `EXPEDITEUR_EMAIL` (communs avec `envoyer-message` ;
+    Brevo gratuit : 300 e-mails par jour, partagés avec les codes de connexion), `BILLET_EMAIL_TEST`. **Déploiement** :
+    avec `billet-pdf-dessin.js` (copie conforme de `billet/billet-pdf-dessin.js`, à redéployer quand il change) ; les
+    polices sont lues sur le site publié.
 - **Crochets hors du dossier** : chaque ligne ajoutée ailleurs porte la mention `[module billet]`.
   `grep -rn "module billet" --exclude-dir=billet --exclude-dir=node_modules .` les liste tous.
 
@@ -84,6 +92,7 @@ Migrations dans `sql/`, dans l'ordre, chacune appliquée avec `apply_migration` 
 28. `28_billet_tarif_sans_nom_texte.sql` → `billet_tarif_sans_nom_texte` (texte affiché à la place des noms pour un tarif « Ne pas demander nom et prénom », réglable dans la fenêtre du tarif : colonne `tarifs.sans_nom_texte`, 300 caractères au plus ; vide, la page d'achat écrit « Nous nous chargeons d'offrir cette place. Merci ! » ; `billet_admin_tarif_enregistrer` et `billet_evenement` reprises de la migration 27 avec ce seul ajout) — appliquée le 12 décembre 2026.
 29. `29_billet_commande_infos_pratiques.sql` → `billet_commande_infos_pratiques` (page de la commande : plus de billets ni de récapitulatif, à la place les infos pratiques de l'événement, avec ses dates ; `billet_commande` renvoie en plus `lieu_adresse`, `lieu_code_postal`, `contact_email` et `contact_telephone` de la billetterie, déjà publics sur la page de l'événement ; reprise de la migration 27 avec ce seul ajout) — appliquée le 12 décembre 2026.
 30. `30_billet_commande_banniere.sql` → `billet_commande_banniere` (page de la commande : bannière de l'événement en tête, coche animée, « Et maintenant ? » en trois étapes, compte à rebours, « Ajouter à mon agenda » (fichier .ics) et « Itinéraire » ; `billet_commande` renvoie en plus `presentation`, `sous_theme`, `banniere_url` et `banniere_video_url`, déjà publics sur la page de l'événement ; reprise de la migration 29 avec ce seul ajout) — appliquée le 12 décembre 2026.
+31. `31_billet_envoi_billets.sql` → `billet_envoi_billets` (e-mail de confirmation avec les billets PDF, une seule fois par commande : colonnes `commandes.billets_envoyes_le`, `billets_envoi_tente_le`, `billets_envoi_erreur` ; `billet_envoi_reserver(jeton)` réserve l'envoi d'une commande confirmée et renvoie de quoi écrire l'e-mail et dessiner les billets, `billet_envoi_resultat(jeton, erreur)` note l'envoi ou l'échec ; réservées à la fonction Edge `billet-email`) — à exécuter.
 
 ### Billet PDF
 
@@ -92,7 +101,8 @@ Bouton « PDF » de chaque billet valable dans l'onglet « Participants » du ba
 (`jspdf.umd.min.js`, MIT, version 4.2.1 recopiée telle quelle) et les polices du site (`polices/*.js` : Phudu, Montserrat,
 DM Sans, Google Fonts, Licence SIL OFL 1.1, en base64), chargés à la première demande. Bandeau bleu, or dès que le billet
 a une option payante (Carré Or) ; QR et code court du billet ; « Informations pratiques » : blocs séparés par une ligne
-vide, la première ligne d'un bloc est son titre. Plus tard : le même billet joint aux e-mails de confirmation.
+vide, la première ligne d'un bloc est son titre. Le dessin est dans `billet-pdf-dessin.js`, sans dépendance au navigateur,
+commun avec l'e-mail de confirmation (fonction `billet-email`, où les icônes des options ne sont pas dessinées).
 
 **Mode déconnecté** (`billet/entrees/`) : le téléphone garde la liste des billets (empreintes des codes) et la rafraîchit chaque minute ; sans réseau (automatique, ou bouton « Passer en mode déconnecté »), il décide seul, garde les entrées dans une file et les envoie au retour du réseau. Le service worker `entrees/sw.js` garde l'application pour l'ouvrir sans réseau (versionné par `scripts/site.sh`).
 

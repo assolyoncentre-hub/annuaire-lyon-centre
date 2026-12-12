@@ -10,6 +10,7 @@
 // Secrets (Supabase, Edge Functions, Secrets ; jamais dans le code) : BILLET_STRIPE_SECRET_KEY (sk_test_… puis sk_live_…),
 // BILLET_STRIPE_WEBHOOK_SECRET (whsec_…, facultatif : sans lui, la commande est confirmée au retour de la page Stripe).
 // SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis par Supabase. Copie de référence : billet/edge/billet-paiement/index.ts.
+// Une commande confirmée déclenche l'e-mail avec les billets (fonction billet-email).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const CORS = {
@@ -76,11 +77,29 @@ async function ouvrir(jeton: string, retour: string) {
   return { url: s.url };
 }
 
-// Une session payée confirme la commande ; une session expirée note le paiement abandonné
+// E-mail de confirmation avec les billets (fonction billet-email, une seule fois par commande) : le lien de la commande et
+// la page d'achat sont repris de l'adresse de retour de la session. Lancé en tâche de fond, il ne retarde ni ne fait
+// échouer la confirmation du paiement.
+function envoyerBillets(s: any) {
+  try {
+    const u = new URL(s.success_url), jeton = u.searchParams.get("c");
+    if (!jeton) return;
+    const envoi = fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/billet-email", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jeton, page: u.origin + u.pathname }),
+    }).then(async r => { if (!r.ok) console.error("billet-paiement : e-mail non envoyé,", r.status, await r.text()); })
+      .catch(e => console.error("billet-paiement : e-mail non envoyé,", e.message));
+    (globalThis as any).EdgeRuntime?.waitUntil?.(envoi);
+  } catch (e) { console.error("billet-paiement : e-mail non envoyé,", (e as Error).message); }
+}
+
+// Une session payée confirme la commande (puis envoie les billets) ; une session expirée note le paiement abandonné
 async function traiter(s: any) {
   if (s.metadata?.module !== "billet") return null;
   if (s.status === "complete" && s.payment_status === "paid") {
-    return rpc("billet_paiement_confirmer", { p_session: s.id, p_stripe_paiement: s.payment_intent || null, p_montant: s.amount_total ?? null });
+    const r = await rpc("billet_paiement_confirmer", { p_session: s.id, p_stripe_paiement: s.payment_intent || null, p_montant: s.amount_total ?? null });
+    if (r?.etat === "validee") envoyerBillets(s);
+    return r;
   }
   if (s.status === "expired") await rpc("billet_paiement_abandonne", { p_session: s.id });
   return null;

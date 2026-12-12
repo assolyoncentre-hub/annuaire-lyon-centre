@@ -475,6 +475,14 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
     },
     // Comme l'action « annuler » de billet-paiement puis billet_commande_annuler : une session « payée » confirme la
     // commande ; les autres sessions en attente sont fermées ; la commande non payée passe à « annulée »
+    // E-mail with the tickets: once per confirmed order (billet_envoi_reserver), nothing is really sent here
+    async envoyerBillets(jeton) {
+      log("envoyerBillets", jeton);
+      const c = S.commandes.find(x => x.jeton === jeton);
+      if (!c || c.etat !== "validee" || c.billets_envoyes_le) return { envoye: false, deja: true };
+      c.billets_envoyes_le = new Date().toISOString();
+      return { envoye: true, essai: true };
+    },
     async viderCommande(jeton) {
       log("viderCommande", jeton);
       const c = S.commandes.find(x => x.jeton === jeton);

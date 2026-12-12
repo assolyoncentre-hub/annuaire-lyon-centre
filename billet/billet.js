@@ -731,6 +731,8 @@
       history.replaceState(null, "", "?c=" + encodeURIComponent(r.jeton));
       // Commande payante : direction la page de paiement Stripe
       if (r.etat === "en_attente") return await payer(r.jeton);
+      // Free order, confirmed at once: the tickets go by e-mail (in the background, the page does not wait for it)
+      bapi.envoyerBillets(r.jeton).catch(() => {});
       await afficherCommande(r.jeton, true);
     } catch (ex) { montrer(erreurTexte(ex)); }
     finally { if ($("bt-valider")) $("bt-valider").disabled = false; }

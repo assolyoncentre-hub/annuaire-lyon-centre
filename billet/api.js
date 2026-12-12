@@ -47,6 +47,9 @@ window.makeBilletApi = function () {
     verifierPaiement: jeton => edge("billet-paiement", { action: "verifier", jeton }),
     // « Vider la commande » (non payée) : pages Stripe ouvertes fermées, puis commande annulée ; { resultat: { etat } }
     viderCommande: jeton => edge("billet-paiement", { action: "annuler", jeton }),
+    // Commande gratuite confirmée : e-mail avec les billets (fonction Edge billet-email ; une seule fois par commande,
+    // à l'adresse de test hors production) ; une commande payée l'envoie d'elle-même à la confirmation du paiement
+    envoyerBillets: jeton => edge("billet-email", { jeton, page: location.href }),
     // Back-office
     async moi() { const s = (await (await getSb()).auth.getSession()).data.session; return s ? s.user.email : null; },
     monDroit: () => sbRpc("billet_mon_droit"),

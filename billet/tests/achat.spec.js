@@ -163,6 +163,9 @@ test("inscription gratuite (billetterie privée) : confirmée tout de suite", as
   await expect(page.locator(".bt-suite-commande")).toContainText("jeanne@example.org");
   const etats = await page.evaluate(() => window.__billetS.participants.filter(p => p.commande_id.startsWith("cmd")).map(p => p.etat));
   expect(etats).toEqual(["valide"]);
+  // Free order: the e-mail with the tickets is asked for once, with the order's secret link
+  const jc = await page.evaluate(() => new URLSearchParams(location.search).get("c"));
+  expect((await appels(page, "envoyerBillets")).map(a => a.arg)).toEqual([jc]);
   // Le lien secret (dans l'adresse) donne la commande
   const c = await page.evaluate(() => window.__billetApi.commande(new URLSearchParams(location.search).get("c")));
   expect(c).toMatchObject({ etat: "validee", total_centimes: 0, participants: [{ prenom: "Jeanne", nom: "Martin", tarif: "Servant" }] });
@@ -279,6 +282,8 @@ test("retour de Stripe : paiement confirmé, billets validés @mobile", async ({
   await expect(page).toHaveURL(new RegExp("\\?c=" + JETON + "$"));
   const etats = await page.evaluate(() => window.__billetS.participants.filter(p => p.commande_id === "cx").map(p => p.etat));
   expect(etats).toEqual(["valide", "valide"]);
+  // Paid order: the e-mail is sent by the server when the payment is confirmed, not asked for by the page
+  expect(await appels(page, "envoyerBillets")).toHaveLength(0);
   // No tickets nor summary on this page any more: the event's Infos pratiques, with its dates
   await expect(page.locator(".bt-ticket, .bt-recap, #bt-imprimer")).toHaveCount(0);
   const infos = page.locator(".bt-commande-infos");
