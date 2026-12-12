@@ -67,6 +67,10 @@ test("commande payante : options, question, code promo, don ; puis page de paiem
   expect(yDons).toBeLessThan(yRecap);
   expect(yRecap).toBeLessThan(yCode);
   expect(await page.locator(".bt-code-promo > div").evaluate(e => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  // Its texts aligned with the summary's
+  const gauche = sel => page.locator(sel).evaluate(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left; });
+  expect(Math.abs(await gauche(".bt-code-promo > legend") - await gauche("#bt-recap-titre"))).toBeLessThan(1.5);
+  expect(Math.abs((await page.locator("#bt-code").boundingBox()).x - await gauche("#bt-recap-titre"))).toBeLessThan(1.5);
   await page.locator("#bt-code").fill("faux");
   await page.getByRole("button", { name: "Appliquer" }).click();
   await expect(page.locator("#bt-code-etat")).toHaveText("Ce code n'est pas valable.");
