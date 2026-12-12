@@ -185,7 +185,7 @@ async function envoyer(jeton: string, page: string) {
       method: "POST",
       headers: { "api-key": cle, "Content-Type": "application/json", accept: "application/json" },
       body: JSON.stringify({
-        sender: { name: "Billetterie Église Lyon Centre", email: expediteur },
+        sender: { name: "Eglise Lyon Centre", email: expediteur },
         to: [prod ? { email: vrai.email, name: (vrai.prenom + " " + vrai.nom).trim() } : { email: test }],
         ...(d.billetterie.contact_email ? { replyTo: { email: d.billetterie.contact_email } } : {}),
         subject: sujet, htmlContent: html, textContent: texte,
