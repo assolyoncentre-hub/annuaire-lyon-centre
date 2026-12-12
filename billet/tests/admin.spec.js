@@ -255,14 +255,14 @@ test("liste : pas de « Tableau de bord » sans le droit « billetteries »", as
   await expect(page.locator("#ba-tdb")).toHaveCount(0);
 });
 
-test("menu d'une billetterie : Réglages (étapes 1, 2, 3), Participants, Check-in dans un nouvel onglet", async ({ ouvrirAdmin, page }) => {
+test("menu d'une billetterie : Réglages (étapes 1, 2, 3), Participants, Check-in dans le même onglet", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin("#b/b1/catalogue");
   const menu = page.locator(".ba-menu a");
   await expect(menu).toHaveText(["Réglages", "Participants", "Check-in"]);
   await expect(page.locator(".ba-menu a[aria-current]")).toHaveText("Réglages");
   await expect(page.locator(".ba-onglets a")).toHaveText(["1. La billetterie", "2. Dates, tarifs et options", "3. Jauges et limites"]);
   await expect(page.locator('.ba-onglets a[aria-current="page"]')).toHaveText("2. Dates, tarifs et options");
-  await expect(page.locator("#ba-checkin")).toHaveAttribute("target", "_blank");
+  await expect(page.locator("#ba-checkin")).toHaveAttribute("target", "_top");
   await menu.nth(1).click();
   await expect(page.locator(".ba-menu a[aria-current]")).toHaveText("Participants");
   await expect(page.locator(".ba-onglets")).toHaveCount(0);

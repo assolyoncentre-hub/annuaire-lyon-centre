@@ -9,7 +9,6 @@
   const TZ = "Europe/Paris";
   const dateFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: TZ });
   const ETATS = { brouillon: "Brouillon", public: "Publique", prive: "Privée", archive: "Archivée" };
-  const TYPES = ["Concert", "Conférence", "Culte, messe", "Formation", "Pèlerinage", "Repas", "Retraite", "Sortie", "Spectacle", "Soirée", "Autre"];
   let droit = null, liste = [];
   // Barre du haut d'une billetterie : un seul « Enregistrer » (et « Annuler ») pour l'onglet affiché. sauver : ce que fait
   // Enregistrer dans cet onglet ; modifie : des changements attendent (boutons actifs, avertissement si on quitte l'onglet).
@@ -167,7 +166,6 @@
         '<div class="ba-duo ba-duo-nom">' + champ("nom", "Nom de l'événement", b.nom, 'required maxlength="80" autocomplete="off"') +
         '<div class="field"><label for="f-etat">État</label><select id="f-etat" name="etat">' + Object.entries(ETATS).map(([v, l]) => '<option value="' + v + '"' + (b.etat === v ? " selected" : "") + ">" + l + (v === "prive" ? " (accessible par le lien seulement)" : v === "brouillon" ? " (invisible)" : "") + "</option>").join("") + "</select></div></div>" +
         champ("slug", "Adresse web", b.slug, 'required maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" autocomplete="off" aria-describedby="f-slug-aide"', "Minuscules, chiffres et tirets : …/billet/?e=<em>adresse</em>") +
-        '<div class="field"><label for="f-type_campagne">Type <span class="opt">(facultatif)</span></label><input id="f-type_campagne" name="type_campagne" list="ba-types" value="' + esc(b.type_campagne || "") + '"><datalist id="ba-types">' + TYPES.map(t => '<option value="' + esc(t) + '">').join("") + "</datalist></div>" +
       "</fieldset>" +
       '<fieldset><legend>Dates</legend>' +
         '<fieldset class="ba-choix"><legend class="sr">Durée</legend>' +
@@ -262,7 +260,7 @@
       if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.slug.value.trim()) || f.slug.value.trim().length < 3) return montrerErreur("L'adresse web ne doit contenir que des minuscules, des chiffres et des tirets (3 caractères au moins).", f.slug);
       if (duree !== "sans" && !f.debut.value) return montrerErreur("Indiquez la date et l'heure de début.", f.debut);
       const champs = {
-        nom: f.nom.value, slug: f.slug.value.trim(), type_campagne: f.type_campagne.value, duree,
+        nom: f.nom.value, slug: f.slug.value.trim(), duree,
         debut: duree === "sans" ? null : versIso(f.debut.value), fin: duree === "sans" ? null : versIso(f.fin.value),
         lieu_nom: f.lieu_nom.value, lieu_adresse: f.lieu_adresse.value, lieu_code_postal: f.lieu_code_postal.value, lieu_ville: f.lieu_ville.value,
         presentation: f.presentation.value, sous_theme: f.sous_theme.value, description: f.description.value, message_remerciement: f.message_remerciement.value, infos_pratiques: f.infos_pratiques.value,
@@ -301,19 +299,19 @@
     // Participants (read only): no Cancel / Save
     if (onglet !== "participants") actions += '<button type="button" class="btn btn-ghost" id="ba-annuler"' + (nouvelle ? ' data-toujours="1"' : " disabled") + ">Annuler</button>" +
       '<button type="button" class="btn btn-primary" id="ba-enregistrer"' + (nouvelle ? ' data-toujours="1"' : " disabled") + ">" + (nouvelle ? "Créer la billetterie" : "Enregistrer") + "</button>";
-    return '<div class="ba-barre ba-barre-haut"><a class="btn btn-ghost" href="#">← Toutes les billetteries</a>' + (b.id && b.etat !== "brouillon" ? '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lienPublic(b)) + '">' + billetIcones.svg("globe") + "Voir la page</a>" : "") +
+    return '<div class="ba-barre ba-barre-haut"><a class="btn btn-ghost ba-btn-icone" href="#" aria-label="Toutes les billetteries" title="Toutes les billetteries">' + billetIcones.svg("arrow-left") + "</a>" + (b.id && b.etat !== "brouillon" ? '<a class="btn btn-ghost" id="ba-voir" target="_blank" rel="noopener" href="' + esc(lienPublic(b)) + '">' + billetIcones.svg("globe") + "Voir la page</a>" : "") +
       '<span class="ba-barre-actions">' + actions + "</span>" + "</div>" +
       (onglet ? menu(b, onglet) : "");
   }
   // Menu de gauche (comme l'Administration de l'annuaire) : Réglages (étapes 1, 2 et 3, en onglets soulignés au-dessus du contenu),
-  // Participants et Check-in (l'application Entrées, dans un nouvel onglet, déjà sur cet événement).
+  // Participants et Check-in (l'application Entrées, dans le même onglet (hors du cadre de l'annuaire), déjà sur cet événement).
   // Sur ordinateur, en colonne à gauche ; en dessous de 861 px, boutons accolés au-dessus du contenu.
   function menu(b, onglet) {
     const reglages = ["fiche", "catalogue", "limites"].includes(onglet), id = esc(b.id);
     return '<nav class="ba-menu" aria-label="Billetterie">' +
         '<a href="#b/' + id + '"' + (reglages ? ' aria-current="true"' : "") + ">" + billetIcones.svg("settings") + "Réglages</a>" +
         '<a href="#b/' + id + '/participants"' + (onglet === "participants" ? ' aria-current="page"' : "") + ">" + billetIcones.svg("users") + "Participants</a>" +
-        '<a href="../entrees/#e/' + id + '" target="_blank" rel="noopener" id="ba-checkin" aria-label="Check-in (nouvel onglet)">' + billetIcones.svg("scan-line") + "Check-in" + billetIcones.svg("external-link") + "</a>" +
+        '<a href="../entrees/#e/' + id + '" target="_top" id="ba-checkin">' + billetIcones.svg("scan-line") + "Check-in</a>" +
       "</nav>" +
       (reglages ? '<nav class="ba-onglets" aria-label="Réglages de la billetterie"><a href="#b/' + id + '"' + (onglet === "fiche" ? ' aria-current="page"' : "") + ">1. La billetterie</a>" +
         '<a href="#b/' + id + '/catalogue"' + (onglet === "catalogue" ? ' aria-current="page"' : "") + ">2. Dates, tarifs et options</a>" +
