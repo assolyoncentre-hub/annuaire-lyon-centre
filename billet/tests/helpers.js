@@ -55,7 +55,7 @@ async function aDroite(loc) {
   const r = await loc.evaluate(b => {
     const p = b.parentElement, cs = getComputedStyle(p), pr = p.getBoundingClientRect(), br = b.getBoundingClientRect();
     const voisins = [...p.querySelectorAll(".btn")].filter(x => x.offsetParent && Math.abs(x.getBoundingClientRect().top - br.top) < 4);
-    return { ecart: Math.round(pr.right - parseFloat(cs.paddingRight) - br.right), dernier: voisins.every(x => x.getBoundingClientRect().right <= br.right + 1) };
+    return { ecart: Math.round(pr.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth) - br.right), dernier: voisins.every(x => x.getBoundingClientRect().right <= br.right + 1) };
   });
   expect(r).toEqual({ ecart: 0, dernier: true });
 }

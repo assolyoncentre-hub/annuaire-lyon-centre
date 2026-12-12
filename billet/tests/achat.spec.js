@@ -323,26 +323,32 @@ test("questions posées au payeur, aux participants, ou aux deux : chacune dans 
   expect(p.participants[1].reponses).toEqual({ qt: "Bron" });
 });
 
-test("bande des boutons : en bas de l'écran même sur une page courte, à la largeur du contenu @mobile", async ({ ouvrir, page }) => {
+test("bande des boutons : à la suite du contenu s'il tient dans l'écran, collée en bas sinon, à la largeur du contenu @mobile", async ({ ouvrir, page }) => {
   await ouvrir("?e=concert-de-noel");
   await quantite(page, "Adulte", 1);
   await page.getByRole("button", { name: "Réserver" }).click();
   await payeur(page);
-  await page.getByRole("button", { name: "Suivant" }).click();
-  for (const etape of ["Valider et payer", "Suivant"]) {
-    await expect(page.locator("#bt-valider")).toHaveText(etape);
-    const [barre, main, hauteur] = await page.evaluate(() => [document.querySelector(".bt-barre").getBoundingClientRect().toJSON(),
-      document.querySelector("#bt-main").getBoundingClientRect().toJSON(), innerHeight]);
-    const pad = await page.locator("#bt-main").evaluate(e => parseFloat(getComputedStyle(e).paddingLeft));
-    expect(Math.round(barre.bottom)).toBe(hauteur);
-    expect(Math.round(barre.left)).toBe(Math.round(main.left + pad));
-    expect(Math.round(barre.right)).toBe(Math.round(main.right - pad));
-    if (etape === "Valider et payer") await page.getByRole("button", { name: "← Précédent" }).click();
-  }
-  // The last field is not hidden behind the band once scrolled to the bottom
+  const mesure = () => page.evaluate(() => {
+    const b = document.querySelector(".bt-barre").getBoundingClientRect(), f = document.querySelector("#bt-form").getBoundingClientRect();
+    const pas = [...document.querySelectorAll("#bt-form .bt-pas")].find(x => !x.hidden).getBoundingClientRect();
+    return { haut: b.top, bas: b.bottom, gauche: b.left, droite: b.right, fg: f.left, fd: f.right, finContenu: pas.bottom, ecran: innerHeight };
+  });
+  // Tall screen: the form fits, the band follows the content (not at the bottom of the screen)
+  await page.setViewportSize({ width: page.viewportSize().width, height: 2400 });
+  let m = await mesure();
+  expect(m.haut - m.finContenu).toBeGreaterThan(0);
+  expect(m.haut - m.finContenu).toBeLessThan(40);
+  expect(m.bas).toBeLessThan(m.ecran - 40);
+  expect([Math.round(m.gauche), Math.round(m.droite)]).toEqual([Math.round(m.fg), Math.round(m.fd)]);
+  // Short screen: the form is longer, the band stays at the bottom of the screen
+  await page.setViewportSize({ width: page.viewportSize().width, height: 500 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  m = await mesure();
+  expect(Math.round(m.bas)).toBe(m.ecran);
+  // Scrolled to the end: back after the content, the last field not hidden behind it
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const [dernier, barre] = await page.evaluate(() => [document.querySelector("#bt-form fieldset:last-of-type").getBoundingClientRect().bottom, document.querySelector(".bt-barre").getBoundingClientRect().top]);
-  expect(dernier).toBeLessThanOrEqual(barre);
+  m = await mesure();
+  expect(m.finContenu).toBeLessThanOrEqual(m.haut);
 });
 
 test("une adresse par étape : retour du navigateur, rechargement, lien direct sans commande @mobile", async ({ ouvrir, page }) => {

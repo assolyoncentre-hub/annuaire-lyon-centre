@@ -436,12 +436,11 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 .bt-options-fixes h3 { margin: 0 0 8px; font: 600 12px/1.2 Montserrat, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .bt-options-fixes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .bt-options-fixes li { display: flex; align-items: center; gap: 8px; font-weight: 500; }
-/* Bande des boutons du formulaire (« Suivant », « Valider et payer ») : toujours collée en bas de l'écran, même sur une
-   page courte, à la largeur de la colonne de contenu (#bt-main), avec une ombre portée ; le formulaire lui laisse la place */
-.bt-barre { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); z-index: 5; width: min(1108px, 100% - 32px); box-sizing: border-box;
-  margin: 0; padding: 12px 16px; background: var(--surface); border-top: 1px solid var(--border); border-radius: 14px 14px 0 0;
+/* Bande des boutons du formulaire (« Suivant », « Valider et payer ») : à la suite du contenu quand il tient dans l'écran,
+   collée en bas de l'écran quand le formulaire est plus long (sticky), à la largeur du contenu, avec une ombre portée */
+.bt-barre { position: sticky; bottom: 0; z-index: 5; box-sizing: border-box;
+  margin: 0; padding: 11px 15px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
   box-shadow: 0 -6px 20px rgba(15, 23, 42, .12); }
-#bt-form { padding-bottom: 72px; }
 /* Back-office: participants and their entry (application Entrées) */
 .ba-p-barre { align-items: flex-end; justify-content: flex-start; }
 .ba-p-barre .field { margin: 0; }
