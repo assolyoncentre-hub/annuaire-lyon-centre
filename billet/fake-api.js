@@ -71,7 +71,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       date_ids: x.date_ids || [], tarifs: S.tarifs.filter(e => e.formule_id === x.id).length })),
     dates: S.dates.filter(x => x.billetterie_id === b).sort(parDebut).map(x => ({ fin: null, places: null, ordre: 0, ...x, formule_ids: formulesDe(x), prises: datePrise(x) })),
     tarifs: S.tarifs.filter(x => x.billetterie_id === b).sort((a, c) => ordreFormule(a.formule_id) - ordreFormule(c.formule_id) || parOrdre("nom")(a, c)).map(x => ({ description: null, formule_id: null, minimum_centimes: null, quantite_max: null,
-      max_par_commande: null, quantite_restante_affichee: false, actif: true, ordre: 0, ...x, vendus: vendus(x.id) })),
+      max_par_commande: null, quantite_restante_affichee: false, actif: true, sans_nom: false, ordre: 0, ...x, vendus: vendus(x.id) })),
     options: S.options.filter(x => x.billetterie_id === b).sort(parOrdre("nom")).map(x => ({ description: null, quantite_max: null, obligatoire: false, icone: null, ordre: 0, tarif_ids: [], ...x,
       choisies: S.options_choisies.filter(c => c.option_id === x.id && ["valide", "hors_ligne"].includes(S.participants.find(p => p.id === c.participant_id)?.etat)).length })),
     questions: S.questions.filter(x => x.billetterie_id === b).sort(parOrdre("intitule")).map(x => ({ valeurs: null, obligatoire: false, cible: "participants", ordre: 0, tarif_ids: [], option_ids: [], ...x })),
@@ -97,6 +97,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
     tarif(b, x, p) {
       if ("formule_id" in p) x.formule_id = p.formule_id ? ids(b, "formules", [p.formule_id])[0] : null;
       for (const k of ["nom", "type", "quantite_restante_affichee", "actif"]) if (k in p) x[k] = typeof p[k] === "string" ? p[k].trim() : p[k];
+      if ("sans_nom" in p) x.sans_nom = !!p.sans_nom;
       if ("description" in p) x.description = texte(p.description);
       for (const k of ["montant_centimes", "minimum_centimes", "quantite_max", "max_par_commande"]) if (k in p) x[k] = entier(p[k]);
       x.montant_centimes = x.type === "gratuit" ? 0 : x.montant_centimes || 0;
@@ -313,7 +314,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
         .sort(parOrdre("nom"))
         .map(x => ({
           id: x.id, nom: x.nom, description: x.description || null, type: x.type, formule_id: x.formule_id || null, montant_centimes: x.montant_centimes || 0,
-          minimum_centimes: x.minimum_centimes ?? null, max_par_commande: x.max_par_commande ?? null,
+          minimum_centimes: x.minimum_centimes ?? null, max_par_commande: x.max_par_commande ?? null, sans_nom: !!x.sans_nom,
           complet: !!x.quantite_max && prises(b.id, x.id) >= x.quantite_max,
           restants: x.quantite_restante_affichee && x.quantite_max ? Math.max(x.quantite_max - prises(b.id, x.id), 0) : null,
         }));
@@ -409,8 +410,9 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       let total = 0, reduc = 0;
       for (const [i, x] of parts.entries()) {
         const t = S.tarifs.find(e => e.id === x.tarif_id);
-        const xp = String(x.prenom || "").trim(), xn = String(x.nom || "").trim();
-        if (!xp || !xn || xp.length > 80 || xn.length > 80) throw new Error("Indiquez le prénom et le nom de chaque participant.");
+        // « Ne pas demander nom et prénom » (migration 27): no name, no answers; the participant bears the tarif's name
+        const xp = t.sans_nom ? "" : String(x.prenom || "").trim(), xn = t.sans_nom ? t.nom : String(x.nom || "").trim();
+        if (!t.sans_nom && (!xp || !xn) || xp.length > 80 || xn.length > 80) throw new Error("Indiquez le prénom et le nom de chaque participant.");
         const initial = t.type === "fixe" ? t.montant_centimes : t.type === "gratuit" ? 0 : (x.montant_centimes == null || x.montant_centimes === "" ? -1 : Math.trunc(Number(x.montant_centimes)));
         if (t.type === "libre" && !(initial >= (t.minimum_centimes || 0) && initial <= 1000000))
           throw new Error("Le prix libre de « " + t.nom + " » doit être d'au moins " + ((t.minimum_centimes || 0) / 100).toFixed(2).replace(".", ",") + " €.");
@@ -428,7 +430,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
           choix.push({ participant_id: pid, option_id: o.id, montant_centimes: o.prix_centimes || 0 });
           total += o.prix_centimes || 0;
         }
-        const questions = S.questions.filter(q => q.billetterie_id === b.id && q.type !== "fichier" && q.cible !== "payeur" && ((q.tarif_ids || []).includes(t.id) || (q.option_ids || []).some(o => opts.includes(o))));
+        const questions = t.sans_nom ? [] : S.questions.filter(q => q.billetterie_id === b.id && q.type !== "fichier" && q.cible !== "payeur" && ((q.tarif_ids || []).includes(t.id) || (q.option_ids || []).some(o => opts.includes(o))));
         for (const q of questions) {
           const val = controler(q, x.reponses?.[q.id]);
           if (val != null) reps.push({ participant_id: pid, question_id: q.id, valeur: val });
@@ -504,7 +506,10 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
           options: S.options_choisies.filter(oc => oc.participant_id === x.id).map(oc => S.options.find(o => o.id === oc.option_id)?.nom),
           options_centimes: S.options_choisies.filter(oc => oc.participant_id === x.id).reduce((a, oc) => a + (oc.montant_centimes || 0), 0),
           dates: (() => { const f = S.tarifs.find(e => e.id === x.tarif_id)?.formule_id; return f ? datesDe(f).map(d => ({ debut: d.debut, fin: d.fin || null })) : []; })(),
-          code_qr: ["valide", "hors_ligne"].includes(x.etat) ? x.code_qr : null, code_court: ["valide", "hors_ligne"].includes(x.etat) ? x.code_court : null })),
+          // No QR code for the buyer on a ticket without a name (migration 27)
+          sans_nom: !!S.tarifs.find(e => e.id === x.tarif_id)?.sans_nom,
+          ...(() => { const qr = ["valide", "hors_ligne"].includes(x.etat) && !S.tarifs.find(e => e.id === x.tarif_id)?.sans_nom;
+            return { code_qr: qr ? x.code_qr : null, code_court: qr ? x.code_court : null }; })() })),
       }));
     },
 

@@ -168,6 +168,45 @@ test("inscription gratuite (billetterie privée) : confirmée tout de suite", as
   expect(c).toMatchObject({ etat: "validee", total_centimes: 0, participants: [{ prenom: "Jeanne", nom: "Martin", tarif: "Servant" }] });
 });
 
+test("tarif « Ne pas demander nom et prénom » : ni nom ni question, options gardées, pas de QR code pour l'acheteur @mobile", async ({ ouvrir, page }) => {
+  const { data } = require("./helpers");
+  const d = JSON.parse(JSON.stringify(data));
+  // Free tickets: the order is confirmed at once; the question tied to the option must not be asked for this ticket
+  Object.assign(d.tarifs.find(t => t.id === "t1"), { sans_nom: true, type: "gratuit", montant_centimes: 0 });
+  Object.assign(d.tarifs.find(t => t.id === "t2"), { type: "gratuit", montant_centimes: 0 });
+  Object.assign(d.options.find(o => o.id === "o1"), { type: "gratuit", prix_centimes: 0 });
+  d.questions.find(q => q.id === "q1").obligatoire = true;
+  d.billetteries.find(b => b.id === "b1").don_propose = false;
+  await ouvrir("?e=concert-de-noel", { data: d });
+  await quantite(page, "Adulte", 1);
+  await quantite(page, "Enfant (moins de 12 ans)", 1);
+  await page.getByRole("button", { name: "Réserver" }).click();
+  const b1 = page.locator('.bt-billet[data-i="0"]');
+  await expect(b1.locator("legend").first()).toHaveText("Billet 1 · Adulte");
+  await expect(b1.locator(".bt-sans-nom")).toHaveText("Nous nous chargeons d'offrir cette place. Merci\u00a0!");
+  await expect(b1.locator("input[type=text], input:not([type])")).toHaveCount(0);
+  await b1.getByLabel(/Vin chaud/).check();
+  await expect(b1.locator("[data-question]")).toHaveCount(0);
+  // The payer's names go to the first ticket that has names (ticket 2)
+  await payeur(page);
+  await expect(page.locator("#bt-p1-prenom")).toHaveValue("Jeanne");
+  expect(await audit(page)).toEqual([]);
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await expect(page.locator("#bt-recap-lignes li").first()).toHaveText(/^Adulte\s*\+ Vin chaud/);
+  await page.getByRole("button", { name: "Valider l'inscription" }).click();
+  await expect(page.locator("#bt-confirmation h2")).toHaveText("Merci, c'est confirmé !");
+  // Sent without names or answers for the ticket without a name
+  const [{ arg }] = await appels(page, "commander");
+  expect(arg.p.participants[0]).toMatchObject({ tarif_id: "t1", prenom: "", nom: "", options: ["o1"], reponses: {} });
+  // Stored under the tarif's name; one QR code only (the named ticket)
+  const parts = await page.evaluate(() => window.__billetS.participants.filter(p => p.commande_id.startsWith("cmd")).map(p => [p.prenom, p.nom]));
+  expect(parts).toEqual([["", "Adulte"], ["Jeanne", "Martin"]]);
+  await expect(page.locator(".bt-ticket")).toHaveCount(1);
+  await expect(page.locator(".bt-ticket")).toContainText("Jeanne Martin");
+  // Summary of the order: the tarif alone, no name
+  await expect(page.locator(".bt-recap li").first()).toHaveText(/^Adulte\s*\+ Vin chaud/);
+});
+
 test("refus de la base affiché : plus assez de billets entre-temps", async ({ ouvrir, page }) => {
   await ouvrir("?e=concert-de-noel");
   await quantite(page, "Enfant (moins de 12 ans)", 2);

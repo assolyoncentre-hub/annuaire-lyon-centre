@@ -465,10 +465,12 @@
         questionsPayeur().map(x => champQuestion("payeur", x)).join("") +
       "</div></fieldset>" +
       liste.map(({ t, options: pre }, i) => {
-        const opts = optionsDe(t), qs = questionsDe(t), fixes = opts.filter(o => o.obligatoire || pre.includes(o.id));
+        // « Ne pas demander nom et prénom » (places suspendues): neither names nor questions, options stay
+        const opts = optionsDe(t), qs = t.sans_nom ? [] : questionsDe(t), fixes = opts.filter(o => o.obligatoire || pre.includes(o.id));
         return '<fieldset class="bt-billet" data-i="' + i + '" data-options="' + esc(fixes.map(o => o.id).join(" ")) + '"><legend>Billet ' + (i + 1) + " · " + esc(nomComplet(t)) + '</legend><div class="bt-bloc">' +
-          '<div class="ba-duo">' + champ("bt-p" + i + "-prenom", "Prénom du participant", 'autocomplete="off" maxlength="80" required') +
-          champ("bt-p" + i + "-nom", "Nom du participant", 'autocomplete="off" maxlength="80" required') + "</div>" +
+          (t.sans_nom ? '<p class="bt-sans-nom">Nous nous chargeons d\'offrir cette place. Merci\u00a0!</p>' :
+            '<div class="ba-duo">' + champ("bt-p" + i + "-prenom", "Prénom du participant", 'autocomplete="off" maxlength="80" required') +
+            champ("bt-p" + i + "-nom", "Nom du participant", 'autocomplete="off" maxlength="80" required') + "</div>") +
           (t.type === "libre" ? champ("bt-p" + i + "-montant", "Montant de votre choix (€)" + (t.minimum_centimes ? ' <span class="opt">(au moins ' + esc(euros(t.minimum_centimes)) + ")</span>" : ""),
             'type="number" min="' + (t.minimum_centimes || 0) / 100 + '" step="0.01" inputmode="decimal" required', t.minimum_centimes ? String(t.minimum_centimes / 100) : "", "l-nombre") : "") +
           // Options chosen in the basket: listed, not editable here (« Modifier le choix des billets » to change them)
@@ -503,9 +505,10 @@
       const coches = optionsFigees() ? fs.dataset.options.split(" ") : [...fs.querySelectorAll("input[name^=opt-]:checked")].map(c => c.value);
       fs.querySelectorAll("[data-question]").forEach(d => { d.hidden = !d.dataset.tarif && !d.dataset.options.split(" ").some(o => coches.includes(o)); });
     });
-    // Ticket 1 takes the payer's first and last names as they are typed; each field stops following once typed by hand
-    // (and follows again when emptied)
-    const SUIVIS = { "bt-p0-prenom": "bt-payeur-prenom", "bt-p0-nom": "bt-payeur-nom" }, suit = {};
+    // The first ticket with names takes the payer's first and last names as they are typed; each field stops following
+    // once typed by hand (and follows again when emptied)
+    const n0 = liste.findIndex(x => !x.t.sans_nom);
+    const SUIVIS = n0 < 0 ? {} : { ["bt-p" + n0 + "-prenom"]: "bt-payeur-prenom", ["bt-p" + n0 + "-nom"]: "bt-payeur-nom" }, suit = {};
     const recopier = () => { for (const [p, s] of Object.entries(SUIVIS)) if (suit[p]) $(p).value = $(s).value; };
     Object.values(SUIVIS).forEach(id => $(id).addEventListener("input", recopier));
     Object.keys(SUIVIS).forEach(id => $(id).addEventListener("input", () => { suit[id] = !$(id).value; }));
@@ -550,7 +553,7 @@
         : [...fs.querySelectorAll("input[name^=opt-]:checked:not(:disabled)")].map(c => c.value);
       const reponses = {};
       fs.querySelectorAll("[data-question]:not([hidden])").forEach(d => { const el = d.querySelector("input, select, textarea"); if (el.value.trim()) reponses[d.dataset.question] = el.value.trim(); });
-      return { tarif_id: t.id, prenom: $("bt-p" + i + "-prenom").value.trim(), nom: $("bt-p" + i + "-nom").value.trim(),
+      return { tarif_id: t.id, prenom: $("bt-p" + i + "-prenom")?.value.trim() || "", nom: $("bt-p" + i + "-nom")?.value.trim() || "",
         ...(t.type === "libre" ? { montant_centimes: versCentimes($("bt-p" + i + "-montant").value) } : {}), options, reponses };
     });
     const choix = donChoisi(), don = choix === "libre" ? versCentimes($("bt-don").value) : Number(choix) || null;
@@ -674,7 +677,7 @@
         '<button type="button" class="btn btn-primary" id="bt-payer">Payer ' + esc(euros(c.total_centimes)) + " par carte</button></p>" : "") + "</section>" +
       billetsQr(c) +
       '<section class="bt-carte bt-recap" aria-labelledby="bt-recap-titre"><h2 id="bt-recap-titre">Récapitulatif</h2><ul>' +
-      c.participants.map(p => "<li><span>" + esc((p.formule ? p.formule + " · " : "") + p.tarif) + " · " + esc(p.prenom + " " + p.nom) + (p.options.length ? '<span class="bt-tarif-desc">+ ' + p.options.map(esc).join(", ") + "</span>" : "") +
+      c.participants.map(p => "<li><span>" + esc((p.formule ? p.formule + " · " : "") + p.tarif) + (p.sans_nom ? "" : " · " + esc(p.prenom + " " + p.nom)) + (p.options.length ? '<span class="bt-tarif-desc">+ ' + p.options.map(esc).join(", ") + "</span>" : "") +
         "</span><span>" + esc(euros(p.montant_centimes + (p.options_centimes || 0))) + "</span></li>").join("") +
       (c.don_centimes ? "<li><span>Don à la paroisse</span><span>" + esc(euros(c.don_centimes)) + "</span></li>" : "") +
       '</ul><p class="bt-total"><span>Total</span><strong>' + esc(euros(c.total_centimes)) + "</strong></p>" +

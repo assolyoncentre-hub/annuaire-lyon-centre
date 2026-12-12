@@ -62,6 +62,19 @@ test("tarif déjà vendu : suppression refusée, on le désactive", async ({ ouv
   expect(e.tarifs.map(t => t.nom)).not.toContain("Adulte");
 });
 
+test("tarif « Ne pas demander nom et prénom » (places suspendues) : case enregistrée, signalée dans la liste", async ({ ouvrirAdmin, page }) => {
+  await ouvrirAdmin("#b/b1/catalogue");
+  await page.getByRole("button", { name: "Soutien", exact: true }).click();
+  await expect(page.getByLabel("Ne pas demander nom et prénom")).not.toBeChecked();
+  await page.getByLabel("Ne pas demander nom et prénom").check();
+  await dialogue(page).getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-tarifs li").filter({ hasText: "Soutien" })).toContainText("Sans nom ni prénom");
+  const [{ arg }] = await appels(page, "adminElementEnregistrer");
+  expect(arg.p).toMatchObject({ sans_nom: true });
+  const e = await page.evaluate(() => window.__billetApi.evenement("concert-de-noel"));
+  expect(e.tarifs.find(t => t.nom === "Soutien").sans_nom).toBe(true);
+});
+
 test("option gratuite proposée à certains tarifs ; suppression d'une option jamais choisie", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin("#b/b1/catalogue");
   await page.getByRole("button", { name: "Ajouter une option" }).click();

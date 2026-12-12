@@ -415,7 +415,7 @@
     if (type === "date") return [plage(x), x.places ? x.prises + " / " + x.places + " places prises" : x.prises + (x.prises > 1 ? " places prises" : " place prise") + ", sans limite",
       x.formule_ids.length ? "Formules : " + nomsFormules(x.formule_ids).join(", ") : "Aucune formule"];
     if (type === "tarif") return [x.formule_id ? "Formule : " + (cat.formules.find(f => f.id === x.formule_id)?.nom || "") : "", x.type === "gratuit" ? "Gratuit" : x.type === "libre" ? "Prix libre" + (x.minimum_centimes ? ", " + euros(x.minimum_centimes) + " minimum" : "") : euros(x.montant_centimes),
-      x.quantite_max ? x.vendus + " / " + x.quantite_max + " vendus" : x.vendus + (x.vendus > 1 ? " vendus" : " vendu"), x.actif ? "" : "Désactivé"];
+      x.quantite_max ? x.vendus + " / " + x.quantite_max + " vendus" : x.vendus + (x.vendus > 1 ? " vendus" : " vendu"), x.sans_nom ? "Sans nom ni prénom" : "", x.actif ? "" : "Désactivé"];
     if (type === "option") return [x.type === "gratuit" ? "Gratuite" : euros(x.prix_centimes), x.obligatoire ? "Obligatoire" : "",
       x.tarif_ids.length ? "Tarifs : " + nomsTarifs(x.tarif_ids).join(", ") : "Proposée à aucun tarif"];
     if (type === "question") {
@@ -746,6 +746,9 @@
         '<div class="ba-duo">' + champ("montant", "Prix (€)", t.type === "fixe" ? enEuros(t.montant_centimes) : "", 'type="number" min="0" step="0.01" inputmode="decimal"') +
         champ("minimum", 'Minimum (€) <span class="opt">(facultatif)</span>', enEuros(t.minimum_centimes), 'type="number" min="0" step="0.01" inputmode="decimal"') + "</div>" +
         '<p class="aide">Quota et maximum par commande : onglet « 3. Jauges et limites ».</p>' +
+        // Places suspendues: nobody knows yet who will get the ticket
+        case_("sans_nom", "Ne pas demander nom et prénom", t.sans_nom) +
+        '<p class="aide">À l\'achat, ni nom, ni prénom, ni question complémentaire pour ces billets (places suspendues, par exemple).</p>' +
         case_("actif", "Proposé à la vente", t.actif);
     } else if (type === "option") {
       const o = x || { type: "fixe", prix_centimes: null, tarif_ids: cat.tarifs.filter(t => t.actif).map(t => t.id) };
@@ -820,7 +823,7 @@
         if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
         if (t === "fixe" && !(versCentimes(f.montant.value) > 0)) return echec("Indiquez le prix (ou choisissez « Gratuit »).", f.montant);
         p = { nom: f.nom.value, description: f.description.value, type: t, montant_centimes: t === "fixe" ? versCentimes(f.montant.value) : 0,
-          minimum_centimes: t === "libre" ? versCentimes(f.minimum.value) : null, actif: f.actif.checked, ...(f.formule ? { formule_id: f.formule.value || null } : {}) };
+          minimum_centimes: t === "libre" ? versCentimes(f.minimum.value) : null, sans_nom: f.sans_nom.checked, actif: f.actif.checked, ...(f.formule ? { formule_id: f.formule.value || null } : {}) };
       } else if (type === "option") {
         const t = f.querySelector("input[name=type]:checked").value;
         if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
