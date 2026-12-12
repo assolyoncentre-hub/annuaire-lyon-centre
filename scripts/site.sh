@@ -14,6 +14,8 @@ done
 mkdir -p "$dest/billet"
 cp "$src"/billet/*.html "$src"/billet/*.js "$src"/billet/*.css "$dest/billet/"
 rm -f "$dest/billet/fake-api.js"
+# [module billet] Polices du billet PDF (billet/billet-pdf.js)
+cp -R "$src"/billet/polices "$dest/billet/"
 # [module billet] Application « Entrées » (contrôle des entrées) : billet/entrees/ publiée à …/entrees/, chemins corrigés
 mkdir -p "$dest/entrees"
 cp "$src"/billet/entrees/* "$dest/entrees/"

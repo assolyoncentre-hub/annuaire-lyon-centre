@@ -37,7 +37,7 @@
   function erreur(e) {
     const m = String(e?.message || e || "");
     const CONTRAINTES = { billetteries_slug_check: "L'adresse web ne doit contenir que des minuscules, des chiffres et des tirets (3 caractères au moins).",
-      billetteries_nom_check: "Le nom est obligatoire (80 caractères au plus).", billetteries_presentation_check: "Le thème fait 500 caractères au plus.", billetteries_sous_theme_check: "Le sous-thème fait 200 caractères au plus.",
+      billetteries_nom_check: "Le nom est obligatoire (80 caractères au plus).", billetteries_presentation_check: "Le thème fait 500 caractères au plus.", billetteries_sous_theme_check: "Le sous-thème fait 200 caractères au plus.", billetteries_infos_pratiques_check: "Les informations pratiques font 2 000 caractères au plus.",
       billetteries_jauge_check: "La jauge doit être un nombre positif.", billetteries_jauge_dates: "Avec des dates, la jauge totale n'est plus utilisée : ce sont les places des dates qui limitent.", billetteries_couleur_check: "La couleur n'est pas valide.",
       billetteries_don_suggere_centimes_check: "Le don suggéré doit être positif.", '"billetteries_check"': "La fin doit être après le début.",
       tarifs_nom_check: "Le nom est obligatoire (80 caractères au plus).", options_nom_check: "Le nom est obligatoire (80 caractères au plus).",
@@ -164,25 +164,28 @@
     $("ba-main").innerHTML = entete(b, nouvelle ? null : "fiche", actions) +
       '<form class="ba-form" id="ba-form" novalidate>' +
       '<fieldset><legend>Informations</legend>' +
-        champ("nom", "Nom de l'événement", b.nom, 'required maxlength="80" autocomplete="off"') +
+        '<div class="ba-duo ba-duo-nom">' + champ("nom", "Nom de l'événement", b.nom, 'required maxlength="80" autocomplete="off"') +
+        '<div class="field"><label for="f-etat">État</label><select id="f-etat" name="etat">' + Object.entries(ETATS).map(([v, l]) => '<option value="' + v + '"' + (b.etat === v ? " selected" : "") + ">" + l + (v === "prive" ? " (accessible par le lien seulement)" : v === "brouillon" ? " (invisible)" : "") + "</option>").join("") + "</select></div></div>" +
         champ("slug", "Adresse web", b.slug, 'required maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" autocomplete="off" aria-describedby="f-slug-aide"', "Minuscules, chiffres et tirets : …/billet/?e=<em>adresse</em>") +
         '<div class="field"><label for="f-type_campagne">Type <span class="opt">(facultatif)</span></label><input id="f-type_campagne" name="type_campagne" list="ba-types" value="' + esc(b.type_campagne || "") + '"><datalist id="ba-types">' + TYPES.map(t => '<option value="' + esc(t) + '">').join("") + "</datalist></div>" +
       "</fieldset>" +
       '<fieldset><legend>Dates</legend>' +
         '<fieldset class="ba-choix"><legend class="sr">Durée</legend>' +
         [["sans", "Sans date"], ["journee", "Sur une journée"], ["plusieurs", "Sur plusieurs jours"]].map(([v, l]) => '<label class="check"><input type="radio" name="duree" value="' + v + '"' + (b.duree === v ? " checked" : "") + "> " + l + "</label>").join("") + "</fieldset>" +
-        '<div class="ba-duo" id="ba-dates">' + champ("debut", "Début", versLocal(b.debut), 'type="datetime-local"') + champ("fin", "Fin", versLocal(b.fin), 'type="datetime-local"') + "</div>" +
+        '<div class="ba-duo ba-duo-dates" id="ba-dates">' + champ("debut", "Début", versLocal(b.debut), 'type="datetime-local"') + champ("fin", "Fin", versLocal(b.fin), 'type="datetime-local"') + "</div>" +
       "</fieldset>" +
       '<fieldset><legend>Lieu</legend>' +
         champ("lieu_nom", 'Nom du lieu <span class="opt">(facultatif)</span>', b.lieu_nom, 'maxlength="80"') +
         champ("lieu_adresse", 'Adresse <span class="opt">(facultatif)</span>', b.lieu_adresse, 'autocomplete="off"') +
-        '<div class="ba-duo">' + champ("lieu_code_postal", "Code postal", b.lieu_code_postal, 'inputmode="numeric" autocomplete="off"') + champ("lieu_ville", "Ville", b.lieu_ville, 'autocomplete="off"') + "</div>" +
+        '<div class="ba-duo ba-duo-cp">' + champ("lieu_code_postal", "Code postal", b.lieu_code_postal, 'inputmode="numeric" autocomplete="off"') + champ("lieu_ville", "Ville", b.lieu_ville, 'autocomplete="off"') + "</div>" +
       "</fieldset>" +
       '<fieldset><legend>Présentation</legend>' +
         zone("presentation", 'Thème <span class="opt">(500 caractères)</span>', b.presentation, 'maxlength="500" rows="3"') +
         champ("sous_theme", 'Sous-thème <span class="opt">(facultatif, sous le thème, plus petit)</span>', b.sous_theme, 'maxlength="200" autocomplete="off"') +
         zone("description", 'Description détaillée <span class="opt">(facultatif)</span>', b.description, 'rows="6"') +
         zone("message_remerciement", 'Message de remerciement <span class="opt">(après l\'achat)</span>', b.message_remerciement, 'rows="3"') +
+        zone("infos_pratiques", 'Informations pratiques <span class="opt">(facultatif, imprimées sur le billet PDF)</span>', b.infos_pratiques, 'rows="5" maxlength="2000" aria-describedby="f-infos-aide"')
+          .replace(/<\/div>$/, '<span class="aide" id="f-infos-aide">Un bloc par sujet, séparés par une ligne vide ; la première ligne d\'un bloc est son titre (par exemple « Accès », puis les lignes de métro et de tram).</span></div>') +
       "</fieldset>" +
       '<fieldset><legend>Personnalisation</legend>' +
         '<div class="field"><label for="f-couleur">Couleur principale</label><input type="color" class="ba-couleur" id="f-couleur" name="couleur" value="' + esc(b.couleur || "#0060aa") + '"></div>' +
@@ -190,23 +193,21 @@
       "</fieldset>" +
       '<fieldset><legend>Vente</legend>' +
         // Jauge et places restantes : onglet « 3. Jauges et limites »
-        '<div class="ba-duo">' + champ("vente_debut", 'Ouverture de la vente <span class="opt">(vide : dès la publication)</span>', versLocal(b.vente_debut), 'type="datetime-local"') +
+        '<div class="ba-duo ba-duo-dates">' + champ("vente_debut", 'Ouverture de la vente <span class="opt">(vide : dès la publication)</span>', versLocal(b.vente_debut), 'type="datetime-local"') +
         champ("vente_fin", 'Fermeture de la vente <span class="opt">(vide : à la fin de l\'événement)</span>', versLocal(b.vente_fin), 'type="datetime-local"') + "</div>" +
         case_("don_propose", "Proposer un don en plus à la paroisse", b.don_propose) +
         champ("don_suggere", 'Don suggéré <span class="opt">(€)</span>', b.don_suggere_centimes ? b.don_suggere_centimes / 100 : "", 'type="number" min="1" step="1" inputmode="numeric"') +
       "</fieldset>" +
       '<fieldset><legend>Contact de l\'organisateur</legend>' +
-        '<div class="ba-duo">' + champ("contact_email", 'E-mail <span class="opt">(affiché sur la page)</span>', b.contact_email, 'type="email" autocomplete="off"') +
+        '<div class="ba-duo ba-duo-contact">' + champ("contact_email", 'E-mail <span class="opt">(affiché sur la page)</span>', b.contact_email, 'type="email" autocomplete="off"') +
         champ("contact_telephone", 'Téléphone <span class="opt">(affiché sur la page)</span>', b.contact_telephone, 'type="tel" autocomplete="off"') + "</div>" +
       "</fieldset>" +
       '<fieldset><legend>Contrôle des entrées</legend>' +
         zone("administrateurs", 'Administrateurs de l\'événement <span class="opt">(une adresse Google par ligne)</span>', admins.join("\n"), 'rows="3" autocomplete="off" spellcheck="false" aria-describedby="f-administrateurs-aide"')
           .replace(/<\/div>$/, '<span class="aide" id="f-administrateurs-aide">Avec ce compte Google, ils ouvrent l\'application <a href="../entrees/" target="_blank" rel="noopener">Entrées</a> pour cet événement : équipe des bénévoles, entrées en direct et bilan. Les gestionnaires de la billetterie y ont toujours accès.</span></div>') +
       "</fieldset>" +
-      '<fieldset><legend>Diffusion</legend>' +
-        '<div class="field"><label for="f-etat">État</label><select id="f-etat" name="etat">' + Object.entries(ETATS).map(([v, l]) => '<option value="' + v + '"' + (b.etat === v ? " selected" : "") + ">" + l + (v === "prive" ? " (accessible par le lien seulement)" : v === "brouillon" ? " (invisible)" : "") + "</option>").join("") + "</select></div>" +
-        (!nouvelle && b.etat !== "brouillon" && b.etat !== "archive" ? '<div class="field"><label for="ba-lien">Lien ' + (b.etat === "prive" ? "privé" : "public") + '</label><div class="ba-diffusion"><input id="ba-lien" readonly value="' + esc(lienPublic(b)) + '"><button type="button" class="btn btn-ghost" id="ba-copier">Copier</button></div></div>' : "") +
-      "</fieldset>" +
+      // Lien public (ou privé) : seulement une fois la billetterie diffusée ; l'État est tout en haut, à droite du nom
+      (!nouvelle && b.etat !== "brouillon" && b.etat !== "archive" ? '<fieldset><legend>Diffusion</legend><div class="field"><label for="ba-lien">Lien ' + (b.etat === "prive" ? "privé" : "public") + '</label><div class="ba-diffusion"><input id="ba-lien" readonly value="' + esc(lienPublic(b)) + '"><button type="button" class="btn btn-ghost" id="ba-copier">Copier</button></div></div></fieldset>' : "") +
       '<p class="ba-erreur" id="ba-erreur" role="alert" hidden></p>' +
       "</form>";
 
@@ -264,7 +265,7 @@
         nom: f.nom.value, slug: f.slug.value.trim(), type_campagne: f.type_campagne.value, duree,
         debut: duree === "sans" ? null : versIso(f.debut.value), fin: duree === "sans" ? null : versIso(f.fin.value),
         lieu_nom: f.lieu_nom.value, lieu_adresse: f.lieu_adresse.value, lieu_code_postal: f.lieu_code_postal.value, lieu_ville: f.lieu_ville.value,
-        presentation: f.presentation.value, sous_theme: f.sous_theme.value, description: f.description.value, message_remerciement: f.message_remerciement.value,
+        presentation: f.presentation.value, sous_theme: f.sous_theme.value, description: f.description.value, message_remerciement: f.message_remerciement.value, infos_pratiques: f.infos_pratiques.value,
         couleur: f.couleur.value, banniere_url: f.banniere_url.value, vignette_url: f.vignette_url.value,
         vente_debut: versIso(f.vente_debut.value), vente_fin: versIso(f.vente_fin.value),
         don_propose: f.don_propose.checked, don_suggere_centimes: f.don_propose.checked && nombre(f.don_suggere.value) ? Math.round(nombre(f.don_suggere.value) * 100) : null,
@@ -792,7 +793,7 @@
       '<div class="ba-barre ba-p-barre"><div class="field ba-p-cherche"><label for="ba-p-q">Rechercher</label><input type="search" id="ba-p-q" autocomplete="off" placeholder="Nom, payeur ou n° de commande"></div>' +
       '<div class="field"><label for="ba-p-filtre">Afficher</label><select id="ba-p-filtre">' + FILTRES.map(([v, l]) => '<option value="' + v + '">' + l + " (" + n(v) + ")</option>").join("") + "</select></div></div>" +
       '<p class="ba-p-compte" id="ba-p-compte" role="status"></p>' +
-      '<div class="ba-g-cadre" tabindex="0" role="region" aria-label="Participants"><table class="ba-grille ba-participants"><thead><tr><th scope="col">Participant</th><th scope="col">Entré</th><th scope="col">Tarif</th><th scope="col">Commande</th></tr></thead><tbody id="ba-p-corps"></tbody></table></div>';
+      '<div class="ba-g-cadre" tabindex="0" role="region" aria-label="Participants"><table class="ba-grille ba-participants"><thead><tr><th scope="col">Participant</th><th scope="col">Entré</th><th scope="col">Tarif</th><th scope="col">Commande</th><th scope="col">Billet</th></tr></thead><tbody id="ba-p-corps"></tbody></table></div>';
     const plat = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     const entree = p => (["annule", "rembourse"].includes(p.etat) ? '<span class="ba-etat archive">Annulé</span>'
       : p.entre_le ? esc(dateFmt.format(new Date(p.entre_le))) + (p.entre_par ? '<span class="ba-meta">par ' + esc(p.entre_par) + "</span>" : "")
@@ -802,9 +803,19 @@
       const l = r.participants.filter(garde[f]).filter(p => !q || [p.prenom + " " + p.nom, p.nom + " " + p.prenom, p.payeur].some(x => plat(x).includes(q)) || String(p.numero) === q);
       $("ba-p-compte").textContent = l.length > 1 ? l.length + " participants" : l.length + " participant";
       $("ba-p-corps").innerHTML = l.length ? l.map(p => '<tr><th scope="row">' + esc(p.prenom + " " + p.nom) + "</th><td>" + entree(p) + "</td><td>" + esc([p.formule, p.tarif].filter(Boolean).join(" · ")) + "</td>" +
-        "<td>" + esc(p.numero) + '<span class="ba-meta">' + esc(p.payeur) + "</span></td></tr>").join("")
-        : '<tr><td colspan="4">Aucun participant.</td></tr>';
+        "<td>" + esc(p.numero) + '<span class="ba-meta">' + esc(p.payeur) + "</span></td>" +
+        "<td>" + (["valide", "hors_ligne"].includes(p.etat) ? '<button type="button" class="btn btn-ghost ba-pdf" data-pdf="' + esc(p.id) + '" aria-label="' + esc("Billet PDF de " + p.prenom + " " + p.nom) + '">PDF</button>' : '<span class="ba-meta">—</span>') + "</td></tr>").join("")
+        : '<tr><td colspan="5">Aucun participant.</td></tr>';
     };
+    // Billet PDF A4 du participant, généré à la volée (billet-pdf.js)
+    $("ba-p-corps").addEventListener("click", async e => {
+      const bt = e.target.closest("[data-pdf]");
+      if (!bt || bt.disabled) return;
+      bt.disabled = true; bt.textContent = "…";
+      try { await window.billetPdf.telecharger(await bapi.adminBillet(bt.dataset.pdf)); }
+      catch (err) { toast(erreur(err)); }
+      finally { bt.disabled = false; bt.textContent = "PDF"; }
+    });
     $("ba-p-q").addEventListener("input", dessiner);
     $("ba-p-filtre").addEventListener("change", dessiner);
     dessiner();

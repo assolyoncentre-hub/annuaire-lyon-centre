@@ -30,8 +30,8 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
     commandes: S.commandes.filter(c => c.billetterie_id === b.id).length });
   const COLONNES = ["slug", "nom", "type_campagne", "presentation", "sous_theme", "description", "duree", "debut", "fin", "lieu_nom", "lieu_adresse", "lieu_code_postal",
     "lieu_ville", "lieu_pays", "jauge", "places_restantes_affichees", "vente_debut", "vente_fin", "contact_email", "contact_telephone", "couleur",
-    "vignette_url", "banniere_url", "message_remerciement", "don_propose", "don_suggere_centimes", "etat"];
-  const TEXTE = new Set(["type_campagne", "presentation", "sous_theme", "description", "lieu_nom", "lieu_adresse", "lieu_code_postal", "lieu_ville", "lieu_pays", "contact_telephone", "vignette_url", "banniere_url", "message_remerciement"]);
+    "vignette_url", "banniere_url", "message_remerciement", "infos_pratiques", "don_propose", "don_suggere_centimes", "etat"];
+  const TEXTE = new Set(["type_campagne", "presentation", "sous_theme", "description", "lieu_nom", "lieu_adresse", "lieu_code_postal", "lieu_ville", "lieu_pays", "contact_telephone", "vignette_url", "banniere_url", "message_remerciement", "infos_pratiques"]);
   let n = S.billetteries.length + 1;
   for (const k of ["formules", "dates", "tarifs", "options", "questions", "codes_promo", "commandes", "participants", "options_choisies", "reponses", "reponses_payeur", "paiements", "stripe_payees",
     "administrateurs", "controles", "benevoles", "essais_code", "passages"]) S[k] ||= [];
@@ -749,6 +749,30 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
               payeur: c.payeur_prenom + " " + c.payeur_nom, etat: p.etat, entre_le: p.controle_le || null, entre_par: p.controle_par || null,
               absent: ferme && ["valide", "hors_ligne"].includes(p.etat) && !p.controle_le };
           }) }));
+    },
+    // Comme billet_admin_billet
+    async adminBillet(id) {
+      log("adminBillet", id);
+      const p = S.participants.find(x => x.id === id);
+      if (!p) throw new Error("Billet introuvable.");
+      const c = S.commandes.find(x => x.id === p.commande_id), b = S.billetteries.find(x => x.id === c.billetterie_id);
+      if (!peutGerer(b.id)) refuse();
+      if (!["valide", "hors_ligne"].includes(p.etat)) throw new Error("Ce billet n'est pas valable (annulé ou non payé).");
+      const tarif = x => S.tarifs.find(t => t.id === x.tarif_id), formule = t => S.formules.find(f => f.id === t?.formule_id);
+      const valables = S.participants.filter(x => x.commande_id === c.id && ["valide", "hors_ligne"].includes(x.etat))
+        .sort((a, z) => ((formule(tarif(a))?.ordre ?? -1) - (formule(tarif(z))?.ordre ?? -1)) || ((tarif(a)?.ordre || 0) - (tarif(z)?.ordre || 0)) || (a.nom || "").localeCompare(z.nom || "") || (a.prenom || "").localeCompare(z.prenom || ""));
+      const t = tarif(p), f = formule(t);
+      return JSON.parse(JSON.stringify({
+        billetterie: { nom: b.nom, presentation: b.presentation || null, sous_theme: b.sous_theme || null, duree: b.duree || null, debut: b.debut || null, fin: b.fin || null,
+          lieu_nom: b.lieu_nom || null, lieu_adresse: b.lieu_adresse || null, lieu_code_postal: b.lieu_code_postal || null, lieu_ville: b.lieu_ville || null,
+          contact_email: b.contact_email || null, contact_telephone: b.contact_telephone || null, infos_pratiques: b.infos_pratiques || null },
+        participant: { prenom: p.prenom, nom: p.nom, tarif: t?.nom, formule: f?.nom || null, code_qr: p.code_qr, code_court: p.code_court,
+          options: S.options_choisies.filter(oc => oc.participant_id === p.id).map(oc => ({ o: S.options.find(o => o.id === oc.option_id), m: oc.montant_centimes }))
+            .filter(x => x.o).sort((a, z) => (a.o.ordre || 0) - (z.o.ordre || 0) || a.o.nom.localeCompare(z.o.nom)).map(x => ({ nom: x.o.nom, icone: x.o.icone || null, montant_centimes: x.m })),
+          dates: f ? S.dates.filter(dt => (f.date_ids || []).includes(dt.id)).sort((a, z) => String(a.debut).localeCompare(String(z.debut))).map(dt => ({ debut: dt.debut, fin: dt.fin || null })) : [] },
+        commande: { numero: c.numero, cree_le: c.cree_le },
+        rang: valables.indexOf(p) + 1, total: valables.length,
+      }));
     },
   };
   // Comme billet.est_alerte et billet.passage_fil

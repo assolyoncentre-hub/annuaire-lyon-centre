@@ -7,7 +7,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
-.wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
 /* Anneau décoratif repris du bandeau de l'annuaire */
 .hero { background: var(--page) radial-gradient(circle at calc(100% - 90px) 50px, transparent 154px, rgba(255, 255, 255, .07) 154.5px 210px, transparent 210.5px) no-repeat; color: var(--brand-ink); }
 .hero .wrap { padding-top: 28px; padding-bottom: 32px; }
@@ -404,3 +404,17 @@ ul.bt-formules { list-style: none; margin: 0; padding: 0; }
 .ba-p-compte { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
 .ba-participants tbody th { white-space: normal; }
 .ba-etat.ba-absent { background: #fdecea; color: #a3201a; }
+
+/* Fiche de la billetterie : chaque champ à la longueur de ce qu'il contient (le formulaire fait toute la largeur de 1120 px) */
+#ba-form #f-nom, #ba-form #f-sous_theme, #ba-form #f-lieu_nom, #ba-form #f-lieu_adresse { max-width: 34rem; }
+#ba-form #f-slug, #ba-form #f-administrateurs { max-width: 26rem; }
+#ba-form #f-type_campagne, #ba-form #f-etat { max-width: 18rem; }
+#ba-form #f-presentation, #ba-form #f-description, #ba-form #f-message_remerciement, #ba-form #f-infos_pratiques { max-width: 48rem; }
+#ba-form #f-don_suggere { max-width: 9rem; }
+#ba-form .ba-diffusion { max-width: 48rem; }
+@media (min-width: 641px) {
+  #ba-form .ba-duo-nom { grid-template-columns: minmax(0, 34rem) minmax(0, 18rem); }
+  #ba-form .ba-duo-dates { grid-template-columns: repeat(2, minmax(0, 17rem)); }
+  #ba-form .ba-duo-cp { grid-template-columns: minmax(0, 8rem) minmax(0, 20rem); }
+  #ba-form .ba-duo-contact { grid-template-columns: minmax(0, 26rem) minmax(0, 14rem); }
+}
