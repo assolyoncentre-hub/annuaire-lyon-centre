@@ -233,8 +233,9 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       if (blob.size > 52428800) throw new Error("The object exceeded the maximum allowed size");
       return URL.createObjectURL(blob);
     },
-    async adminVideoSupprimer(id, adresse) {
-      log("adminVideoSupprimer", { id, adresse });
+    // Comme adminFichierSupprimer (photo ou vidéo retirée) : les droits, puis l'adresse blob: d'une vidéo libérée
+    async adminFichierSupprimer(id, adresse) {
+      log("adminFichierSupprimer", { id, adresse });
       if (!id || !S.billetteries.some(b => b.id === id) || !peutGerer(id)) refuse();
       if (String(adresse).startsWith("blob:")) URL.revokeObjectURL(adresse);
     },

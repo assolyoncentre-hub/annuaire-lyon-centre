@@ -68,12 +68,13 @@ window.makeBilletApi = function () {
       if (error) throw error;
       return sb.storage.from("billet-videos").getPublicUrl(chemin).data.publicUrl;
     },
-    // Fichier d'une vidéo de bannière retirée : effacé de l'espace « billet-videos » (seulement dans le dossier de la
-    // billetterie ; une adresse d'ailleurs est ignorée)
-    async adminVideoSupprimer(billetterie, adresse) {
-      const chemin = decodeURIComponent(String(adresse || "").split("/object/public/billet-videos/")[1] || "");
+    // Fichier d'une photo ou d'une vidéo retirée ou remplacée : effacé de son espace (« billet-images » ou
+    // « billet-videos »), seulement dans le dossier de la billetterie ; une adresse d'ailleurs est ignorée
+    async adminFichierSupprimer(billetterie, adresse) {
+      const m = String(adresse || "").match(/\/object\/public\/(billet-images|billet-videos)\/(.+)$/);
+      const chemin = m ? decodeURIComponent(m[2]) : "";
       if (!chemin.startsWith(billetterie + "/")) return;
-      const { error } = await (await getSb()).storage.from("billet-videos").remove([chemin]);
+      const { error } = await (await getSb()).storage.from(m[1]).remove([chemin]);
       if (error) throw error;
     },
     // Étape 2 : tarifs, options, questions et codes promo d'une billetterie. Chaque écriture renvoie le catalogue.

@@ -384,7 +384,7 @@ test("bannière vidéo : à la création, la vidéo est déposée une fois la bi
 test("bannière vidéo : le fichier d'une vidéo retirée ou remplacée est supprimé du stockage, l'enregistrée seulement une fois enregistré", async ({ ouvrirAdmin, page }) => {
   await ouvrirAdmin("#b/b1");
   const WEBM = await videoWebm(page);
-  const supprimees = async () => (await appels(page, "adminVideoSupprimer")).map(c => c.arg.adresse);
+  const supprimees = async () => (await appels(page, "adminFichierSupprimer")).map(c => c.arg.adresse);
   const envoyees = async () => (await appels(page, "adminVideo")).length;
   const adresse = () => page.locator("input[name=banniere_video_url]").inputValue();
   await page.getByLabel("Vidéo", { exact: true }).check();
@@ -426,4 +426,28 @@ test("bannière vidéo : le fichier d'une vidéo retirée ou remplacée est supp
   await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
   expect(await supprimees()).toEqual([a, b, c, d]);
   expect((await page.evaluate(() => window.__billetS.billetteries.find(x => x.id === "b1"))).banniere_video_url).toBeNull();
+});
+
+test("photos : le fichier d'une photo retirée ou remplacée est supprimé du stockage, l'enregistrée seulement une fois enregistré", async ({ ouvrirAdmin, page }) => {
+  const d = JSON.parse(JSON.stringify(data));
+  d.billetteries.find(x => x.id === "b1").vignette_url = "https://exemple.supabase.co/storage/v1/object/public/billet-images/b1/vignette-1.jpg";
+  await ouvrirAdmin("#b/b1", { data: d });
+  const PNG = await photo(page);
+  const supprimees = async () => (await appels(page, "adminFichierSupprimer")).map(c => c.arg.adresse);
+  const deposer = async () => {
+    await page.locator("#f-banniere_url-fichier").setInputFiles(PNG);
+    await page.getByRole("dialog", { name: "Recadrer la bannière" }).getByRole("button", { name: "Recadrer" }).click();
+    await expect(page.locator("#ba-toast")).toHaveText("Photo prête : enregistrez pour la publier");
+    return page.locator("input[name=banniere_url]").inputValue();
+  };
+  // Sent then removed before saving: deleted right away
+  const a = await deposer();
+  await page.locator('.ba-image[data-image="banniere_url"]').getByRole("button", { name: "Retirer" }).click();
+  expect(await supprimees()).toEqual([a]);
+  // The saved thumbnail removed: kept until saved, then deleted
+  await page.locator('.ba-image[data-image="vignette_url"]').getByRole("button", { name: "Retirer" }).click();
+  expect(await supprimees()).toEqual([a]);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-toast")).toHaveText("Modifications enregistrées");
+  expect(await supprimees()).toEqual([a, "https://exemple.supabase.co/storage/v1/object/public/billet-images/b1/vignette-1.jpg"]);
 });

@@ -222,6 +222,13 @@
       "</form>";
 
     const f = $("ba-form");
+    // Photo and video files leave the storage: one sent but not saved as soon as it is removed or replaced, or the form
+    // left; the saved one once its removal (or replacement) is saved, so Cancel still finds it
+    const FICHIERS = ["banniere_url", "vignette_url", "banniere_video_url"];
+    const enregistres = Object.fromEntries(FICHIERS.map(k => [k, b[k] || ""])), envoyes = new Set();
+    const effacer = adresse => { if (adresse) bapi.adminFichierSupprimer(b.id, adresse).catch(() => { /* fichier laissé dans le stockage */ }); };
+    const oublier = adresse => { if (envoyes.delete(adresse)) effacer(adresse); };
+    abandonner = () => { envoyes.forEach(effacer); envoyes.clear(); };
     // Photos : déposées tout de suite pour une billetterie existante, après la création sinon (en attente)
     const enAttente = {};
     f.querySelectorAll(".ba-image[data-image]").forEach(zoneImg => {
@@ -237,22 +244,18 @@
           if (!blob) return choisir.querySelector("input").focus();
           if (nouvelle) { enAttente[id] = blob; montrer(URL.createObjectURL(blob)); return; }
           choisir.classList.add("occupe");
+          const avant = cache.value;
           cache.value = await bapi.adminImage(b.id, IMAGES[id].nom, blob);
+          envoyes.add(cache.value); if (avant !== cache.value) oublier(avant);
           montrer(cache.value); marquer();
           toast("Photo prête : enregistrez pour la publier");
         } catch (e) { montrerErreur("La photo n'a pas pu être envoyée : " + erreur(e)); }
         finally { choisir.classList.remove("occupe"); }
       });
-      zoneImg.querySelector(".ba-image-retirer").addEventListener("click", () => { cache.value = ""; delete enAttente[id]; montrer(null); marquer(); choisir.querySelector("input").focus(); });
+      zoneImg.querySelector(".ba-image-retirer").addEventListener("click", () => { oublier(cache.value); cache.value = ""; delete enAttente[id]; montrer(null); marquer(); choisir.querySelector("input").focus(); });
     });
-    // Banner type (image or video) and video upload: right away for an existing event, after creation otherwise.
-    // Video files leave the storage: one sent but not saved as soon as it is removed or replaced, or the form left;
-    // the saved one once its removal (or replacement) is saved, so Cancel still finds it
+    // Banner type (image or video) and video upload: right away for an existing event, after creation otherwise
     let videoEnAttente = null;
-    const videoEnregistree = b.banniere_video_url || "", videosEnvoyees = new Set();
-    const effacerVideo = adresse => { if (adresse) bapi.adminVideoSupprimer(b.id, adresse).catch(() => { /* fichier laissé dans le stockage */ }); };
-    const oublierVideo = adresse => { if (videosEnvoyees.delete(adresse)) effacerVideo(adresse); };
-    abandonner = () => { videosEnvoyees.forEach(effacerVideo); videosEnvoyees.clear(); };
     const zoneVideo = $("ba-video"), cacheVideo = f.elements.banniere_video_url, apercuVideo = $("f-banniere_video_url-apercu"), choisirVideo = zoneVideo.querySelector(".ba-image-choisir");
     const typeBanniere = () => f.querySelector("input[name=banniere_type]:checked").value;
     const montrerType = () => { const v = typeBanniere() === "video"; zoneVideo.hidden = !v; f.querySelector('[data-image="banniere_url"]').hidden = v; };
@@ -270,13 +273,13 @@
       try {
         const avant = cacheVideo.value;
         cacheVideo.value = await bapi.adminVideo(b.id, fichier);
-        videosEnvoyees.add(cacheVideo.value); oublierVideo(avant);
+        envoyes.add(cacheVideo.value); if (avant !== cacheVideo.value) oublier(avant);
         montrerVideo(cacheVideo.value); marquer();
         toast("Vidéo prête : enregistrez pour la publier");
       } catch (e) { montrerVideo(cacheVideo.value); montrerErreur("La vidéo n'a pas pu être envoyée : " + erreur(e)); }
       finally { choisirVideo.classList.remove("occupe"); }
     });
-    zoneVideo.querySelector(".ba-image-retirer").addEventListener("click", () => { oublierVideo(cacheVideo.value); cacheVideo.value = ""; videoEnAttente = null; montrerVideo(null); marquer(); choisirVideo.querySelector("input").focus(); });
+    zoneVideo.querySelector(".ba-image-retirer").addEventListener("click", () => { oublier(cacheVideo.value); cacheVideo.value = ""; videoEnAttente = null; montrerVideo(null); marquer(); choisirVideo.querySelector("input").focus(); });
     // Adresse web proposée d'après le nom, tant qu'on ne l'a pas modifiée à la main
     let slugMain = !nouvelle;
     f.slug.addEventListener("input", () => { slugMain = true; });
@@ -330,7 +333,7 @@
         if (videoEnAttente && typeBanniere() === "video") r = await bapi.adminEnregistrer(r.id, { banniere_video_url: await bapi.adminVideo(r.id, videoEnAttente) });
         if (nouvelle ? administrateurs.length : administrateurs.join() !== admins.join()) await bapi.adminAdministrateurs(r.id, administrateurs);
         // Saved: the previous video, and those sent then dropped, are no longer used
-        if (!nouvelle) { videosEnvoyees.delete(r.banniere_video_url || ""); if (videoEnregistree !== (r.banniere_video_url || "")) effacerVideo(videoEnregistree); abandonner(); }
+        if (!nouvelle) { for (const k of FICHIERS) { envoyes.delete(r[k] || ""); if (enregistres[k] !== (r[k] || "")) effacer(enregistres[k]); } abandonner(); }
         abandonner = null;
         toast(nouvelle ? "Billetterie créée : ajoutez maintenant ses tarifs" : "Modifications enregistrées");
         marquer(false);
