@@ -468,7 +468,7 @@
         // « Ne pas demander nom et prénom » (places suspendues): neither names nor questions, options stay
         const opts = optionsDe(t), qs = t.sans_nom ? [] : questionsDe(t), fixes = opts.filter(o => o.obligatoire || pre.includes(o.id));
         return '<fieldset class="bt-billet" data-i="' + i + '" data-options="' + esc(fixes.map(o => o.id).join(" ")) + '"><legend>Billet ' + (i + 1) + " · " + esc(nomComplet(t)) + '</legend><div class="bt-bloc">' +
-          (t.sans_nom ? '<p class="bt-sans-nom">Nous nous chargeons d\'offrir cette place. Merci\u00a0!</p>' :
+          (t.sans_nom ? '<p class="bt-sans-nom">' + esc(t.sans_nom_texte || "Nous nous chargeons d'offrir cette place. Merci\u00a0!") + "</p>" :
             '<div class="ba-duo">' + champ("bt-p" + i + "-prenom", "Prénom du participant", 'autocomplete="off" maxlength="80" required') +
             champ("bt-p" + i + "-nom", "Nom du participant", 'autocomplete="off" maxlength="80" required') + "</div>") +
           (t.type === "libre" ? champ("bt-p" + i + "-montant", "Montant de votre choix (€)" + (t.minimum_centimes ? ' <span class="opt">(au moins ' + esc(euros(t.minimum_centimes)) + ")</span>" : ""),

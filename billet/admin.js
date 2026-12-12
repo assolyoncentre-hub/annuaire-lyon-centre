@@ -43,7 +43,7 @@
       billetteries_jauge_check: "La jauge doit être un nombre positif.", billetteries_jauge_dates: "Avec des dates, la jauge totale n'est plus utilisée : ce sont les places des dates qui limitent.", billetteries_couleur_check: "La couleur n'est pas valide.",
       billetteries_don_suggere_centimes_check: "Le don populaire doit être positif.", '"billetteries_check"': "La fin doit être après le début.",
       tarifs_nom_check: "Le nom est obligatoire (80 caractères au plus).", options_nom_check: "Le nom est obligatoire (80 caractères au plus).",
-      tarifs_description_check: "La description fait 250 caractères au plus.", options_description_check: "La description fait 250 caractères au plus.",
+      tarifs_description_check: "La description fait 250 caractères au plus.", tarifs_sans_nom_texte_check: "Le texte à la place des noms fait 300 caractères au plus.", options_description_check: "La description fait 250 caractères au plus.",
       options_icone_check: "Cette icône n'est pas reconnue.",
       questions_intitule_check: "La question est obligatoire (250 caractères au plus).", _quantite_max_check: "La quantité doit être un nombre positif.",
       tarifs_max_par_commande_check: "Le maximum par commande doit être un nombre positif.", _centimes_check: "Le montant ne peut pas être négatif.",
@@ -157,6 +157,8 @@
       return await new Promise(ok => c.toBlob(ok, "image/jpeg", .85));
     } finally { URL.revokeObjectURL(url); }
   }
+  // Default sentence instead of the names for a tarif « Ne pas demander nom et prénom » (same as billet.js)
+  const SANS_NOM_TEXTE = "Nous nous chargeons d'offrir cette place. Merci\u00a0!";
   const case_ = (id, label, val) => '<div class="field"><label class="check"><input type="checkbox" id="f-' + id + '" name="' + id + '"' + (val ? " checked" : "") + "> " + label + "</label></div>";
 
   async function afficherFiche(id) {
@@ -749,6 +751,8 @@
         // Places suspendues: nobody knows yet who will get the ticket
         case_("sans_nom", "Ne pas demander nom et prénom", t.sans_nom) +
         '<p class="aide">À l\'achat, ni nom, ni prénom, ni question complémentaire pour ces billets (places suspendues, par exemple).</p>' +
+        // Shown instead of the names on the purchase page; empty: the default sentence
+        zone("sans_nom_texte", 'Texte à la place des noms <span class="opt">(300 caractères)</span>', t.sans_nom_texte || SANS_NOM_TEXTE, 'maxlength="300" rows="2"') +
         case_("actif", "Proposé à la vente", t.actif);
     } else if (type === "option") {
       const o = x || { type: "fixe", prix_centimes: null, tarif_ids: cat.tarifs.filter(t => t.actif).map(t => t.id) };
@@ -788,7 +792,7 @@
     const f = $("ba-d-form");
     // Champs qui dépendent du type choisi
     const ajuster = () => {
-      if (type === "tarif") { const t = f.querySelector("input[name=type]:checked").value; f.montant.closest(".field").hidden = t !== "fixe"; f.minimum.closest(".field").hidden = t !== "libre"; }
+      if (type === "tarif") { f.sans_nom_texte.closest(".field").hidden = !f.sans_nom.checked; const t = f.querySelector("input[name=type]:checked").value; f.montant.closest(".field").hidden = t !== "fixe"; f.minimum.closest(".field").hidden = t !== "libre"; }
       if (type === "option") f.prix.closest(".field").hidden = f.querySelector("input[name=type]:checked").value !== "fixe";
       if (type === "question") {
         f.valeurs.closest(".field").hidden = f.qtype.value !== "liste";
@@ -823,7 +827,8 @@
         if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);
         if (t === "fixe" && !(versCentimes(f.montant.value) > 0)) return echec("Indiquez le prix (ou choisissez « Gratuit »).", f.montant);
         p = { nom: f.nom.value, description: f.description.value, type: t, montant_centimes: t === "fixe" ? versCentimes(f.montant.value) : 0,
-          minimum_centimes: t === "libre" ? versCentimes(f.minimum.value) : null, sans_nom: f.sans_nom.checked, actif: f.actif.checked, ...(f.formule ? { formule_id: f.formule.value || null } : {}) };
+          minimum_centimes: t === "libre" ? versCentimes(f.minimum.value) : null, sans_nom: f.sans_nom.checked,
+          sans_nom_texte: f.sans_nom.checked && f.sans_nom_texte.value.trim() !== SANS_NOM_TEXTE ? f.sans_nom_texte.value : null, actif: f.actif.checked, ...(f.formule ? { formule_id: f.formule.value || null } : {}) };
       } else if (type === "option") {
         const t = f.querySelector("input[name=type]:checked").value;
         if (!f.nom.value.trim()) return echec("Le nom est obligatoire.", f.nom);

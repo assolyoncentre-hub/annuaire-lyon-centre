@@ -98,6 +98,8 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
       if ("formule_id" in p) x.formule_id = p.formule_id ? ids(b, "formules", [p.formule_id])[0] : null;
       for (const k of ["nom", "type", "quantite_restante_affichee", "actif"]) if (k in p) x[k] = typeof p[k] === "string" ? p[k].trim() : p[k];
       if ("sans_nom" in p) x.sans_nom = !!p.sans_nom;
+      if ("sans_nom_texte" in p) x.sans_nom_texte = texte(p.sans_nom_texte);
+      if (x.sans_nom_texte && x.sans_nom_texte.length > 300) contrainte("tarifs", "tarifs_sans_nom_texte_check");
       if ("description" in p) x.description = texte(p.description);
       for (const k of ["montant_centimes", "minimum_centimes", "quantite_max", "max_par_commande"]) if (k in p) x[k] = entier(p[k]);
       x.montant_centimes = x.type === "gratuit" ? 0 : x.montant_centimes || 0;
@@ -314,7 +316,7 @@ module.exports = function installBilletFakeApi({ data, user = null, gestion = {}
         .sort(parOrdre("nom"))
         .map(x => ({
           id: x.id, nom: x.nom, description: x.description || null, type: x.type, formule_id: x.formule_id || null, montant_centimes: x.montant_centimes || 0,
-          minimum_centimes: x.minimum_centimes ?? null, max_par_commande: x.max_par_commande ?? null, sans_nom: !!x.sans_nom,
+          minimum_centimes: x.minimum_centimes ?? null, max_par_commande: x.max_par_commande ?? null, sans_nom: !!x.sans_nom, sans_nom_texte: x.sans_nom_texte || null,
           complet: !!x.quantite_max && prises(b.id, x.id) >= x.quantite_max,
           restants: x.quantite_restante_affichee && x.quantite_max ? Math.max(x.quantite_max - prises(b.id, x.id), 0) : null,
         }));

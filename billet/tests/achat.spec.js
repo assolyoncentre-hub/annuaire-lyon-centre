@@ -214,6 +214,16 @@ test("tarif « Ne pas demander nom et prénom » : ni nom ni question, options g
   await expect(page.locator(".bt-recap li").first()).toHaveText(/^Adulte\s*\+ Vin chaud/);
 });
 
+test("tarif « Ne pas demander nom et prénom » avec son propre texte : affiché à la place des noms", async ({ ouvrir, page }) => {
+  const { data } = require("./helpers");
+  const d = JSON.parse(JSON.stringify(data));
+  Object.assign(d.tarifs.find(t => t.id === "t1"), { sans_nom: true, sans_nom_texte: "Offerte à une famille <b>" });
+  await ouvrir("?e=concert-de-noel", { data: d });
+  await quantite(page, "Adulte", 1);
+  await page.getByRole("button", { name: "Réserver" }).click();
+  await expect(page.locator(".bt-sans-nom")).toHaveText("Offerte à une famille <b>");
+});
+
 test("refus de la base affiché : plus assez de billets entre-temps @mobile", async ({ ouvrir, page }) => {
   await ouvrir("?e=concert-de-noel");
   await quantite(page, "Enfant (moins de 12 ans)", 2);

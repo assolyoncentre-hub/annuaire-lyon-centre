@@ -66,13 +66,23 @@ test("tarif « Ne pas demander nom et prénom » (places suspendues) : case enre
   await ouvrirAdmin("#b/b1/catalogue");
   await page.getByRole("button", { name: "Soutien", exact: true }).click();
   await expect(page.getByLabel("Ne pas demander nom et prénom")).not.toBeChecked();
+  // The text instead of the names: shown once the box is ticked, prefilled with the default sentence
+  const texte = page.getByLabel(/Texte à la place des noms/);
+  await expect(texte).toBeHidden();
   await page.getByLabel("Ne pas demander nom et prénom").check();
+  await expect(texte).toHaveValue("Nous nous chargeons d'offrir cette place. Merci\u00a0!");
   await dialogue(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("#ba-tarifs li").filter({ hasText: "Soutien" })).toContainText("Sans nom ni prénom");
   const [{ arg }] = await appels(page, "adminElementEnregistrer");
-  expect(arg.p).toMatchObject({ sans_nom: true });
+  // Default sentence left as is: not stored (the page writes it)
+  expect(arg.p).toMatchObject({ sans_nom: true, sans_nom_texte: null });
+  // Own text
+  await page.getByRole("button", { name: "Soutien", exact: true }).click();
+  await texte.fill("La paroisse offrira cette place à une famille.");
+  await dialogue(page).getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#ba-dialog")).toBeHidden();
   const e = await page.evaluate(() => window.__billetApi.evenement("concert-de-noel"));
-  expect(e.tarifs.find(t => t.nom === "Soutien").sans_nom).toBe(true);
+  expect(e.tarifs.find(t => t.nom === "Soutien")).toMatchObject({ sans_nom: true, sans_nom_texte: "La paroisse offrira cette place à une famille." });
 });
 
 test("option gratuite proposée à certains tarifs ; suppression d'une option jamais choisie", async ({ ouvrirAdmin, page }) => {
