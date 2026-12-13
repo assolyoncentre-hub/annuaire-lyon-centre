@@ -3,7 +3,8 @@
 // dans le navigateur, paiement simulé), servi sur ce poste. Aucun appel à la vraie base, à Stripe, à Brevo ni à Google.
 const { defineConfig, devices } = require("@playwright/test");
 
-const PORT = 8123;
+// Port réglable (PARCOURS_PORT) : deux lancements en même temps sur ce poste ne se gênent pas
+const PORT = Number(process.env.PARCOURS_PORT) || 8123, DOSSIER = "_parcours/" + PORT;
 module.exports = defineConfig({
   testDir: ".",
   testMatch: ["parcours/**/*.spec.js", "billet/parcours/**/*.spec.js"], // [module billet] parcours de la billetterie
@@ -12,7 +13,7 @@ module.exports = defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   timeout: 90_000,
-  outputDir: "_parcours-resultats", // à part de test-results/, que `npm test` vide
+  outputDir: "_parcours-resultats/" + PORT, // à part de test-results/, que `npm test` vide
   use: {
     baseURL: `http://127.0.0.1:${PORT}/`,
     locale: "fr-FR", reducedMotion: "reduce", actionTimeout: 10_000,
@@ -20,7 +21,7 @@ module.exports = defineConfig({
   },
   // Site préparé comme en ligne dans _parcours/ (ignoré par git), puis servi sans cache
   webServer: {
-    command: `rm -rf _parcours && bash scripts/site.sh . _parcours parcours demo && python3 -m http.server ${PORT} --bind 127.0.0.1 --directory _parcours`,
+    command: `rm -rf ${DOSSIER} && bash scripts/site.sh . ${DOSSIER} parcours demo && python3 -m http.server ${PORT} --bind 127.0.0.1 --directory ${DOSSIER}`,
     url: `http://127.0.0.1:${PORT}/`,
     reuseExistingServer: false,
     stdout: "ignore",

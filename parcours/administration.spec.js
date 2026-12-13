@@ -101,3 +101,70 @@ test("administrateur : nouvelle fiche Leader, puis Paroissien, compte désactiv�
   await expect(page.locator("#sw-entr")).toBeVisible();
   await expect(page.locator("#sw-serv")).toBeHidden();
 });
+
+// Parcours 7 : l'administrateur fait vivre l'annuaire (nouveau staff, leader, masquer) ; le public et la personne
+// concernée voient chaque changement.
+const STAFF = "Chorale des jeunes";
+const carteStaff = page => page.locator(".card", { has: page.getByRole("heading", { name: STAFF, exact: true }) });
+
+test("administrateur : nouveau staff et son leader, vérification, staff masqué puis réaffiché, vus par le public", async ({ page }) => {
+  await visiter(page);
+  await connecter(page, "admin@example.org");
+  await onglet(page, "Admin");
+
+  // Nouveau staff dans le pôle Jeunes
+  await page.getByRole("button", { name: "Ajouter un staff" }).click();
+  await page.getByLabel("Nom du staff").fill(STAFF);
+  await page.getByLabel("Pôle", { exact: true }).selectOption({ label: "Jeunes" });
+  await page.getByLabel(/Description/).fill("Chanter à la messe des jeunes, un dimanche sur deux.");
+  await page.getByLabel(/Pour qui/).fill("Les 15-25 ans");
+  await enregistrer(page);
+  await expect(page.locator("#toast")).toHaveText("Staff ajouté.");
+
+  // Magali en devient leader, et l'administrateur la marque vérifiée
+  await page.getByRole("tab", { name: "Contacts" }).click();
+  await page.locator("#aq").fill("magali");
+  await page.locator("#admin-list .row", { hasText: "magali@example.org" }).locator("[data-act=edit]").first().click();
+  await page.locator("#pe-svc").click();
+  await page.locator(".msel-panel label", { hasText: STAFF }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#pe-svc")).toContainText(STAFF);
+  await page.getByRole("checkbox", { name: /^Paroissien·ne vérifié·e/ }).check();
+  await enregistrer(page);
+  await deconnecter(page);
+
+  // Un visiteur trouve le nouveau staff dans le pôle Jeunes, avec Magali à contacter
+  await onglet(page, "Propositions");
+  await page.getByPlaceholder("Rechercher un staff, une personne…").fill("chorale");
+  const carte = carteStaff(page);
+  await expect(carte).toContainText("Les 15-25 ans");
+  await expect(carte.locator(".tag")).toHaveText("Jeunes");
+  await carte.getByText("Qui contacter ?").click();
+  await expect(carte.locator(".contact li").first()).toContainText("Magali");
+
+  // Magali se connecte : son identité vérifiée verrouille son nom dans Mon profil
+  await connecter(page, "magali@example.org");
+  await page.locator("#admin-link").click();
+  await page.getByRole("link", { name: "Mon profil" }).click();
+  await expect(page.locator("#pf-lock")).toContainText("Votre identité a été vérifiée");
+  await expect(page.locator(".pf-li")).toContainText(STAFF);
+  await deconnecter(page);
+
+  // L'administrateur masque le staff : il disparaît de l'annuaire public, puis revient une fois réaffiché
+  const masquer = async oui => {
+    await connecter(page, "admin@example.org");
+    await onglet(page, "Admin");
+    await page.getByRole("tab", { name: "Staffs" }).click();
+    await page.locator("#admin-list .row", { hasText: STAFF }).locator("[data-act=edit]").click();
+    await page.getByLabel("Masquer ce staff").setChecked(oui);
+    await enregistrer(page);
+    await expect(page.locator("#admin-list .row", { hasText: STAFF }).locator(".badge.masked")).toHaveCount(oui ? 1 : 0);
+    await deconnecter(page);
+    await onglet(page, "Propositions");
+    await page.getByPlaceholder("Rechercher un staff, une personne…").fill("chorale");
+  };
+  await masquer(true);
+  await expect(page.locator("#count")).toHaveText("Aucun résultat pour cette recherche.");
+  await masquer(false);
+  await expect(carteStaff(page)).toBeVisible();
+});

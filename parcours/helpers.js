@@ -66,4 +66,12 @@ async function onglet(page, nom) {
   await expect(lien).toHaveAttribute("aria-current", "page");
 }
 
-module.exports = { test, expect, CODE, visiter, saisirCode, creerCompte, connecter, deconnecter, onglet };
+// Administration : choisit une liste (Staffs, Pôles, Contacts, Messages…), menu à gauche ou liste déroulante sur téléphone
+async function adminListe(page, nom) {
+  await onglet(page, "Admin");
+  const sel = page.locator("#admin-nav-sel");
+  if (await sel.isVisible()) await sel.selectOption(nom.toLowerCase());
+  else await page.getByRole("tab", { name: nom }).click();
+}
+
+module.exports = { adminListe, test, expect, CODE, visiter, saisirCode, creerCompte, connecter, deconnecter, onglet };
