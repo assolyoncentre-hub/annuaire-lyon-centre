@@ -67,7 +67,7 @@ test("historique d'un compte @mobile", async ({ open, page }) => {
   await page.locator("#admin-list .row", { hasText: "admin@example.org" }).locator("[data-act=edit]").click();
   await page.click("#ed-tab-histo");
   await expect(page.locator("#ed-histo .hi-it").first()).toBeVisible();
-  await audit(page);
+  expect(await audit(page)).toEqual([]);
 });
 
 test("import Enoria @mobile", async ({ open, page }) => {

@@ -879,7 +879,7 @@ $("ed-histo").addEventListener("click", e => {
 $("ed-form").addEventListener("input", e => {
   if (e.target.id === "ed-name") $("ed-title").textContent = e.target.value.trim() || e.target.dataset.empty;
   else if (["pe-civ", "pe-prenom", "pe-nom"].includes(e.target.id))
-    $("ed-title").textContent = fullName({ civilite: $("pe-civ").value, prenom: $("pe-prenom").value.trim(), nom: $("pe-nom").value.trim() }) || "Nouveau contact";
+    $("ed-title").textContent = fullName({ civilite: $("pe-civ").value, prenom: $("pe-prenom").value.trim(), nom: $("pe-nom").value.trim() }) || $("pe-email").value.trim() || "Nouveau contact";
 });
 // Ni Échap ni un clic sur le fond ne ferment une fenêtre (message, saisie, confirmation, photo) : on ferme avec Annuler ou ×
 
@@ -1148,7 +1148,7 @@ function editPerson(p) {
   const poleBoxes = poleNames().map(n => box("pole", poles[n]._id, n, myPoles.has(poles[n]._id))).join("");
   const self = !!p?.email && p.email.toLowerCase() === myEmail(), droit = p?.droit || "leaders";
   prochainHisto = p?.email || null; // onglet Historique (personne avec une adresse)
-  openEditor(p ? "Modifier le contact" : "Ajouter un contact", p ? fullName(p) : "Nouveau contact",
+  openEditor(p ? "Modifier le contact" : "Ajouter un contact", p ? fullName(p) || p.email : "Nouveau contact", // sans nom : l'adresse, jamais un titre vide
     '<div id="pe-bandeau" hidden></div>' +
     // En haut : civilité à gauche, photo ronde à droite (clic : changer ou supprimer)
     '<section class="ed-sec"><div class="pe-top"><div class="field w-fit"><label for="pe-civ">Civilité</label>' + civSelect("pe-civ", p?.civilite) + "</div>" +
@@ -1501,7 +1501,7 @@ function afficherCreation() {
 
 function deletePerson(p) {
   const roles = personRoles(p), e = p.email.toLowerCase(), self = e && e === myEmail();
-  openEditor("Supprimer le contact", fullName(p), '<p style="margin:0">Cette personne sera retirée' +
+  openEditor("Supprimer le contact", fullName(p) || p.email, '<p style="margin:0">Cette personne sera retirée' +
     (roles.length ? " de : " + esc(roles.join(", ")) : "") + (e && !self ? ", et ne pourra plus se connecter" : "") + ". Cette action est définitive.</p>",
     async () => {
       if (self && p.hors) return toast("Vous ne pouvez pas supprimer votre propre fiche."), false;
