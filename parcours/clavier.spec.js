@@ -26,8 +26,6 @@ test("au clavier seul : message à un staff depuis l'annuaire public", async ({ 
   await page.waitForTimeout(400); // le temps de lire les résultats
   await tabJusqua(page, ".card summary");
   await page.keyboard.press("Enter");
-  // Il attend que les noms s'affichent avant d'aller sur « Message » (voir le bug connu plus bas)
-  await expect(page.locator(".card details[open] li").first()).not.toHaveText("Chargement…");
   await tabJusqua(page, ".card .msg");
   await page.keyboard.press("Enter");
   await expect(page.locator("#modal")).toBeVisible();
@@ -64,11 +62,9 @@ test("au clavier seul : achat d'un billet sur la page publique", async ({ page }
   await expect(page.locator("#bt-confirmation h2")).toHaveText("Merci, c'est confirmé !");
 });
 
-// Bug connu, trouvé par ce parcours : « Message » est affiché pendant le « Chargement… » des noms, puis remplacé à leur
-// arrivée ; une personne au clavier qui y est déjà perd le focus (il revient en haut de la page) et Entrée ne fait rien.
-// Ce test passera au rouge une fois corrigé : retirer alors test.fail et l'attente des noms du parcours ci-dessus.
-test("bug connu : au clavier, « Message » perd le focus à l'arrivée des noms", async ({ page }) => {
-  test.fail();
+// Bug corrigé, trouvé par ce parcours : « Message » est affiché pendant le « Chargement… » des noms, et était remplacé à
+// leur arrivée ; une personne au clavier qui y était déjà perdait le focus et Entrée ne faisait rien.
+test("au clavier, « Message » garde le focus à l'arrivée des noms", async ({ page }) => {
   await visiter(page);
   // Réseau lent : les noms arrivent 1 s après la demande (le faux serveur répond sinon presque tout de suite)
   await page.evaluate(() => { const f = window.__api.contacts; window.__api.contacts = async (...a) => { await new Promise(r => setTimeout(r, 1000)); return f(...a); }; });
