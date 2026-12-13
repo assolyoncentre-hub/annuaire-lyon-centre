@@ -93,6 +93,18 @@
     const R = 2 * u, r = 1.7 * u, xJ = X + Lband;
     doc.setFillColor(fond);
     doc.roundedRect(X, Y, Lband + R, H, R, R, "F");
+    // Ring of the purchase page banner (.hero: white at 7 %, centred 90 px from the right and 50 px from the top, radii
+    // 154.5 to 210 px), scaled as in the 600 px wide e-mail and clipped to the band
+    const px = Lband / 600, cx = xJ - 90 * px, cy = Y + 50 * px;
+    doc.saveGraphicsState();
+    doc.rect(X, Y, Lband, H, null);
+    doc.clip();
+    doc.discardPath();
+    doc.setFillColor(blanc(.07));
+    doc.circle(cx, cy, 210 * px, "F");
+    doc.setFillColor(fond);
+    doc.circle(cx, cy, 154.5 * px, "F");
+    doc.restoreGraphicsState();
     doc.setFillColor(C.blanc);
     doc.rect(xJ, Y - .5, Ltalon + .5, H + 1, "F");
     doc.circle(xJ, Y, r, "F");
