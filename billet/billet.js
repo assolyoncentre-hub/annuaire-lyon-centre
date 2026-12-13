@@ -592,7 +592,7 @@
     // Questions liées à des options : visibles selon les options cochées
     const majQuestions = () => f.querySelectorAll(".bt-billet").forEach(fs => {
       const coches = optionsFigees() ? fs.dataset.options.split(" ") : [...fs.querySelectorAll("input[name^=opt-]:checked")].map(c => c.value);
-      fs.querySelectorAll("[data-question]").forEach(d => { d.hidden = !d.dataset.tarif && !d.dataset.options.split(" ").some(o => coches.includes(o)); });
+      fs.querySelectorAll("[data-question]").forEach(d => { const h = !d.dataset.tarif && !d.dataset.options.split(" ").some(o => coches.includes(o)); if (d.hidden !== h) d.hidden = h; });
     });
     // The first ticket with names takes the payer's first and last names as they are typed; each field stops following
     // once typed by hand (and follows again when emptied)
@@ -671,9 +671,14 @@
     if (code) lignes.push('<li class="bt-recap-code"><span>Code promo ' + esc(code.code) + '<span class="bt-tarif-desc">' + esc(reductionTexte(code)) + "</span></span><span>" +
       (reduction ? "−" + esc(euros(reduction)) : "0 €") + "</span></li>");
     if (c.don_centimes > 0) { total += c.don_centimes; lignes.push("<li><span>Don à la paroisse</span><span>" + esc(euros(c.don_centimes)) + "</span></li>"); }
-    $("bt-recap-lignes").innerHTML = lignes.join("");
-    $("bt-total").textContent = euros(total);
-    $("bt-valider").textContent = !etapeRecap ? "Suivant" : total ? "Valider et payer" : "Valider l'inscription";
+    // Only what changed is rewritten: leaving a field fires « change » while « Suivant » is being touched, and iOS drops
+    // the tap if the page changes under the finger
+    const ecrire = (el, prop, v) => { if (el[prop] !== v) el[prop] = v; };
+    const html = lignes.join("");
+    const ul = $("bt-recap-lignes"); // recreated with the form: what it shows is kept on the element itself
+    if (ul.lignes !== html) { ul.innerHTML = html; ul.lignes = html; }
+    ecrire($("bt-total"), "textContent", euros(total));
+    ecrire($("bt-valider"), "textContent", !etapeRecap ? "Suivant" : total ? "Valider et payer" : "Valider l'inscription");
   }
 
   // Donation cards: none, 5, 20, 50, 100 €, the suggested amount if it is not one of them (highlighted, not preselected), free amount

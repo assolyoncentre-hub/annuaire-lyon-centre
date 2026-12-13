@@ -157,6 +157,7 @@ const CHECK_ROND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const dateCourte = d => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 // Staffs visibles dans les annuaires (un staff masqué ne figure que dans l'administration)
 const shownServices = () => services.filter(s => !s.masque);
+let gridHtml = null;
 function render() {
   if (location.hash === "#accueil") renderHome(); // nombre de staffs et de pôles, une fois chargés
   const pub = shownServices();
@@ -189,8 +190,11 @@ function render() {
       andList(resp.map(esc)) + '</p><button type="button" class="msg">' + MAIL_ICON + "Message</button></div>" : "";
   status(!pub.length ? "Aucun staff pour l'instant."
     : list.length ? list.length + " staff" + (list.length > 1 ? "s" : "") : "Aucun résultat pour cette recherche.");
+  // La recherche par nom répond 150 ms plus tard et redessine la grille : un « Qui contacter ? » ouvert entre-temps
+  // reste ouvert (même liste : cartes laissées telles quelles ; sinon, section rouverte sur la nouvelle carte du staff)
+  const ouvert = shown[$("grid").querySelector(".contact[open]")?.closest(".card").dataset.i]?._id;
   shown = list;
-  $("grid").innerHTML = list.map((s, i) =>
+  const html = list.map((s, i) =>
     '<article class="card" data-i="' + i + '" style="--c:' + color(s.pole || "") + '">' +
       '<span class="tag" title="' + esc(s.pole) + '"><span class="tag-t">' + esc(s.pole) + "</span></span>" +
       "<h2>" + esc(s.name) + "</h2>" +
@@ -198,6 +202,10 @@ function render() {
       (s.pourQui ? '<p class="pourqui"><strong>Pour qui ?</strong> ' + esc(s.pourQui) + "</p>" : "") +
       contact(s) +
     "</article>").join("");
+  if (html === gridHtml) return;
+  $("grid").innerHTML = gridHtml = html;
+  const i = ouvert ? list.findIndex(x => x._id === ouvert) : -1;
+  if (i >= 0) $("grid").querySelector('.card[data-i="' + i + '"] .contact').open = true;
 }
 
 let toastTimer;
