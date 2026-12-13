@@ -29,6 +29,7 @@ function donnees() {
 }
 
 test("en direct : billets entrés, attendus, refus, alertes, jours et options, mis à jour tout seuls @mobile", async ({ ouvrirEntrees, page }) => {
+  await page.clock.install(); // simulated clock: the 3 s refresh comes without waiting for it
   await ouvrirEntrees("#e/b5", { data: donnees(), user: "orga@example.org" });
   await expect(page.getByRole("heading", { name: "En direct", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "En direct" })).toHaveAttribute("aria-current", "page");
@@ -45,7 +46,8 @@ test("en direct : billets entrés, attendus, refus, alertes, jours et options, m
   expect(await audit(page)).toEqual([]);
   // A door lets Hugo in: the dashboard follows without reloading
   await page.evaluate(() => Object.assign(window.__billetS.participants.find(x => x.id === "pf"), { controle_le: new Date().toISOString(), controle_par: "Marie" }));
-  await expect(page.locator("#en-entres")).toHaveText("4", { timeout: 5000 });
+  await page.clock.fastForward(3000);
+  await expect(page.locator("#en-entres")).toHaveText("4");
   await expect(mini.nth(0)).toHaveText("0attendu encore aujourd'hui");
   // The alerts card leads to the feed
   await page.getByRole("link", { name: /4\s*alertes/ }).click();
@@ -53,6 +55,7 @@ test("en direct : billets entrés, attendus, refus, alertes, jours et options, m
 });
 
 test("fil : alertes, passages de toutes les portes, fiche d'un billet et annulation de son entrée @mobile", async ({ ouvrirEntrees, page }) => {
+  await page.clock.install(); // simulated clock: the 3 s refresh comes without waiting for it
   await ouvrirEntrees("#e/b5/fil", { data: donnees(), user: "orga@example.org" });
   const alertes = page.locator("#en-alertes");
   await expect(alertes.getByRole("heading", { name: "4 alertes" })).toBeVisible();
@@ -83,7 +86,8 @@ test("fil : alertes, passages de toutes les portes, fiche d'un billet et annulat
   expect(await page.evaluate(() => window.__billetS.participants.find(x => x.id === "pa").controle_le)).toBeNull();
   await d.getByRole("button", { name: "Fermer" }).click();
   await expect(d).toHaveCount(0);
-  await expect(fil.last()).toContainText("Claire Martin · entrée annulée · Marie", { timeout: 5000 });
+  await page.clock.fastForward(3000);
+  await expect(fil.last()).toContainText("Claire Martin · entrée annulée · Marie");
   // Search on every participant, payer included
   await page.getByLabel("Rechercher un participant").fill("hugo");
   const res = page.locator("#en-o-resultats li");

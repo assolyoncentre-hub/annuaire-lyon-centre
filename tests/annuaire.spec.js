@@ -98,7 +98,10 @@ test("clavier : Tab reste dans le formulaire, la section se replie en quittant l
   await c.locator("summary").focus();
   await page.keyboard.press("Enter");
   await expect(c.locator(".contact")).toHaveAttribute("open", "");
+  // liste chargée : elle est redessinée à l'arrivée des noms, ce qui ferait perdre le focus à « Message »
+  await expect(c.locator(".contact li").first()).not.toHaveText("Chargement…");
   await page.keyboard.press("Tab"); // vers « Message »
+  await expect(c.locator(".msg")).toBeFocused();
   await page.keyboard.press("Tab"); // vers la carte suivante
   await expect(c.locator(".contact")).not.toHaveAttribute("open", "");
   await c.locator("summary").click();

@@ -55,9 +55,11 @@ module.exports = function installFakeApi({ data, user, acces, desactives, billet
   const bilMoi = () => { const e = session?.user.email.toLowerCase(); return !!e && !desactive(e) && !!S.acces.find(x => x.email === e)?.billetteries; };
   const guardVoir = () => { if (!entrMoi()) throw new Error("Accès réservé."); };
   const guardRef = () => { if (entrMoi() !== "moderer") throw new Error("Accès réservé aux modérateurs de l'entraide."); };
-  // Signal « en direct » (comme le déclencheur entraide_signaler de la base) ; window.__entraideSignal() le simule
+  // Signal « en direct » (comme le déclencheur entraide_signaler de la base) ; window.__entraideSignal() le simule.
+  // La promesse renvoyée se résout une fois les écoutes rechargées (le faux serveur répond sans minuterie) : un test
+  // peut l'attendre au lieu d'une attente fixe
   const ecoutes = new Set();
-  const signal = () => setTimeout(() => { for (const l of ecoutes) l.onMaj(); });
+  const signal = () => new Promise(ok => setTimeout(() => { for (const l of ecoutes) l.onMaj(); setTimeout(ok); }));
   window.__entraideSignal = signal;
   // Messagerie : seuls l'auteur de la demande et la personne qui propose son aide voient la conversation
   const entrEmail = () => session.user.email.toLowerCase();

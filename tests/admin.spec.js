@@ -299,6 +299,7 @@ test("photo d'un contact : envoyée depuis la fiche, en noir et blanc dans l'ann
 });
 
 test("désactiver un compte : effet immédiat, pastille et filtre, connexion refusée comme une adresse inconnue, puis réactiver @mobile", async ({ open, page }) => {
+  await page.clock.install(); // horloge simulée : le message « Annuler » se retire sans attendre ses 6 s
   await open({ user: ADMIN, hash: "#admin/contacts" });
   await editRow(page, "Laforêt");
   const desact = page.locator("#pe-compte [data-compte=desactiver]");
@@ -313,6 +314,9 @@ test("désactiver un compte : effet immédiat, pastille et filtre, connexion ref
   await expect(page.locator("#pe-compte")).toBeHidden();
   await expect(page.locator("[data-compte=reactiver]")).toBeFocused();
   await expect(page.locator(".ed-sec.droits").first()).toHaveClass(/estompe/);
+  // Le message « Annuler » reste 6 s (sur téléphone, il couvre le bouton Fermer jusque-là)
+  await page.clock.fastForward(6000);
+  await expect(page.locator("#toast")).not.toHaveClass(/show/);
   await page.locator("#ed-form [data-close]").click();
   // Liste : pastille, filtre « Comptes désactivés »
   await expect(page.locator("#admin-list .row.is-off .badge.off")).toHaveText("Désactivé");

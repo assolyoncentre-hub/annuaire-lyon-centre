@@ -379,8 +379,7 @@ test("Mes demandes : onglet à part, seulement mes demandes, avec les réponses 
   await expect(enCours.first().locator("summary .entr-pastille")).toHaveAccessibleName("message en attente de réponse");
   // replié d'un clic, il le reste en direct
   await enCours.nth(1).locator("summary").click();
-  await page.evaluate(() => window.__entraideSignal());
-  await page.waitForTimeout(300);
+  await page.evaluate(() => window.__entraideSignal()); // attend le rechargement du fil
   await expect(recues.locator('.entr-reps[data-prenom="Claire"]')).toBeHidden();
   await enCours.nth(1).locator("summary").click();
   // Une conversation par personne, chacune avec « Répondre à … »
@@ -529,8 +528,7 @@ test("messagerie : côté personne qui aide, réponse de l'auteur et pastille su
   await expect(marie.locator(".entr-plus, [data-modifier]")).toHaveCount(0);
   await repli.locator("summary").click();
   await expect(marie).toBeHidden();
-  await page.evaluate(() => window.__entraideSignal());
-  await page.waitForTimeout(200);
+  await page.evaluate(() => window.__entraideSignal()); // attend le rechargement du fil
   await expect(marie).toBeHidden();
 });
 
@@ -679,8 +677,7 @@ test("textes de plus de 5 lignes : « … Voir + » à la suite de la 5e ligne d
   expect(await lignes()).toBe(15); // « Voir − » tient sur la dernière ligne
   await expect(need).toHaveText(/Ligne 15\s*Voir −$/);
   // déplié, il le reste après une mise à jour en direct
-  await page.evaluate(() => window.__entraideSignal());
-  await page.waitForTimeout(300);
+  await page.evaluate(() => window.__entraideSignal()); // attend le rechargement du fil
   await expect(voir).toHaveText("Voir −");
   // « Voir − » replie à 5 lignes
   await voir.click();
@@ -707,13 +704,13 @@ test("Mes demandes : propositions en cours dépliées, déclinées repliées, m�
 });
 
 test("l'heure d'une demande publiée ne bouge pas quand le fil se recharge", async ({ open, page }) => {
+  await page.clock.install(); // horloge simulée : avancer d'une seconde sans l'attendre
   await open({ user: VOIR, hash: "#entraide", acces: ACCES });
   const heures = () => page.locator("#entr-list time, #entr-aides time").evaluateAll(ts => ts.map(t => t.getAttribute("datetime")));
   const avant = await heures();
   expect(avant.length).toBeGreaterThan(1);
-  await page.waitForTimeout(1100);
-  await page.evaluate(() => window.__entraideSignal());
-  await page.waitForTimeout(300);
+  await page.clock.fastForward(1100);
+  await page.evaluate(() => window.__entraideSignal()); // attend le rechargement du fil
   expect(await heures()).toEqual(avant);
 });
 
