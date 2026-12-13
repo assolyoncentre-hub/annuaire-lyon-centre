@@ -138,7 +138,8 @@ const status = msg => { $("count").textContent = msg; };
 
 const MAIL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
 
-const contactList = s => (contactsOf[s._id] ? peopleOf(s).map(p => "<li>" + esc(p) + "</li>").join("") : '<li class="loading">Chargement…</li>') +
+const contactNoms = s => peopleOf(s).map(p => "<li>" + esc(p) + "</li>").join("");
+const contactList = s => (contactsOf[s._id] ? contactNoms(s) : '<li class="loading">Chargement…</li>') +
   '<li><button type="button" class="msg">' + MAIL_ICON + "Message" + "</button></li>";
 function contact(s) {
   if (!nbContacts(s)) return "";
@@ -274,8 +275,10 @@ $("grid").addEventListener("toggle", e => {
     const s = shown[e.target.closest(".card")?.dataset.i];
     // Noms déjà préchargés (survol) ou en cours de chargement : la liste est remplie dès qu'ils sont là
     const ul = e.target.querySelector("ul");
+    // Seule la ligne « Chargement… » est remplacée : le bouton « Message » reste en place (et garde le focus au clavier)
     if (s && ul.querySelector(".loading")) loadDoc("contacts", s._id, contactsOf).then(() => {
-      ul.innerHTML = contactList(s);
+      ul.querySelector(".loading")?.insertAdjacentHTML("beforebegin", contactNoms(s));
+      ul.querySelector(".loading")?.remove();
     }, () => { const l = e.target.querySelector(".loading"); if (l) l.textContent = "Impossible de charger les contacts."; });
   }
   if (e.target.open) $("grid").querySelectorAll(".contact[open]").forEach(d => { if (d !== e.target) d.open = false; });
