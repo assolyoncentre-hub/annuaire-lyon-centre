@@ -113,16 +113,17 @@
   }
   // Banner video: looped, muted, decorative; it does not start by itself when the device asks for reduced motion
   const videoArretee = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false;
-  // En tête de chaque étape : la bannière (photo, ou vidéo à sa place), puis le thème en titre
+  // En tête de chaque étape : la bannière (photo, ou vidéo à sa place), puis le thème en titre (sans thème, le nom de
+  // l'événement, qui sinon ne figurerait nulle part)
   function tete(e) {
-    const d = dates(e);
-    const texte = (e.presentation ? '<h1 class="bt-theme">' + esc(e.presentation) + "</h1>" : "") +
+    const d = dates(e), titre = e.presentation || e.nom;
+    const texte = (titre ? '<h1 class="bt-theme">' + esc(titre) + "</h1>" : "") +
       (e.sous_theme ? '<p class="bt-sous-theme">' + esc(e.sous_theme) + "</p>" : "") + (d ? '<p class="bt-dates" id="bt-dates">' + esc(d) + "</p>" : "");
     // Video: exactly the banner's size (3:1, cropped to fill it), the event name top left, the theme written over it as over the photo
     if (e.banniere_video_url && /^(https:\/\/|blob:)/.test(e.banniere_video_url))
       return '<div class="bt-banniere avec-video' + (texte ? " avec-theme" : "") + '"><video class="bt-banniere-video" src="' + esc(e.banniere_video_url) + '" muted loop playsinline preload="auto"' + (videoArretee ? "" : " autoplay") + ' aria-hidden="true"></video>' +
         // Event name written over the video, top left
-        '<p class="bt-banniere-nom">' + esc(e.nom) + "</p>" +
+        (e.presentation ? '<p class="bt-banniere-nom">' + esc(e.nom) + "</p>" : "") +
         (texte ? '<div class="bt-banniere-texte">' + texte + "</div>" : "") + "</div>";
     if (!(e.banniere_url && /^(https:\/\/|data:image\/)/.test(e.banniere_url))) return texte ? '<div class="bt-tete">' + texte + "</div>" : "";
     // Avec une photo, le thème et les dates s'écrivent dessus, en blanc sur un dégradé sombre (lisible quelle que soit la photo)

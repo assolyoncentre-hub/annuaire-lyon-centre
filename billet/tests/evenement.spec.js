@@ -126,6 +126,17 @@ test("description d'un tarif : sauts de ligne gardés, le prix reste dans le cad
   expect(plus.x + plus.width).toBeLessThanOrEqual(ligne.x + ligne.width);
 });
 
+test("sans thème, le nom de l'événement sert de titre (une seule fois, même avec une vidéo)", async ({ ouvrir, page }) => {
+  const d = JSON.parse(JSON.stringify(data));
+  d.billetteries[0].presentation = "";
+  await ouvrir("?e=concert-de-noel", { data: d });
+  await expect(page.locator(".bt-tete .bt-theme")).toHaveText("Concert de Noël");
+  d.billetteries[0].banniere_video_url = "https://videos.example.org/boucle.webm";
+  await ouvrir("?e=concert-de-noel", { data: d });
+  await expect(page.locator(".bt-banniere .bt-theme")).toHaveText("Concert de Noël");
+  await expect(page.locator(".bt-banniere-nom")).toHaveCount(0);
+});
+
 test("dates sous le thème, compactes et en bon français", async ({ ouvrir, page }) => {
   const cas = [
     [{ debut: "2027-05-28T08:00:00Z", fin: "2027-05-30T15:00:00Z" }, "28 mai → 30 mai 2027"],
