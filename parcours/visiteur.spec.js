@@ -1,7 +1,7 @@
 // Parcours 1 : un visiteur trouve un staff, lui écrit ; un administrateur retrouve le message.
 const { test, expect, adminListe, visiter, connecter } = require("./helpers");
 
-// Compte les recherches par nom terminées (window.__recherches), avec un délai de réseau, pour le bug connu plus bas
+// Compte les recherches par nom terminées (window.__recherches), avec un délai de réseau, pour le test du bug corrigé plus bas
 const rechercheSuivie = (page, delai = 0) => page.evaluate(d => {
   const f = window.__api.searchPeople;
   window.__recherches = 0;
@@ -32,15 +32,12 @@ test("visiteur : filtre par pôle, recherche, message à un staff, reçu dans l'
   await expect(page.locator("#resp p")).toHaveCount(0);
 
   // Puis il cherche « baptême », ouvre la carte et voit qui contacter
-  await rechercheSuivie(page);
   await page.getByPlaceholder("Rechercher un staff, une personne…").fill("bapt");
   const carte = page.locator(".card", { has: page.getByRole("heading", { name: "Baptême bébé", exact: true }) });
   await expect(carte).toBeVisible();
   await carte.getByText("Qui contacter ?").click();
   await expect(carte.locator(".contact li").first()).toHaveText("Damien de LAFORÊT");
   await expect(carte).not.toContainText("@");
-  // En attendant la correction du bug connu plus bas : laisser la recherche par nom répondre avant de cliquer
-  await page.waitForFunction(() => window.__recherches > 0);
 
   // Il écrit un message, oublie la civilité, puis l'envoie
   await carte.getByRole("button", { name: /Message/ }).click();
@@ -77,12 +74,10 @@ test("« Qui contacter ? » ouvert juste après la recherche reste ouvert @mobil
   await expect(carte.locator("details")).toHaveAttribute("open", "", { timeout: 1000 });
 });
 
-// Bug connu, trouvé par ce parcours : la réponse de la recherche par nom (150 ms après la frappe, plus le réseau) redessine
-// la grille si les noms du « Qui contacter ? » ouvert sont arrivés entre-temps (le HTML a changé) : le bouton « Message »
-// est remplacé, un clic ou un toucher à ce moment est perdu (vu sur iPhone) et le focus clavier aussi.
-// Ce test passera au rouge une fois corrigé : retirer alors test.fail, et l'attente de window.__recherches du parcours.
-test("bug connu : la réponse de la recherche par nom remplace le bouton « Message » déjà affiché @mobile", async ({ page }) => {
-  test.fail();
+// Bug corrigé, trouvé par ce parcours : la réponse de la recherche par nom (150 ms après la frappe, plus le réseau)
+// redessinait la grille si les noms du « Qui contacter ? » ouvert étaient arrivés entre-temps : le bouton « Message » était
+// remplacé, et un clic ou un toucher à ce moment perdu (vu sur iPhone), comme le focus clavier.
+test("la réponse de la recherche par nom laisse en place le bouton « Message » déjà affiché @mobile", async ({ page }) => {
   await visiter(page);
   await rechercheSuivie(page, 400); // réseau lent : la recherche répond après l'arrivée des noms
   await page.getByPlaceholder("Rechercher un staff, une personne…").fill("bapt");
