@@ -1,77 +1,22 @@
-// [module billet] Parcours 10, 11 et 13 enchaînés : un gestionnaire crée et publie une billetterie depuis son bureau,
-// un acheteur commande sur son téléphone (paiement simulé), puis le jour J l'organisateur ouvre le contrôle et un
-// bénévole fait entrer les participants avec l'application Entrées.
-// Chaque personne a son appareil (contexte de navigateur) ; comme sur /dev/, les données de la billetterie vivent dans
-// le navigateur : on les fait passer d'un appareil à l'autre (passer()), comme le ferait la vraie base.
-const { test, expect, visiter, connecter, onglet } = require("../../parcours/helpers");
+// [module billet] Parcours 10, 11, 12 et 13 enchaînés : un gestionnaire crée et publie une billetterie depuis son
+// bureau, un acheteur commande sur son téléphone (paiement simulé), le gestionnaire retrouve la commande et le billet
+// PDF, puis le jour J l'organisateur ouvre le contrôle et un bénévole fait entrer les participants avec l'application
+// Entrées. Chaque personne a son appareil (contexte de navigateur) : voir outils.js.
+const { test, expect, onglet } = require("../../parcours/helpers");
+const { DONNEES, passer, bureau, creerBilletterie, ouvrirLien } = require("./outils");
 
-const DONNEES = "billet-dev:donnees-v3";
 const NOM = "Veillée de l'Avent";
 const SLUG = "veillee-de-l-avent";
 const THEME = "Veiller ensemble dans l'attente de Noël";
 
-// Données de la billetterie d'un appareil à l'autre ; la page d'arrivée est rechargée
-async function passer(de, vers) {
-  const d = await de.evaluate(k => localStorage.getItem(k), DONNEES);
-  await vers.evaluate(([k, v]) => localStorage.setItem(k, v), [DONNEES, d]);
-  await vers.reload();
-}
-// Ferme le clavier du téléphone (le champ en cours perd le focus) avant de toucher un bouton : voir le bug connu plus bas
-const fermerClavier = page => page.evaluate(() => document.activeElement?.blur());
-const local = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-
-async function bureau(browser) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR", reducedMotion: "reduce", baseURL: "http://127.0.0.1:8123/" });
-  await ctx.route(u => /^https?:/.test(u.href) && !/^https?:\/\/127\.0\.0\.1[:/]/.test(u.href), r => r.abort());
-  return ctx.newPage();
-}
-
 test("billetterie de bout en bout : création, publication, achat sur téléphone, entrée le jour J @mobile", async ({ browser, page: telephone }) => {
   // --- 10. Le gestionnaire, à son bureau : onglet Billetterie de l'annuaire
   const gestion = await bureau(browser);
-  await visiter(gestion);
-  await connecter(gestion, "admin@example.org");
-  await onglet(gestion, "Billetterie");
-  const bo = gestion.frameLocator("#billet-cadre");
-  await bo.getByRole("link", { name: "Nouvelle billetterie" }).click();
-  await bo.getByLabel("Nom de l'événement").fill(NOM);
-  await expect(bo.getByLabel("Adresse web")).toHaveValue(SLUG);
-  const maintenant = new Date();
-  await bo.getByLabel("Début", { exact: true }).fill(local(maintenant));
-  await bo.getByLabel("Fin", { exact: true }).fill(local(new Date(maintenant.getTime() + 3 * 36e5)));
-  await bo.getByLabel(/^Thème/).fill(THEME); // seul titre de la page d'achat (le nom de l'événement n'y figure pas)
-  await bo.getByLabel("Code postal").fill("69002");
-  await bo.getByLabel("Ville").fill("Lyon");
-  await bo.getByRole("button", { name: "Créer la billetterie" }).click();
-  await expect(bo.locator("#ba-toast")).toHaveText("Billetterie créée : ajoutez maintenant ses tarifs");
-
-  // Catalogue : deux tarifs et un code promo
-  for (const [nom, prix] of [["Adulte", "12"], ["Jeune", "6"]]) {
-    await bo.getByRole("button", { name: "Ajouter un tarif" }).click();
-    await bo.getByLabel("Nom du tarif").fill(nom);
-    await bo.getByLabel("Prix (€)").fill(prix);
-    await bo.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
-    await expect(bo.getByRole("dialog")).toBeHidden();
-  }
-  await bo.getByRole("button", { name: "Ajouter un code" }).click();
-  await bo.getByLabel("Code", { exact: true }).fill("FAMILLE");
-  await bo.getByRole("spinbutton", { name: "Pourcentage" }).fill("50");
-  await bo.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
-  await expect(bo.locator("#ba-codes")).toContainText("FAMILLE");
-
-  // Publication, puis le lien à diffuser
-  await bo.getByRole("link", { name: "1. La billetterie" }).click();
-  await bo.getByLabel("État").selectOption("public");
-  await bo.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(bo.locator("#ba-toast")).toHaveText("Modifications enregistrées");
-  await bo.getByRole("link", { name: "Diffuser" }).click();
-  const lien = await bo.locator("#ba-lien").inputValue();
-  expect(lien).toMatch(new RegExp("billet/\\?e=" + SLUG + "$"));
+  const { bo, lien } = await creerBilletterie(gestion, { nom: NOM, slug: SLUG, theme: THEME,
+    tarifs: [["Adulte", "12"], ["Jeune", "6"]], code: ["FAMILLE", "50"] });
 
   // --- 11. L'acheteur, sur son téléphone, ouvre le lien reçu
-  await telephone.goto("./billet/");
-  await passer(gestion, telephone);
-  await telephone.goto(lien.replace(/^.*\/billet\//, "./billet/"));
+  await ouvrirLien(gestion, telephone, lien);
   await expect(telephone.getByRole("heading", { name: THEME })).toBeVisible();
   await expect(telephone).toHaveTitle(new RegExp(NOM));
   const plus = nom => telephone.getByRole("button", { name: "Un billet « " + nom + " » de plus" });
@@ -85,11 +30,9 @@ test("billetterie de bout en bout : création, publication, achat sur téléphon
   await expect(telephone.locator("#bt-p0-prenom")).toHaveValue("Jeanne"); // 1er billet à son nom
   await telephone.locator("#bt-p1-prenom").fill("Lucas");
   await telephone.locator("#bt-p1-nom").fill("Acheteuse");
-  await fermerClavier(telephone);
   await telephone.getByRole("button", { name: "Suivant" }).click();
   await expect(telephone.locator("#bt-total")).toHaveText("18 €");
   await telephone.getByLabel("Code promo (facultatif)").fill("famille");
-  await fermerClavier(telephone);
   await telephone.getByRole("button", { name: "Appliquer" }).click();
   await expect(telephone.locator("#bt-code-etat")).toContainText("Code FAMILLE appliqué");
   await expect(telephone.locator("#bt-total")).toHaveText("9 €");
@@ -109,6 +52,12 @@ test("billetterie de bout en bout : création, publication, achat sur téléphon
   const participants = bo.locator("#ba-p-corps tr");
   await expect(participants).toHaveCount(2);
   await expect(participants.filter({ hasText: "Lucas Acheteuse" })).toContainText("Jeune");
+  // --- 12. Il télécharge le billet PDF de Jeanne (celui qu'elle a reçu par e-mail, envoyé seulement en production)
+  const telechargement = gestion.waitForEvent("download");
+  await bo.getByRole("button", { name: "Billet PDF de Jeanne Acheteuse" }).click();
+  const pdf = await telechargement;
+  expect(pdf.suggestedFilename()).toMatch(/^billet-\d+-1-jeanne-acheteuse\.pdf$/);
+  expect(require("fs").readFileSync(await pdf.path()).subarray(0, 5).toString()).toBe("%PDF-");
 
   // --- 13. Le jour J : l'organisateur ouvre le contrôle des entrées (application Entrées, compte Google simulé)
   // Déjà connecté à l'annuaire sur ce navigateur : il arrive directement sur ses événements
@@ -162,16 +111,20 @@ test("billetterie de bout en bout : création, publication, achat sur téléphon
   gestion.once("dialog", d => d.accept());
   await gestion.getByRole("button", { name: "Fermer le contrôle" }).click();
   await expect(gestion.locator("main")).toContainText("Le contrôle des entrées est fermé.");
+  // Dans le back-office, les deux participants sont notés entrés, aucun absent
+  await gestion.goto("./#billet");
+  await bo.getByRole("link", { name: NOM }).click();
+  await bo.getByRole("link", { name: "Participants" }).click();
+  await expect(participants).toHaveCount(2);
+  await expect(bo.locator("#ba-p-corps")).not.toContainText("Absent");
   await gestion.context().close();
 });
 
-// Bug connu sur iPhone, trouvé par ce parcours (à confirmer sur un vrai iPhone) : un champ encore en cours de saisie,
-// le premier toucher sur « Suivant » est perdu (il faut toucher deux fois). En quittant le champ, l'événement
-// « change » redessine le récapitulatif et le total pendant le toucher, et iOS annule alors le clic.
-// Ce test passera au rouge une fois corrigé : retirer alors test.fail et fermerClavier() ci-dessus.
-test("bug connu : sur iPhone, le premier toucher sur « Suivant » est perdu pendant la saisie @mobile", async ({ page }) => {
+// Bug corrigé, trouvé par ce parcours : un champ encore en cours de saisie, le premier toucher sur « Suivant » était
+// perdu, car l'événement « change » du champ quitté redessinait le récapitulatif pendant le toucher et iOS annulait
+// le clic. Le récapitulatif n'est plus réécrit que s'il change.
+test("sur iPhone, le premier toucher sur « Suivant » passe même pendant la saisie @mobile", async ({ page }) => {
   test.skip(test.info().project.name !== "iphone", "propre à Safari sur iPhone");
-  test.fail();
   await page.goto("./billet/?e=concert-de-noel");
   await page.getByRole("button", { name: "Un billet « Adulte » de plus" }).click();
   await page.getByRole("button", { name: "Réserver" }).click();
