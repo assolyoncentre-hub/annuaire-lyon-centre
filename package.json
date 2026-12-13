@@ -5,7 +5,8 @@
   "scripts": {
     "test": "playwright test",
     "local": "bash scripts/local.sh demo",
-    "local:prod": "bash scripts/local.sh prod"
+    "local:prod": "bash scripts/local.sh prod",
+    "parcours": "playwright test -c playwright.parcours.config.js"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

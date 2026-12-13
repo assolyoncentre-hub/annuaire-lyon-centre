@@ -46,6 +46,7 @@ Tout le module est identifiable et peut être retiré sans toucher au reste de l
 | Fichier | Crochet |
 | --- | --- |
 | `playwright.config.js` | `testMatch` : ajoute `billet/tests/**/*.spec.js` |
+| `playwright.parcours.config.js` | `testMatch` : ajoute `billet/parcours/**/*.spec.js` (parcours de bout en bout, `npm run parcours`) |
 | `scripts/site.sh` | copie `billet/` (et ses polices `billet/polices/`) dans le site publié et `billet/entrees/` à `…/entrees/` ; en version de test, assemble `billet/demo.js` (aussi chargé par l'application Entrées) |
 | `CLAUDE.md` | paragraphe « Billetterie de la paroisse » |
 | `index.html` | onglet « Billetterie » (`#sw-billet`), vue `#billet-view` et son cadre, style `.billet-cadre`, script `billet/onglet.js` |

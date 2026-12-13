@@ -38,12 +38,12 @@ function ajouterReconnus() {
 }
 for (const name of ["canSignIn", "verifyCode"]) {
   const fn = window.__api[name];
-  window.__api[name] = async (email, ...rest) => { await reconnaitre(email); return fn(email, ...rest); };
+  window.__api[name] = async (email, ...rest) => { await reconnaitre(email); return fn.call(window.__api, email, ...rest); };
 }
 for (const name of ["verifyCode", "verifyLink", "signOut"]) {
   const fn = window.__api[name];
   window.__api[name] = async (...args) => {
-    const r = await fn(...args);
+    const r = await fn.apply(window.__api, args);
     const s = await window.__api.session();
     try { s ? localStorage.setItem(SESSION, s.user.email) : localStorage.removeItem(SESSION); } catch { /* stockage indisponible */ }
     return r;
@@ -61,7 +61,7 @@ const save = () => {
 // remise à zéro des données de démo, il perdait ses droits d'administrateur)
 const pret = moi ? reconnaitre(moi).catch(() => {}) : null;
 for (const [name, fn] of Object.entries(window.__api)) {
-  if (typeof fn === "function") window.__api[name] = async (...args) => { await pret; try { return await fn(...args); } finally { save(); } };
+  if (typeof fn === "function") window.__api[name] = async (...args) => { await pret; try { return await fn.apply(window.__api, args); } finally { save(); } };
 }
 // Plusieurs onglets ouverts (par exemple connectés avec deux comptes) : une demande ou un message enregistré dans l'un
 // apparaît en direct dans les autres

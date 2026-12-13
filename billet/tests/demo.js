@@ -16,7 +16,7 @@ for (const nom of ["adminEnregistrer", "adminSupprimer", "adminElementEnregistre
   "adminAdministrateurs", "entreesOuvrir", "entreesNouveauCode", "entreesRetirer", "entreesRejoindre", "entreesBenevole",
   "entreesPasser", "entreesAnnuler", "entreesEnvoyer", "entreesOrgaAnnuler", "entreesOrgaScanner", "entreesFermer"]) {
   const fn = window.__billetApi[nom];
-  window.__billetApi[nom] = async (...args) => { const r = await fn(...args); garder(); return r; };
+  window.__billetApi[nom] = async (...args) => { const r = await fn.apply(window.__billetApi, args); garder(); return r; };
 }
 // Paiement simulé : pas de page Stripe, la session est aussitôt « payée » et on revient sur la commande
 const payer = window.__billetApi.payer;

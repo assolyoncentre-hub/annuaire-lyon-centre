@@ -1,0 +1,41 @@
+name: Parcours utilisateur
+
+# Parcours de bout en bout (npm run parcours) sur la version de test assemblée, à chaque push sur dev.
+# Workflow à part et non bloquant : il ne retient pas la publication. Résultats téléversés en cas d'échec.
+on:
+  push:
+    branches: [dev]
+    paths-ignore: [README.md]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parcours-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parcours:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-parcours-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # Chromium (ordinateur, Android) et WebKit (iPhone)
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run parcours
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: resultats-des-parcours
+          path: _parcours-resultats/
+          retention-days: 7
