@@ -49,7 +49,7 @@ test("paroissien : depuis l'onglet Entraide, création du compte puis première 
   await expect(maDemande(page)).toContainText("En attente de validation");
 });
 
-test("entraide de bout en bout : demande, modération, proposition d'aide, conversation en direct, c'est réglé @mobile", async ({ context, page: claire }) => {
+test("entraide de bout en bout : demande, modération, deux propositions d'aide, conversation en direct, une déclinée, c'est réglé @mobile", async ({ context, page: claire }) => {
   // Claire (1er onglet) crée son compte et demande de l'aide
   await visiter(claire, "#entraide");
   await creerCompte(claire, { email: "claire.parcours@example.org", prenom: "Claire", nom: "Parcours" });
@@ -93,6 +93,27 @@ test("entraide de bout en bout : demande, modération, proposition d'aide, conve
 
   // Bruno voit la réponse en direct
   await expect(autre.locator('#entr-list .entr-reps[data-prenom="Claire"] .entr-recue')).toContainText("Merci beaucoup Bruno");
+
+  // Diane propose aussi son aide ; Claire, déjà aidée, décline avec le remerciement proposé
+  await deconnecter(autre);
+  await onglet(autre, "Entraide");
+  await creerCompte(autre, { email: "diane.parcours@example.org", prenom: "Diane", nom: "Voisine" });
+  await expect(dansLeFil(autre).locator(".entr-props")).toHaveText("1 personne a proposé son aide"); // sans dire qui
+  await dansLeFil(autre).getByRole("button", { name: "Je peux aider !" }).click();
+  await autre.locator("#entr-rep-txt").fill("Je peux aussi venir, j'ai une camionnette.");
+  await autre.keyboard.press("Enter");
+  await expect(dansLeFil(autre).locator(".entr-props")).toHaveText("Vous et 1 autre personne proposez votre aide");
+  const avecDiane = claire.locator('#entr-mes .entr-reps[data-prenom="Diane"]');
+  await expect(avecDiane.locator(".entr-recue")).toContainText("camionnette");
+  await avecDiane.getByRole("button", { name: "Décliner" }).click();
+  await expect(claire.locator("#entr-rep-txt")).toHaveValue("Merci beaucoup pour votre proposition Diane mais j'ai trouvé de l'aide !");
+  await claire.keyboard.press("Enter");
+  await expect(claire.locator("#entr-mes .entr-repli summary", { hasText: "Proposition de Diane" })).toContainText("déclinée");
+  await expect(avecBruno).toBeVisible(); // la conversation avec Bruno continue
+  // Diane le voit en direct : la conversation est terminée, elle ne peut plus écrire
+  const repli = autre.locator("#entr-list .entr-repli-aide");
+  await expect(repli.locator("summary")).toHaveText("Claire a mis fin à la conversation.");
+  await expect(autre.locator('#entr-list .entr-reps[data-prenom="Claire"] .entr-plus')).toHaveCount(0);
 
   // Après le déménagement, Claire indique que c'est réglé : la demande rejoint « déjà été aidés »
   await maDemande(claire).getByRole("button", { name: /C'est réglé/ }).click();

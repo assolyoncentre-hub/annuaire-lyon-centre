@@ -79,8 +79,12 @@ test("billetterie de bout en bout : création, publication, achat sur téléphon
   await telephone.getByRole("button", { name: "Commencer" }).click();
   await expect(telephone.getByRole("heading", { name: "Prêt à scanner" })).toBeVisible();
   await expect(telephone.locator("main")).toContainText(NOM);
+  await expect(telephone.locator("#en-liste-etat")).toContainText("Liste des billets téléchargée"); // prêt à travailler sans réseau
   await telephone.getByRole("link", { name: "Ouvrir le scanner" }).click();
 
+  // Le réseau de l'église tombe : le téléphone décide seul, avec sa liste des billets
+  const reseau = coupe => telephone.evaluate(c => { window.__billetS.horsReseau = c; if (!c) window.dispatchEvent(new Event("online")); }, coupe);
+  await reseau(true);
   // Jeanne présente son billet (QR code de son billet PDF) : la caméra est simulée, comme dans les tests du scanner
   const qr = await telephone.evaluate(k => JSON.parse(localStorage.getItem(k)).participants.find(p => p.prenom === "Jeanne" && p.nom === "Acheteuse").code_qr, DONNEES);
   await telephone.evaluate(t => window.__entreesLu(t), qr);
@@ -94,6 +98,12 @@ test("billetterie de bout en bout : création, publication, achat sur téléphon
   await expect(res).toHaveClass(/warn/);
   await expect(res.locator("#en-res-titre")).toHaveText("Déjà entré");
   await telephone.getByRole("button", { name: "Refuser et scanner le suivant" }).click();
+  // Deux passages gardés dans le téléphone : l'entrée de Jeanne et le refus du 2e passage
+  await expect(telephone.locator("#en-bandeau")).toHaveText("Déconnecté · 2 entrées à envoyer");
+  await expect(telephone.locator("#en-compteur")).toHaveText("Vous : 1 entrée");
+  // Le réseau revient : l'entrée de Jeanne part toute seule
+  await reseau(false);
+  await expect(telephone.locator("#en-bandeau")).toBeHidden();
   // Lucas a oublié son billet : recherche par nom, entrée à la main
   await telephone.getByRole("link", { name: "Rechercher un nom" }).click();
   await telephone.getByLabel("Nom, n° de commande ou code du billet").fill("lucas");
