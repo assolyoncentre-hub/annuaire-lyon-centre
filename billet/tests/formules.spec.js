@@ -10,6 +10,19 @@ async function audit(page) {
 const formule = (page, nom) => page.getByRole("radio", { name: new RegExp("^" + nom.replace(/[+]/g, "\\+")) });
 const PAYEUR = { prenom: "A", nom: "B", email: "a@example.org" };
 
+test("description de l'événement en tête de la colonne de droite, sans titre (au-dessus des formules sur téléphone) @mobile", async ({ ouvrir, page }) => {
+  const d = JSON.parse(JSON.stringify(data));
+  d.billetteries.find(x => x.slug === "rassemblement-de-printemps").description = "Un week-end pour se ressourcer.";
+  await ouvrir("?e=rassemblement-de-printemps", { data: d });
+  const desc = page.locator(".bt-cote > .bt-desc-cote:first-child");
+  await expect(desc).toHaveText("Un week-end pour se ressourcer.");
+  await expect(desc.locator("h2")).toHaveCount(0);
+  await expect(page.locator(".bt-gauche .bt-description")).toHaveCount(0);
+  const [boite, formule] = [await desc.boundingBox(), await page.locator(".bt-formule").first().boundingBox()];
+  if (test.info().project.name === "téléphone") expect(boite.y + boite.height).toBeLessThan(formule.y);
+  else expect(boite.x).toBeGreaterThan(formule.x + formule.width);
+});
+
 test("parcours en étapes : formule, tarifs, Carré Or, panier, puis commande @mobile", async ({ ouvrir, page }) => {
   await ouvrir("?e=rassemblement-de-printemps");
   // Étape 1 : les trois formules, avec leur texte et leurs places

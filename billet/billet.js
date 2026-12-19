@@ -78,8 +78,9 @@
     const assistant = e.tarifs.length && parFormules() && !formulesSimples();
     const infos = infosPratiques(e);
     const gauche =
-      // Description, titre « Billets » et infos pratiques : sur la 1re étape seulement
-      (e.description ? '<section class="bt-carte bt-page1"><p class="bt-description">' + esc(e.description) + "</p></section>" : "") +
+      // Description, titre « Billets » et infos pratiques : sur la 1re étape seulement (assistant : description en tête
+      // de la colonne de droite)
+      (e.description && !assistant ? '<section class="bt-carte bt-page1"><p class="bt-description">' + esc(e.description) + "</p></section>" : "") +
       // (assistant : pas de titre « Billets », chaque étape a le sien, « Billetterie : choisissez votre formule »)
       '<div class="bt-page1">' + (assistant ? "" : '<h2 id="bt-billets-titre">Billets</h2>') + bandeau + "</div>" +
       (!e.tarifs.length ? '<p class="bt-etat">Aucun billet n\'est proposé pour le moment.</p>'
@@ -88,8 +89,10 @@
           (choix ? '<div class="bt-suite"><span id="bt-nb" class="bt-nb"></span><button type="button" class="btn btn-primary" id="bt-reserver">Réserver</button></div>' : "")) +
       // Infos pratiques après les billets (assistant : dans la colonne de droite)
       (infos && !assistant ? '<div class="bt-page1"><h2>Infos pratiques</h2><dl class="bt-carte bt-infos">' + infos + "</dl></div>" : "");
-    // Assistant : à droite, les infos pratiques (1re étape) au format de « Votre commande », puis la commande
+    // Assistant : à droite, la description (sans titre) et les infos pratiques (1re étape) au format de « Votre commande »,
+    // puis la commande ; sur téléphone, la description reste au-dessus des formules
     $("bt-main").innerHTML = tete(e) + (assistant ? '<div class="bt-colonnes"><div class="bt-gauche">' + gauche + '</div><div class="bt-cote">' +
+      (e.description ? '<section class="bt-carte bt-commande-cote bt-desc-cote"><p class="bt-description">' + esc(e.description) + "</p></section>" : "") +
       (infos ? '<section class="bt-carte bt-commande-cote bt-infos-cote" aria-labelledby="bt-infos-titre"><h2 id="bt-infos-titre">Infos pratiques</h2><dl class="bt-infos">' + infos + "</dl></section>" : "") +
       '<aside class="bt-carte bt-commande-cote" id="bt-panier" aria-labelledby="bt-panier-titre" hidden></aside></div></div>' : gauche);
     // Commande en cours affichée tant que la vente est ouverte, même si le panier a pris les dernières places
@@ -464,10 +467,9 @@
   }
   addEventListener("resize", alignerCommande);
 
-  // Infos pratiques (colonne de droite) : à la 1re étape, tant que la commande est vide
+  // Description et infos pratiques (colonne de droite) : à la 1re étape, tant que la commande est vide
   function majInfos() {
-    const i = document.querySelector(".bt-infos-cote");
-    if (i) i.hidden = etape.page !== 1 || nbPanier() > 0;
+    for (const i of document.querySelectorAll(".bt-desc-cote, .bt-infos-cote")) i.hidden = etape.page !== 1 || nbPanier() > 0;
   }
 
   function dessinerPanier() {
