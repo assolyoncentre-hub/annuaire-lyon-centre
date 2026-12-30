@@ -46,7 +46,15 @@ Suivre la publication : `gh run watch` (ou l'onglet Actions du dépôt).
 
 Se connecter une fois avec le compte qui a accès au projet « Annuaire Lyon Centre » : `supabase login`.
 
-L'onglet CLC ne passe plus par une fonction Edge : les billetteries CLC 2025 et 2026 ont été importées une fois depuis HelloAsso
+Tableau de bord des Conférences Lyon Centre : la fonction `billetteries` (`supabase/functions/billetteries/index.ts`) lit en direct dans
+HelloAsso, en lecture seule, les éditions absentes de la base (2027). Clés dans Supabase → Edge Functions → Secrets
+(`HELLOASSO_CLIENT_ID`, `HELLOASSO_CLIENT_SECRET`), jamais dans le dépôt. Déploiement :
+
+```bash
+supabase functions deploy billetteries --project-ref xhjmmzounimrfshlihhx --no-verify-jwt
+```
+
+Les billetteries CLC 2025 et 2026 ont été importées une fois depuis HelloAsso
 dans le schéma `helloasso` de la base (commandes, participants, dons, paiements, avec la réponse complète de HelloAsso),
 lu par les fonctions `billetteries_liste` / `billetteries_detail`.
 Une fonction Edge n'a qu'une version, celle de la prod : la déployer touche aussi le site en production.

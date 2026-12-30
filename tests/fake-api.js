@@ -472,8 +472,10 @@ module.exports = function installFakeApi({ data, user, acces, desactives, billet
       (S.importsEnoria ||= []).push({ le: new Date().toISOString(), par: session.user.email.toLowerCase(), export_du: exportDu, lignes, verifies: nb });
       return nb;
     },
-    // Comme billetteries_liste / billetteries_detail (données HelloAsso importées, droit « billetteries ») : liste des
-    // billetteries avec leurs chiffres, ou détail d'une billetterie (slug) avec une ligne par billet ou don.
+    // Comme api.js : base (billetteries_liste / billetteries_detail) et lecture en direct de HelloAsso réunies, droit
+    // « billetteries » : liste des billetteries, ou détail d'une billetterie (slug) avec une ligne par billet ou don.
+    // S.helloassoErreur : HelloAsso ne répond pas, les billetteries marquées « direct » manquent à la liste ;
+    // S.helloassoErreurDetail : le détail de celles-ci échoue
     async billetteries(slug) {
       if (!bilMoi()) throw new Error("Accès réservé."); log("billetteries", slug || null);
       const jour = j => j == null ? null : new Date(Date.now() + j * 86400000).toISOString();
@@ -488,9 +490,11 @@ module.exports = function installFakeApi({ data, user, acces, desactives, billet
       const lu_le = new Date().toISOString(), organisation = "association-lyon-centre";
       // Seules les billetteries de la Conférence Lyon Centre (titre, majuscules et accents ignorés)
       const retenue = b => /conference lyon centre/.test(String(b.titre).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
-      if (!slug) return { organisation, billetteries: S.billetteries.filter(retenue).map(b => ({ ...fiche(b), ...chiffres(lignes(b)) })), lu_le };
+      if (!slug) return { organisation, billetteries: S.billetteries.filter(b => retenue(b) && !(b.direct && S.helloassoErreur)).map(b => ({ ...fiche(b), ...chiffres(lignes(b)) })), lu_le,
+        ...(S.helloassoErreur ? { helloasso_erreur: S.helloassoErreur } : {}) };
       const b = S.billetteries.find(x => x.slug === slug && retenue(x));
       if (!b) throw new Error("Billetterie introuvable.");
+      if (b.direct && S.helloassoErreurDetail) throw new Error(S.helloassoErreurDetail);
       const ls = lignes(b);
       return { organisation, billetterie: { ...fiche(b), ...chiffres(ls), lieu: b.lieu || null, vente_debut: jour(b.vente_debut), vente_fin: jour(b.vente_fin),
         tarifs: clone(b.tarifs || []).map(t => ({ libre: false, ...t })) }, lignes: ls, lu_le };

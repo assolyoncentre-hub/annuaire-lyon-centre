@@ -34,6 +34,16 @@ window.makeApi = function () {
   const sha256 = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join("");
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   const sbRpc = async (name, args) => ok(await (await getSb()).rpc(name, args));
+  // Fonction Edge « billetteries » (HelloAsso), avec la session en cours ; enDirect : slugs lus par elle, et non dans la base
+  let enDirect = new Set();
+  const helloAsso = async body => {
+    const s = (await (await getSb()).auth.getSession()).data.session;
+    const r = await fetch(supabaseUrl + "/functions/v1/billetteries", { method: "POST", headers: { ...headers, Authorization: "Bearer " + (s?.access_token || "") }, body: JSON.stringify(body) })
+      .catch(() => { throw new Error("HelloAsso est injoignable."); });
+    const data = await r.json().catch(() => null);
+    if (!r.ok) throw new Error(data?.erreur || "HelloAsso est injoignable (HTTP " + r.status + ").");
+    return data;
+  };
   const ref = new URL(supabaseUrl).hostname.split(".")[0];
 
   return {
@@ -190,9 +200,19 @@ window.makeApi = function () {
     // Import Enoria : comptes cochés [{ email, motif }] vérifiés, avec la date de l'export ; dernier import
     importEnoria: (exportDu, lignes, comptes) => sbRpc("admin_import_enoria", { p_export_du: exportDu, p_lignes: lignes, p_comptes: comptes }),
     dernierImportEnoria: () => sbRpc("admin_dernier_import_enoria"),
-    // Billetteries CLC (droit « billetteries ») : données HelloAsso importées dans la base (schéma helloasso).
-    // Sans slug : liste des billetteries et leurs chiffres ; avec : détail et une ligne par billet ou don
-    billetteries: slug => slug ? sbRpc("billetteries_detail", { p_slug: slug }) : sbRpc("billetteries_liste"),
+    // Billetteries CLC (droit « billetteries ») : 2025 et 2026 importées dans la base (schéma helloasso), les suivantes
+    // lues en direct dans HelloAsso par la fonction Edge « billetteries », qui garde les clés API (lecture seule).
+    // Sans slug : liste des billetteries (helloasso_erreur : HelloAsso n'a pas répondu, celles de la base restent) ;
+    // avec : détail et une ligne par billet ou don
+    async billetteries(slug) {
+      if (slug) return enDirect.has(slug) ? helloAsso({ slug }) : sbRpc("billetteries_detail", { p_slug: slug });
+      const base = await sbRpc("billetteries_liste");
+      try {
+        const { billetteries } = await helloAsso({ sauf: base.billetteries.map(b => b.slug) });
+        enDirect = new Set(billetteries.map(b => b.slug));
+        return { ...base, billetteries: [...base.billetteries, ...billetteries] };
+      } catch (e) { return { ...base, helloasso_erreur: e.message }; }
+    },
     adminHistorique: email => sbRpc("admin_historique", { p_email: email }), // historique d'un compte (2 ans)
   };
 };

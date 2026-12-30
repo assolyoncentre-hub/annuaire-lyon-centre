@@ -257,3 +257,24 @@ test("billetteries : d'où viennent-ils, les 12 premiers départements, puis les
   expect(noms[12]).toBe("|3 autres départements|6"); // 13, 14 et 15 : 3 + 2 + 1 participants
   expect(noms[13]).toBe("|Non renseigné ou étranger|2");
 });
+
+test("billetteries : HelloAsso ne répond pas, les conférences de la base restent affichées", async ({ open, page }) => {
+  await open({ user: BIL, hash: "#admin/contacts" });
+  await page.evaluate(() => { window.__S.helloassoErreur = "HelloAsso est injoignable."; location.hash = "#billetteries"; });
+  const alerte = page.locator("#bil-list .en-erreur"), puces = page.locator(".bi-choix .chip");
+  await expect(alerte).toContainText("HelloAsso est injoignable.");
+  await expect(puces).toHaveText(["2026 – Inspire le monde"]);
+  await expect(page.locator(".bi-conf")).toHaveCount(1);
+  // Liste lue, mais détail en échec : une seule tentative par conférence, puis « Réessayer »
+  await page.evaluate(() => { window.__S.helloassoErreur = null; window.__S.helloassoErreurDetail = "HelloAsso 500"; });
+  await alerte.getByRole("button", { name: "Réessayer" }).click();
+  await expect(alerte).toContainText("HelloAsso 500");
+  await expect(puces).toHaveText(["2026 – Inspire le monde"]);
+  await expect(page.locator(".bi-conf")).toHaveCount(1);
+  expect((await calls(page, "billetteries")).filter(c => c.arg === "diner-paroissial")).toHaveLength(1);
+  await page.evaluate(() => { window.__S.helloassoErreurDetail = null; });
+  await alerte.getByRole("button", { name: "Réessayer" }).click();
+  await expect(alerte).toHaveCount(0);
+  await expect(page.locator('.bi-choix .chip[aria-pressed="true"]')).toHaveCount(3);
+  await expect(page.locator(".bi-conf")).toHaveCount(3);
+});

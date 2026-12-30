@@ -1,7 +1,7 @@
 // Page « Billetteries » (#billetteries, droit « billetteries ») : tableau de bord des Conférences Lyon Centre.
 // Les données viennent de la base (api.billetteries : fonctions billetteries_liste / billetteries_detail), où les
 // billetteries CLC 2025 et 2026 ont été importées une fois depuis HelloAsso (schéma helloasso). Montants en centimes.
-// Les billetteries de la nouvelle billetterie (schéma billet) sont lues en direct par les mêmes fonctions.
+// Les suivantes (2027) sont lues en direct dans HelloAsso, en lecture seule (fonction Edge « billetteries »).
 
 let bil;                   // liste : { organisation, billetteries, lu_le } (undefined : pas encore demandée, null : en cours)
 let bilErreur = null;      // { message }
@@ -10,7 +10,7 @@ const bilEuros = c => ((c || 0) / 100).toLocaleString("fr-FR", { style: "currenc
 const bilPluriel = (n, un, plus) => n + " " + (n > 1 ? plus : un);
 function bilCharger() {
   bilErreur = null; bil = null;
-  api.billetteries().then(d => { bil = d; }, e => { bil = undefined; bilEchec(e); }).finally(bilAfficher);
+  api.billetteries().then(d => { bil = d; if (d.helloasso_erreur) bilEchec({ message: d.helloasso_erreur }); }, e => { bil = undefined; bilEchec(e); }).finally(bilAfficher);
   bilAfficher();
 }
 function bilEchec(e) { bilErreur = { message: e.message || String(e) }; }
@@ -40,6 +40,7 @@ let bilSel = null;           // slugs cochés (null : toutes, au premier afficha
 let bilVue = "billets";     // indicateurs en nombre de billets ou en recettes (euros)
 let bilMode = "participants";
 let bilStats = new Map();    // chiffres des conférences affichées : slug → stats (tableau d'une carte) // fidélité comptée par participant (prénom et nom) ou par payeur (e-mail)
+const bilRates = new Set();  // conférences dont le détail n'a pas pu être lu : retirées de l'affichage jusqu'à « Réessayer »
 const bilDonnees = {};       // détail de chaque conférence, chargé à la demande : slug → données (null : en cours)
 // Couleur de chaque conférence (ordre fixe, par date, jamais selon la sélection)
 const BIL_COULEURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"];
@@ -52,13 +53,13 @@ const bilCouleur = slug => { const o = [...bil.billetteries].sort((a, b) => (a.d
 function bilChargerDonnees(slugs) {
   for (const slug of slugs) if (!(slug in bilDonnees)) {
     bilDonnees[slug] = null;
-    api.billetteries(slug).then(d => { bilDonnees[slug] = d; }, e => { delete bilDonnees[slug]; bilErreur = { message: e.message || String(e) }; }).finally(bilAfficher);
+    api.billetteries(slug).then(d => { bilDonnees[slug] = d; }, e => { bilRates.add(slug); bilEchec(e); }).finally(bilAfficher);
   }
 }
 
 function bilRenderIndicateurs(el, erreur) {
-  const toutes = bilOrdre();
-  if (!toutes.length) { el.innerHTML = '<div class="en">' + erreur + '<div class="empty">Aucune conférence importée.</div></div>'; return; }
+  const toutes = bilOrdre().filter(b => !bilRates.has(b.slug));
+  if (!toutes.length) { el.innerHTML = '<div class="en">' + erreur + '<div class="empty">Aucune conférence à afficher.</div></div>'; return; }
   bilSel ||= new Set(toutes.map(b => b.slug));
   for (const k of [...bilSel]) if (!toutes.some(b => b.slug === k)) bilSel.delete(k);
   if (!bilSel.size) bilSel.add(toutes[0].slug);
@@ -526,7 +527,7 @@ $("bil-list").addEventListener("click", e => {
   const m = e.target.closest("[data-bi-mode]");
   if (m) { bilMode = bilMode === "payeurs" ? "participants" : "payeurs"; renderBilletteries(); $("bil-list").querySelector("[data-bi-mode]")?.focus(); return; }
   const a = e.target.closest("[data-bi]")?.dataset.bi;
-  if (a === "actualiser") { for (const k in bilDonnees) delete bilDonnees[k]; bilCharger(); }
+  if (a === "actualiser") { for (const k in bilDonnees) delete bilDonnees[k]; bilRates.clear(); bilSel = null; bilCharger(); }
 });
 // Page ouverte par son adresse (#billetteries) avant le chargement de ce fichier
 bilAfficher();

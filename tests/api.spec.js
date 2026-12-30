@@ -46,3 +46,35 @@ test("administration : la bibliothèque Supabase n'est demandée qu'à ce moment
   await expect(page.locator("#gsi-error")).toBeVisible();
   await expect(page.locator("#gsi-btn")).toBeHidden();
 });
+
+test("billetteries : éditions de la base et lecture en direct de HelloAsso réunies", async ({ page }) => {
+  await serveur(page);
+  const recus = [];
+  let panne = false;
+  await page.route(/\/functions\/v1\/billetteries$/, route => {
+    const req = route.request(), cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 200, headers: { ...cors, "Access-Control-Allow-Headers": "authorization, apikey, content-type" } });
+    const body = req.postDataJSON();
+    recus.push({ body, auth: req.headers().authorization });
+    const rep = (status, d) => route.fulfill({ status, contentType: "application/json", headers: cors, body: JSON.stringify(d) });
+    if (panne) return rep(502, { erreur: "HelloAsso ne répond pas comme prévu (HelloAsso 500)" });
+    return rep(200, body.slug ? { lignes: [], source: "helloasso" } : { billetteries: [{ slug: "clc-2027" }] });
+  });
+  // Bibliothèque Supabase simulée : session et fonctions de la base
+  await page.route(/supabase-js/, route => route.fulfill({ contentType: "text/javascript", body: `window.supabase = { createClient: () => ({
+    auth: { getSession: async () => ({ data: { session: { access_token: "jeton" } } }), onAuthStateChange() {} },
+    rpc: async (nom, args) => ({ data: nom === "billetteries_liste" ? { billetteries: [{ slug: "clc-2026" }] } : { lignes: [], source: "base", args }, error: null }) }) };` }));
+  await page.goto(SITE);
+  const r = await page.evaluate(async () => {
+    const a = window.makeApi();
+    return { liste: await a.billetteries(), direct: await a.billetteries("clc-2027"), base: await a.billetteries("clc-2026") };
+  });
+  expect(r.liste.billetteries.map(b => b.slug)).toEqual(["clc-2026", "clc-2027"]);
+  expect(r.direct.source).toBe("helloasso");
+  expect(r.base).toMatchObject({ source: "base", args: { p_slug: "clc-2026" } });
+  expect(recus).toEqual([{ body: { sauf: ["clc-2026"] }, auth: "Bearer jeton" }, { body: { slug: "clc-2027" }, auth: "Bearer jeton" }]);
+  panne = true;
+  const p = await page.evaluate(() => window.makeApi().billetteries());
+  expect(p.billetteries.map(b => b.slug)).toEqual(["clc-2026"]);
+  expect(p.helloasso_erreur).toBe("HelloAsso ne répond pas comme prévu (HelloAsso 500)");
+});
