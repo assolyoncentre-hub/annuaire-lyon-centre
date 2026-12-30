@@ -372,6 +372,10 @@ function bilOuvrirCarte(slug, cle) {
 }
 // Payeur d'une ligne : par e-mail, sinon par nom
 const bilClePayeur = l => String(l.payeur?.email || "").trim().toLowerCase() || "n:" + [...bilMots(l.payeur?.prenom, l.payeur?.nom)].sort().join(" ");
+// Noms dans les tableaux et le CSV, quelle que soit la saisie à l'achat : nom en capitales (nomAff, comme sur tout le site),
+// prénom en casse de nom propre (« Jean-Pierre »)
+const bilPrenom = p => capitalize(String(p ?? "").trim());
+const bilNomComplet = p => [bilPrenom(p?.prenom), nomAff(p?.nom)].filter(Boolean).join(" ");
 function bilRemplirCarte() {
   const { slug, cle } = bilModal, s = bilStats.get(slug), payeurs = bilModalMode === "payeurs";
   // En revenu, le total compte aussi les dons (comme le « collecté » de HelloAsso)
@@ -406,10 +410,10 @@ function bilRemplirCarte() {
     const questions = [...new Set(ls.flatMap(l => (l.champs || []).map(c => c.nom)))];
     const options = ls.some(l => l.options?.length);
     cols = [
-      { t: "Nom", v: l => l.nom },
-      { t: "Prénom", v: l => l.prenom },
+      { t: "Nom", v: l => nomAff(l.nom) },
+      { t: "Prénom", v: l => bilPrenom(l.prenom) },
       { t: "E-mail du payeur", v: l => l.payeur?.email || "", mail: true },
-      { t: "Payeur", v: l => l.payeur && (l.payeur.nom !== l.nom || l.payeur.prenom !== l.prenom) ? [l.payeur.prenom, l.payeur.nom].filter(Boolean).join(" ") : "", csv: true },
+      { t: "Payeur", v: l => bilNomComplet(l.payeur) !== bilNomComplet(l) ? bilNomComplet(l.payeur) : "", csv: true },
       { t: sansCommande ? "Don" : "Tarif", v: l => l.tarif },
       ...(avecCode ? [{ t: "Code", v: l => l.code || "", rupture: true }] : []),
       ...(cle === "reductions" ? [{ t: "Réduction", v: raison, rupture: true }] : []),
@@ -430,7 +434,7 @@ function bilRemplirCarte() {
       const p = ls[0].payeur || {}, billets = ls.filter(l => l.type === "billet");
       const tarifs = new Map(); for (const l of billets) tarifs.set(l.tarif, (tarifs.get(l.tarif) || 0) + 1);
       return { nom: p.nom || "", prenom: p.prenom || "", email: p.email || "", ls, billets,
-        participants: billets.map(l => [l.prenom, l.nom].filter(Boolean).join(" ")).join(", "),
+        participants: billets.map(bilNomComplet).join(", "),
         tarifs: [...tarifs].map(([n, k]) => k + " × " + n).join(", "),
         raisons: [...new Set(billets.map(raison).filter(Boolean))].join(", "),
         codes: [...new Set(billets.map(l => l.code).filter(Boolean))].join(", "),
@@ -439,8 +443,8 @@ function bilRemplirCarte() {
     }).sort(tri);
     };
     cols = [
-      { t: "Nom", v: g => g.nom },
-      { t: "Prénom", v: g => g.prenom },
+      { t: "Nom", v: g => nomAff(g.nom) },
+      { t: "Prénom", v: g => bilPrenom(g.prenom) },
       { t: "E-mail", v: g => g.email, mail: true },
       ...(sansCommande ? [{ t: "Dons", v: g => String(g.nbDons), num: true }] : [
         { t: "Participants", v: g => g.participants, question: true },

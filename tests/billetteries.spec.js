@@ -69,7 +69,7 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   await expect(pop.locator("#bi-m-title")).toBeFocused();
   await expect(pop.locator("thead th")).toHaveText(["Nom", "Prénom", "E-mail du payeur", "Tarif", "Prix payé", "Don de la commande", "Billets de la commande", "Date d'achat", "Mon code postal"]);
   await expect(pop.locator("tbody tr")).toHaveCount(1);
-  await expect(pop.locator("tbody tr").first()).toContainText("Garnier");
+  await expect(pop.locator("tbody tr").first()).toContainText("GARNIER");
   await expect(pop.locator("tbody tr").first()).toContainText("antoine@example.org");
   await expect(pop.locator("tbody tr").first()).toContainText("Enfant");
   await expect(pop.locator("tbody tr td.num").last()).toHaveText("3"); // commande de 3 billets
@@ -97,7 +97,7 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   expect(csvCarte).toHaveLength(6); // titres + 5 billets
   expect(csvCarte[0]).toContain('"Payeur"');
   expect(csvCarte[0]).toContain('"Régime alimentaire"');
-  expect(csvCarte.join("\n")).toContain('"Roux";"Claire";"antoine@example.org";"Antoine Garnier";"Adulte"');
+  expect(csvCarte.join("\n")).toContain('"ROUX";"Claire";"antoine@example.org";"Antoine GARNIER";"Adulte"');
   expect(await audit(page)).toEqual([]);
   // Interrupteur Participants / Payeurs : une ligne par payeur, ses billets regroupés, d'autres colonnes
   const modeCarte = page.getByRole("switch", { name: "Regrouper par payeur plutôt qu'une ligne par participant" });
@@ -109,7 +109,7 @@ test("billetteries : sélection des conférences, indicateurs, pop-in des cartes
   await expect(page.locator("#bi-modal thead th")).toHaveText(["Nom", "Prénom", "E-mail", "Participants", "Tarifs", "Codes", "Montant payé", "Dons des commandes", "Billets", "Commandes", "Dernier achat"]);
   await expect(page.locator("#bi-modal tbody tr")).toHaveCount(3);
   const antoine = page.locator("#bi-modal tbody tr", { hasText: "antoine@example.org" });
-  await expect(antoine).toContainText("Léa Garnier");
+  await expect(antoine).toContainText("Léa GARNIER");
   await expect(antoine).toContainText("2 × Adulte, 1 × Enfant");
   await expect(antoine).toContainText(/35\s€\s*20\s€\s*3\s*1/);
   await expect(page.locator("#bi-modal tfoot")).toContainText(/Total\s*50\s€\s*20\s€\s*5/);
@@ -230,7 +230,7 @@ test("billetteries : avec réduction, un tableau par code de réduction @mobile"
   // En vue Payeurs : les payeurs de chaque code
   await page.getByRole("switch", { name: "Regrouper par payeur plutôt qu'une ligne par participant" }).click();
   await expect(pop.locator("table").first().locator("tbody tr")).toHaveCount(1);
-  await expect(pop.locator("table").first().locator("tbody tr")).toContainText("Hugo Lambert, Inès Lambert");
+  await expect(pop.locator("table").first().locator("tbody tr")).toContainText("Hugo LAMBERT, Inès LAMBERT");
   // Le CSV reste d'un seul tenant, avec le code en colonne
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Télécharger (CSV)" }).click()]);
   const csv = require("fs").readFileSync(await dl.path(), "utf8");
@@ -277,4 +277,30 @@ test("billetteries : HelloAsso ne répond pas, les conférences de la base reste
   await expect(alerte).toHaveCount(0);
   await expect(page.locator('.bi-choix .chip[aria-pressed="true"]')).toHaveCount(3);
   await expect(page.locator(".bi-conf")).toHaveCount(3);
+});
+
+test("billetteries : noms en capitales et prénoms en nom propre, dans les tableaux et le CSV", async ({ open, page }) => {
+  await open({ user: BIL, hash: "#admin/contacts" });
+  await page.evaluate(() => {
+    const ls = window.__S.billetteries.find(b => b.slug === "diner-paroissial").lignes;
+    Object.assign(ls.find(l => l.id === 102), { prenom: " marie-CLAIRE ", nom: "roux" });
+    ls.find(l => l.id === 101).payeur = { prenom: "ANTOINE", nom: "garnier", email: "antoine@example.org" };
+    location.hash = "#billetteries";
+  });
+  await page.locator('.bi-conf[data-bi-conf="diner-paroissial"] .en-carte.conf').click();
+  const pop = page.locator("#bi-modal"), ligne = t => pop.locator("tbody tr", { hasText: t });
+  const csv = async () => {
+    const [d] = await Promise.all([page.waitForEvent("download"), page.click("#bi-m-csv")]);
+    return require("fs").readFileSync(await d.path(), "utf8");
+  };
+  await expect(ligne("ROUX").locator("td").nth(1)).toHaveText("Marie-Claire");
+  await expect(ligne("ROUX").locator(".bi-m")).toHaveText("Antoine GARNIER");
+  await expect(ligne("de LAFORÊT").locator("td").nth(1)).toHaveText("Magali");
+  // Même personne, saisie autrement : le payeur n'est pas répété
+  await expect(pop.locator("tbody tr").filter({ has: page.locator("td:nth-child(2)", { hasText: /^Antoine$/ }) }).first().locator(".bi-m")).toHaveCount(0);
+  expect(await csv()).toContain('"ROUX";"Marie-Claire";"antoine@example.org";"Antoine GARNIER"');
+  await page.click("#bi-m-mode");
+  await expect(ligne("antoine@example.org").locator("td").first()).toHaveText("GARNIER");
+  await expect(ligne("antoine@example.org").locator("td.q")).toContainText("Marie-Claire ROUX");
+  expect(await csv()).toContain('"GARNIER";"Antoine";"antoine@example.org"');
 });
