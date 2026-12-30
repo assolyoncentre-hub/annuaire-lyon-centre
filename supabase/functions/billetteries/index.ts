@@ -69,7 +69,7 @@ const billetterie = (f: any) => ({
 const ligne = (i: any) => ({
   id: i.id,
   type: i.type === "Donation" ? "don" : "billet",
-  etat: i.state === "Processed" ? "paye" : i.state === "Registered" ? "inscrit" : i.state === "Canceled" ? "annule" : "inconnu",
+  etat: i.state === "Processed" ? "paye" : i.state === "Registered" ? "inscrit" : ["Canceled", "Refunded", "Contested"].includes(i.state) ? "annule" : "inconnu",
   tarif: i.name || "",
   prenom: i.user?.firstName || "", nom: i.user?.lastName || "",
   montant: (i.amount || 0) + (i.options || []).reduce((s: number, o: any) => s + (o.amount || 0), 0),
@@ -119,7 +119,7 @@ Deno.serve(async (req) => {
     const forms = pub ? [] : await toutLire(base + "/forms?formTypes=Event", t);
     const f = pub || forms.find((x: any) => x.formSlug === slug);
     if (!f || !VISIBLE(f)) return json({ erreur: "Billetterie introuvable." }, 404);
-    const lignes = items.map(ligne);
+    const lignes = items.map(ligne).filter((l) => l.etat !== "inconnu"); // paiement en attente, refusé ou abandonné : ignoré
     const p = pub?.place;
     return json({
       organisation: org,
